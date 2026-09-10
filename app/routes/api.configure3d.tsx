@@ -1,0 +1,357 @@
+import type { ActionFunctionArgs } from "react-router";
+import { authenticate } from "../shopify.server";
+
+function text(form: FormData, key: string) {
+  return String(form.get(key) ?? "").trim();
+}
+
+function jsonError(message: string, status = 400, details?: unknown) {
+  return Response.json({ ok: false, error: message, details }, { status });
+}
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { admin } = await authenticate.admin(request);
+  const form = await request.formData();
+  const intent = text(form, "intent");
+
+
+  if (intent === "ensure-pricing") {
+    const lookup = await admin.graphql(
+      `#graphql
+        query Configure3DPricingState {
+          products(first: 1, query: "handle:configure3d-pricing-component") {
+            nodes {
+              id
+              title
+              handle
+              variants(first: 1) { nodes { id price } }
+            }
+          }
+          cartTransforms(first: 10) {
+            nodes {
+              id
+              blockOnFailure
+              metafield(namespace: "$app", key: "function-configuration") { jsonValue }
+            }
+          }
+        }
+      `,
+    );
+    const lookupPayload = await lookup.json();
+    let product = lookupPayload.data?.products?.nodes?.[0] ?? null;
+
+    if (!product) {
+      const created = await admin.graphql(
+        `#graphql
+          mutation Configure3DCreatePricingProduct($product: ProductCreateInput!) {
+            productCreate(product: $product) {
+              product {
+                id
+                title
+                handle
+                variants(first: 1) { nodes { id price } }
+              }
+              userErrors { field message }
+            }
+          }
+        `,
+        {
+          variables: {
+            product: {
+              title: "Configure3D Pricing Component",
+              handle: "configure3d-pricing-component",
+              status: "ACTIVE",
+              vendor: "Configure3D",
+              productType: "Configure3D Internal",
+            },
+          },
+        },
+      );
+      const createdPayload = await created.json();
+      const createdResult = createdPayload.data?.productCreate;
+      if (createdResult?.userErrors?.length) {
+        return jsonError("Could not create the Configure3D pricing component.", 400, createdResult.userErrors);
+      }
+      product = createdResult?.product ?? null;
+    }
+
+    const feeVariantId = product?.variants?.nodes?.[0]?.id;
+    if (!product?.id || !feeVariantId) {
+      return jsonError("Configure3D pricing component has no usable variant.", 502);
+    }
+
+    if (Number(product.variants.nodes[0]?.price ?? 0) !== 0) {
+      const resetPrice = await admin.graphql(
+        `#graphql
+          mutation Configure3DResetPricingVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
+            productVariantsBulkUpdate(productId: $productId, variants: $variants) {
+              productVariants { id price }
+              userErrors { field message }
+            }
+          }
+        `,
+        { variables: { productId: product.id, variants: [{ id: feeVariantId, price: "0.00" }] } },
+      );
+      const resetPayload = await resetPrice.json();
+      if (resetPayload.data?.productVariantsBulkUpdate?.userErrors?.length) {
+        return jsonError("Could not initialize Configure3D pricing.", 400, resetPayload.data.productVariantsBulkUpdate.userErrors);
+      }
+    }
+
+    let transform = lookupPayload.data?.cartTransforms?.nodes?.[0] ?? null;
+    const configuration = JSON.stringify({ feeVariantId });
+    if (!transform) {
+      const createdTransform = await admin.graphql(
+        `#graphql
+          mutation Configure3DCreateCartTransform($functionHandle: String!, $metafields: [MetafieldInput!]) {
+            cartTransformCreate(
+              functionHandle: $functionHandle,
+              blockOnFailure: false,
+              metafields: $metafields
+            ) {
+              cartTransform { id blockOnFailure }
+              userErrors { field message }
+            }
+          }
+        `,
+        {
+          variables: {
+            functionHandle: "configure3d-pricing",
+            metafields: [
+              {
+                namespace: "$app",
+                key: "function-configuration",
+                type: "json",
+                value: configuration,
+              },
+            ],
+          },
+        },
+      );
+      const createdPayload = await createdTransform.json();
+      const createdResult = createdPayload.data?.cartTransformCreate;
+      if (createdResult?.userErrors?.length) {
+        return jsonError("Could not enable Configure3D cart pricing.", 400, createdResult.userErrors);
+      }
+      transform = createdResult?.cartTransform ?? null;
+    } else {
+      const saved = await admin.graphql(
+        `#graphql
+          mutation Configure3DUpdateCartTransformConfig($metafields: [MetafieldsSetInput!]!) {
+            metafieldsSet(metafields: $metafields) {
+              metafields { id key namespace value }
+              userErrors { field message code }
+            }
+          }
+        `,
+        {
+          variables: {
+            metafields: [
+              {
+                ownerId: transform.id,
+                namespace: "$app",
+                key: "function-configuration",
+                type: "json",
+                value: configuration,
+              },
+            ],
+          },
+        },
+      );
+      const savedPayload = await saved.json();
+      if (savedPayload.data?.metafieldsSet?.userErrors?.length) {
+        return jsonError("Could not update Configure3D cart pricing.", 400, savedPayload.data.metafieldsSet.userErrors);
+      }
+    }
+
+    return Response.json({
+      ok: true,
+      pricingReady: Boolean(transform?.id),
+      feeProductId: product.id,
+      feeVariantId,
+      cartTransformId: transform?.id ?? null,
+    });
+  }
+
+  if (intent === "prepare-upload") {
+    const filename = text(form, "filename");
+    const fileSize = text(form, "fileSize");
+    if (!filename.toLowerCase().endsWith(".glb")) {
+      return jsonError("Configure3D currently accepts .glb models only.");
+    }
+    if (!/^\d+$/.test(fileSize) || Number(fileSize) <= 0) {
+      return jsonError("Invalid GLB file size.");
+    }
+
+    const response = await admin.graphql(
+      `#graphql
+        mutation Configure3DStagedUpload($input: [StagedUploadInput!]!) {
+          stagedUploadsCreate(input: $input) {
+            stagedTargets {
+              url
+              resourceUrl
+              parameters { name value }
+            }
+            userErrors { field message }
+          }
+        }
+      `,
+      {
+        variables: {
+          input: [
+            {
+              filename,
+              mimeType: "model/gltf-binary",
+              fileSize,
+              resource: "FILE",
+              httpMethod: "POST",
+            },
+          ],
+        },
+      },
+    );
+    const payload = await response.json();
+    const result = payload.data?.stagedUploadsCreate;
+    if (result?.userErrors?.length) {
+      return jsonError("Shopify could not prepare the GLB upload.", 400, result.userErrors);
+    }
+    const target = result?.stagedTargets?.[0];
+    if (!target) return jsonError("Shopify returned no staged upload target.", 502);
+    return Response.json({ ok: true, target });
+  }
+
+  if (intent === "finalize-upload") {
+    const filename = text(form, "filename");
+    const resourceUrl = text(form, "resourceUrl");
+    if (!filename || !resourceUrl) return jsonError("Missing upload data.");
+
+    const response = await admin.graphql(
+      `#graphql
+        mutation Configure3DCreateFile($files: [FileCreateInput!]!) {
+          fileCreate(files: $files) {
+            files {
+              id
+              fileStatus
+              alt
+              ... on GenericFile {
+                filename
+                url
+                mimeType
+                originalFileSize
+                fileErrors { code message }
+              }
+            }
+            userErrors { field message code }
+          }
+        }
+      `,
+      {
+        variables: {
+          files: [
+            {
+              contentType: "FILE",
+              originalSource: resourceUrl,
+              filename,
+              alt: `Configure3D GLB: ${filename}`,
+            },
+          ],
+        },
+      },
+    );
+    const payload = await response.json();
+    const result = payload.data?.fileCreate;
+    if (result?.userErrors?.length) {
+      return jsonError("Shopify could not register the GLB file.", 400, result.userErrors);
+    }
+    const file = result?.files?.[0];
+    if (!file) return jsonError("Shopify returned no GLB file.", 502);
+    return Response.json({ ok: true, file });
+  }
+
+  if (intent === "file-status") {
+    const fileId = text(form, "fileId");
+    if (!fileId) return jsonError("Missing file ID.");
+    const response = await admin.graphql(
+      `#graphql
+        query Configure3DFileStatus($id: ID!) {
+          node(id: $id) {
+            ... on GenericFile {
+              id
+              fileStatus
+              filename
+              url
+              mimeType
+              originalFileSize
+              fileErrors { code message }
+            }
+          }
+        }
+      `,
+      { variables: { id: fileId } },
+    );
+    const payload = await response.json();
+    return Response.json({ ok: true, file: payload.data?.node ?? null });
+  }
+
+  if (intent === "save-config") {
+    const productId = text(form, "productId");
+    const configValue = text(form, "config");
+    const modelId = text(form, "modelId");
+    const modelUrl = text(form, "modelUrl");
+    if (!productId || !configValue || !modelUrl) {
+      return jsonError("Product, GLB URL and configuration are required.");
+    }
+
+    try {
+      JSON.parse(configValue);
+    } catch {
+      return jsonError("Configuration JSON is invalid.");
+    }
+
+    const metafields: Array<Record<string, string>> = [
+      {
+        ownerId: productId,
+        namespace: "configure3d",
+        key: "config",
+        type: "json",
+        value: configValue,
+      },
+      {
+        ownerId: productId,
+        namespace: "configure3d",
+        key: "model_url",
+        type: "single_line_text_field",
+        value: modelUrl,
+      },
+    ];
+    if (modelId) {
+      metafields.push({
+        ownerId: productId,
+        namespace: "configure3d",
+        key: "model",
+        type: "file_reference",
+        value: modelId,
+      });
+    }
+
+    const response = await admin.graphql(
+      `#graphql
+        mutation Configure3DSave($metafields: [MetafieldsSetInput!]!) {
+          metafieldsSet(metafields: $metafields) {
+            metafields { id namespace key type value }
+            userErrors { field message code }
+          }
+        }
+      `,
+      { variables: { metafields } },
+    );
+    const payload = await response.json();
+    const result = payload.data?.metafieldsSet;
+    if (result?.userErrors?.length) {
+      return jsonError("Shopify could not save this configuration.", 400, result.userErrors);
+    }
+    return Response.json({ ok: true, metafields: result?.metafields ?? [] });
+  }
+
+  return jsonError("Unknown Configure3D action.");
+};

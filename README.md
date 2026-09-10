@@ -1,49 +1,75 @@
 # Configure3D
 
-Shopify-first 3D product configurator MVP.
+Configure3D is a Shopify 3D product configurator for configurable and high-value products. Merchants attach a GLB model to a Shopify product, map model meshes to configurable parts, set visibility/color rules and per-part pricing, then publish the configurator to the storefront.
 
-## What works now
+## V1 capabilities
 
-- Three.js product viewer
-- Upload self-contained `.glb` files
-- Meshopt-compressed GLB support
+- Embedded Shopify Admin app built with React Router
+- Shopify product binding and product metafield configuration
+- `.glb` upload to Shopify Files/CDN
+- Three.js viewer with Meshopt-compressed GLB support
 - Automatic mesh discovery
-- Per-mesh visibility toggles
-- Per-mesh material color controls when supported
-- Per-option price adjustments and live configured estimate
-- Serializable product configuration JSON
-- Shopify Theme App Extension scaffold
-- Storefront viewer bundle
-- Shopify `/cart/add.js` integration that persists the selected 3D configuration as line-item metadata
-- Responsive desktop/mobile layout
+- Per-mesh show/hide and color controls
+- Per-option live pricing
+- Theme App Extension product block
+- Cart Transform Shopify Function for configured checkout pricing
+- Persistent Shopify sessions in Prisma Postgres
+- Production web app on Vercel
+
+## Architecture
+
+```text
+Shopify Admin (React Router)
+        |
+        +-- Shopify Files / GLB CDN
+        +-- Product metafields (Configure3D schema)
+        |
+Theme App Extension
+        |
+        +-- Configure3D Three.js runtime
+        |
+Shopify Cart
+        |
+Cart Transform Function --> configured checkout price
+```
+
+The storefront runtime is kept outside the Theme App Extension bundle so the theme loader stays lightweight.
 
 ## Local development
 
+Requirements: Node.js 20.19+ or 22.12+, Shopify CLI, a Shopify Partner/Developer app, and PostgreSQL for production-like session storage.
+
 ```bash
 npm install
+npm run setup
 npm run dev
 ```
 
-Production QA:
+Useful checks:
 
 ```bash
-npm run build:all
+npm run typecheck
+npm run build
+shopify app build
 ```
 
-The storefront bundle is written to:
+## Production
 
-`extensions/configure3d-theme/assets/configure3d.js`
+Web app: `https://configure3d.vercel.app`
 
-## Shopify connection
+Production uses Prisma Postgres for Shopify session persistence. Shopify credentials and database URLs belong in deployment environment variables and are never committed.
 
-The local prototype is intentionally separated from Shopify credentials. Once a Shopify Dev Dashboard app is created/linked, use the generated `shopify.app.toml` and keep the existing theme extension under `extensions/configure3d-theme`.
+Required app scopes for V1:
 
-`shopify.app.example.toml` documents the minimum app-level shape, but it must not be used with placeholder credentials.
+```text
+read_products,write_products,read_files,write_files,read_cart_transforms,write_cart_transforms
+```
 
-## Pricing note
+## Shopify extensions
 
-The V1 storefront displays the configured estimate and saves the configuration in cart line properties. Shopify does not allow arbitrary client-side price mutation. For production dynamic pricing, use a Cart Transform Function. Non-Plus stores should use component/expand pricing; direct line-update price overrides are limited to development stores and Shopify Plus.
+- `configure3d-product-block` - storefront Theme App Extension
+- `configure3d-pricing` - Cart Transform Function
 
-## September V1 definition
+## Status
 
-A merchant can take a GLB product, inspect/configure meshes, define option price adjustments, generate a stable configuration payload, and render that configuration through a Shopify Theme App Extension. Remaining Shopify-specific work is app authentication, persistent per-product storage, Cart Transform activation, billing, and distribution setup after the Shopify account/app is linked.
+V1 production infrastructure is live and has been validated against the `Configure3D Demo Cabinet` development-store product, including a configured cart total of GBP 4,500 from a GBP 4,000 base product plus GBP 500 configured options.

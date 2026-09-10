@@ -1,0 +1,30 @@
+query CartTransformRunInput {
+  presentmentCurrencyRate
+  cart {
+    lines {
+      id
+      quantity
+      configure3dMarker: attribute(key: "_Configure3D") {
+        value
+      }
+      configure3dBase: attribute(key: "_Configure3DBase") {
+        value
+      }
+      configure3dExtra: attribute(key: "_Configure3DExtra") {
+        value
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          id
+          title
+        }
+      }
+    }
+  }
+  cartTransform {
+    configuration: metafield(namespace: "$app", key: "function-configuration") {
+      jsonValue
+    }
+  }
+}
