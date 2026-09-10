@@ -3,3 +3,4 @@ dist/
 .env
 .shopify/
 .DS_Store
+*.tsbuildinfo
