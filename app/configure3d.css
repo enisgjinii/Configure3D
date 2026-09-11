@@ -53,3 +53,8 @@
 .c3d-onboarding-steps span.done { border-color:#b9dfc7; background:#edf8f1; color:#16733a; }
 .c3d-onboarding-steps a { color:#171716; font-weight:700; }
 @media(max-width:760px){.c3d-onboarding{align-items:flex-start;flex-direction:column}.c3d-onboarding-steps{justify-content:flex-start}}
+.c3d-load-error { max-width:680px; margin:48px auto; padding:28px; border:1px solid #efd0ca; border-radius:18px; background:#fff8f6; }
+.c3d-load-error h2 { margin:0 0 8px; font-size:24px; }
+.c3d-load-error p:not(.c3d-eyebrow) { margin:0; color:#6d4b45; line-height:1.6; }
+.c3d-load-error-actions { display:flex; gap:10px; margin-top:20px; }
+.c3d-load-error-actions .c3d-button { width:auto; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }

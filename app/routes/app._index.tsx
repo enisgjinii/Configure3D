@@ -37,7 +37,9 @@ type Configure3DConfig = {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
-  const response = await admin.graphql(
+  let response;
+  try {
+    response = await admin.graphql(
     `#graphql
       query Configure3DProducts {
         shop { name currencyCode }
@@ -70,7 +72,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         }
       }
     `,
-  );
+    );
+  } catch (caught) {
+    console.error("Configure3D product loader failed", caught);
+    return {
+      currency: "USD",
+      products: [] as ProductRow[],
+      configuredCount: 0,
+      shopName: "Shopify store",
+      loadError: "Configure3D could not load product data from Shopify. Refresh the app, and contact support if the issue continues.",
+    };
+  }
   const payload = (await response.json()) as any;
   const currency = payload.data?.shop?.currencyCode ?? "USD";
   const shopName = payload.data?.shop?.name ?? "Shopify store";
@@ -89,7 +101,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }));
 
   const configuredCount = products.filter((product) => Boolean(product.config)).length;
-  return { currency, products, configuredCount, shopName };
+  return { currency, products, configuredCount, shopName, loadError: null as string | null };
 };
 
 function glbUrl(product: ProductRow | undefined) {
@@ -120,7 +132,7 @@ function sleep(ms: number) {
 }
 
 export default function Index() {
-  const { currency, products, configuredCount, shopName } = useLoaderData<typeof loader>();
+  const { currency, products, configuredCount, shopName, loadError } = useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
   const shopify = useAppBridge();
   const [selectedId, setSelectedId] = useState(products[0]?.id ?? "");
@@ -243,6 +255,22 @@ export default function Index() {
       setBusy(false);
     }
   };
+
+  if (loadError) {
+    return (
+      <s-page heading="Configure3D">
+        <div className="c3d-load-error">
+          <p className="c3d-eyebrow">CONNECTION ERROR</p>
+          <h2>We couldn't load your Shopify products.</h2>
+          <p>{loadError}</p>
+          <div className="c3d-load-error-actions">
+            <button className="c3d-button c3d-button-primary" type="button" onClick={() => revalidator.revalidate()}>Retry</button>
+            <a className="c3d-button c3d-button-secondary" href="/support" target="_blank" rel="noreferrer">Support</a>
+          </div>
+        </div>
+      </s-page>
+    );
+  }
 
   if (!products.length) {
     return (
