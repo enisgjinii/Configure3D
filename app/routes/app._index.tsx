@@ -18,6 +18,7 @@ import type {
   ModelStats,
 } from "../components/ThreePreview";
 import "../configure3d.css";
+import "../studio-dashboard.css";
 
 const ThreePreview = lazy(() =>
   import("../components/ThreePreview").then((module) => ({
@@ -594,14 +595,14 @@ export default function Index() {
   };
 
   return (
-    <s-page heading="Configure3D">
+    <s-page heading="Configure3D" inlineSize="large">
       <s-button
         slot="primary-action"
         variant="primary"
         disabled={busy || !selected}
         onClick={publish}
       >
-        {busy ? "Publishing…" : "Publish configuration"}
+        {busy ? "Publishing…" : "Publish"}
       </s-button>
       <s-button
         slot="secondary-actions"
@@ -612,416 +613,453 @@ export default function Index() {
         Live demo
       </s-button>
 
-      <s-section>
-        <s-grid
-          gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto"
-          gap="base"
-          alignItems="center"
-        >
-          <s-grid gap="small-200">
-            <s-stack direction="inline" gap="small-200" alignItems="center">
-              <s-heading>3D product configurator</s-heading>
-              <s-badge tone="success">Connected</s-badge>
-              <s-badge>V1.4</s-badge>
-            </s-stack>
-            <s-paragraph>
-              Configure a product, preview it in real time, price its options,
-              and publish the experience to your Shopify product page.
-            </s-paragraph>
-          </s-grid>
-          <s-stack direction="inline" gap="small-200" alignItems="center">
-            <s-badge tone={configuredCount ? "success" : "info"}>
-              {configuredCount} configured
-            </s-badge>
-            <s-button href="/app/settings" variant="tertiary" tone="neutral">
-              Setup guide
-            </s-button>
-          </s-stack>
-        </s-grid>
-      </s-section>
+      <div className="c3d-studio-dashboard">
+        <header className="c3d-studio-header">
+          <div className="c3d-studio-titleblock">
+            <div className="c3d-studio-eyebrow">Product studio</div>
+            <div className="c3d-studio-titleline">
+              <h2>{selected?.title ?? "Select a product"}</h2>
+              <span className="c3d-studio-status is-live">Connected</span>
+            </div>
+            <p>
+              Build the model, customer experience, and pricing in one
+              workspace.
+            </p>
+          </div>
+          <div className="c3d-studio-header-actions">
+            <div className="c3d-studio-product-select">
+              <s-select
+                label="Shopify product"
+                value={selectedId}
+                onChange={(event: any) =>
+                  setSelectedId(event.currentTarget.value)
+                }
+              >
+                {productOptions.map((option) => (
+                  <s-option key={option.value} value={option.value}>
+                    {option.label}
+                  </s-option>
+                ))}
+              </s-select>
+            </div>
+            {selected && (
+              <s-button
+                href={`/app/products/new?shopifyProductId=${encodeURIComponent(selected.id)}`}
+                variant="tertiary"
+                tone="neutral"
+              >
+                Product workspace
+              </s-button>
+            )}
+          </div>
+        </header>
 
-      <s-query-container>
-        <s-grid
-          gridTemplateColumns="@container (inline-size <= 1080px) 1fr, minmax(300px, 360px) minmax(0, 1fr)"
-          gap="base"
-        >
-          <s-grid gap="base">
-            <s-section heading="Product">
-              <s-stack gap="base">
-                <s-select
-                  label="Shopify product"
-                  value={selectedId}
-                  onChange={(event: any) =>
-                    setSelectedId(event.currentTarget.value)
-                  }
-                >
-                  {productOptions.map((option) => (
-                    <s-option key={option.value} value={option.value}>
-                      {option.label}
-                    </s-option>
-                  ))}
-                </s-select>
-                {selected && (
-                  <s-button
-                    href={`/app/products/new?shopifyProductId=${encodeURIComponent(selected.id)}`}
-                    variant="tertiary"
-                    tone="neutral"
-                  >
-                    Open product workspace
-                  </s-button>
-                )}
-                <s-number-field
-                  label={`Base price (${currency})`}
-                  value={String(basePrice)}
-                  min={0}
-                  step={0.01}
-                  onInput={(event: any) =>
-                    setBasePrice(Number(event.currentTarget.value) || 0)
-                  }
-                />
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-grid
-                    gridTemplateColumns="1fr auto"
-                    gap="base"
-                    alignItems="center"
-                  >
-                    <s-text>Configured total</s-text>
-                    <s-heading>
-                      {new Intl.NumberFormat(undefined, {
-                        style: "currency",
-                        currency,
-                      }).format(configuredTotal)}
-                    </s-heading>
-                  </s-grid>
-                </s-box>
-              </s-stack>
-            </s-section>
+        <div className="c3d-studio-kpis">
+          <div className="c3d-studio-kpi">
+            <span>Configured products</span>
+            <strong>{configuredCount}</strong>
+            <small>of {products.length} products</small>
+          </div>
+          <div className="c3d-studio-kpi">
+            <span>Model</span>
+            <strong>{rules.length || "—"}</strong>
+            <small>
+              {rules.length === 1 ? "configurable part" : "configurable parts"}
+            </small>
+          </div>
+          <div className="c3d-studio-kpi">
+            <span>Geometry</span>
+            <strong>
+              {modelStats ? `${Math.round(modelStats.triangles / 1000)}k` : "—"}
+            </strong>
+            <small>triangles</small>
+          </div>
+          <div className="c3d-studio-kpi">
+            <span>Estimate</span>
+            <strong>
+              {new Intl.NumberFormat(undefined, {
+                style: "currency",
+                currency,
+                maximumFractionDigits: 0,
+              }).format(configuredTotal)}
+            </strong>
+            <small>current configuration</small>
+          </div>
+          <div className="c3d-studio-kpi">
+            <span>Model health</span>
+            <strong
+              className={
+                performanceState?.label === "Optimize" ? "is-warning" : ""
+              }
+            >
+              {performanceState?.label ?? "Pending"}
+            </strong>
+            <small>
+              {modelMegabytes !== null
+                ? `${modelMegabytes.toFixed(1)} MB`
+                : "Analyze model"}
+            </small>
+          </div>
+        </div>
 
-            <s-section heading="3D model">
-              <s-stack gap="base">
-                <s-drop-zone
-                  label={
-                    localFile
-                      ? "Replace GLB"
-                      : glbUrl(selected)
-                        ? "Replace current GLB"
-                        : "Upload GLB"
-                  }
-                  accessibilityLabel="Upload a binary glTF product model"
-                  accept=".glb,model/gltf-binary"
-                  disabled={busy}
-                  onChange={handleDropZone}
-                  onInput={handleDropZone}
-                  onDropRejected={() => {
-                    setError(true);
-                    setMessage("Only .glb files are supported.");
-                  }}
-                />
-                <s-grid
-                  gridTemplateColumns="1fr auto"
-                  gap="base"
-                  alignItems="center"
-                >
-                  <s-text color="subdued">
+        <div className="c3d-studio-workbench">
+          <aside className="c3d-studio-panel c3d-studio-left">
+            <div className="c3d-panel-heading">
+              <div>
+                <span className="c3d-studio-eyebrow">Input</span>
+                <h3>Model & setup</h3>
+              </div>
+              <span className="c3d-panel-count">01</span>
+            </div>
+
+            <div className="c3d-panel-section">
+              <div className="c3d-field-label">3D source</div>
+              <s-drop-zone
+                label={
+                  localFile
+                    ? "Replace GLB"
+                    : glbUrl(selected)
+                      ? "Replace current GLB"
+                      : "Upload GLB"
+                }
+                accessibilityLabel="Upload a binary glTF product model"
+                accept=".glb,model/gltf-binary"
+                disabled={busy}
+                onChange={handleDropZone}
+                onInput={handleDropZone}
+                onDropRejected={() => {
+                  setError(true);
+                  setMessage("Only .glb files are supported.");
+                }}
+              />
+              <div className="c3d-file-row">
+                <div>
+                  <strong>
                     {localFile?.name ??
                       selected?.config?.modelFilename ??
-                      (glbUrl(selected)
-                        ? "Shopify-hosted GLB"
-                        : "No model selected")}
-                  </s-text>
-                  <s-stack direction="inline" gap="small-100">
-                    {modelMegabytes !== null && (
-                      <s-badge>
-                        {modelMegabytes < 0.1
-                          ? `${Math.round((modelBytes ?? 0) / 1024)} KB`
-                          : `${modelMegabytes.toFixed(1)} MB`}
-                      </s-badge>
-                    )}
-                    <s-badge>{rules.length} parts</s-badge>
-                    {performanceState && (
-                      <s-badge tone={performanceState.tone}>
-                        {performanceState.label}
-                      </s-badge>
-                    )}
-                  </s-stack>
-                </s-grid>
-                {modelStats && (
-                  <s-stack direction="inline" gap="small-100">
-                    <s-badge>
-                      {modelStats.triangles.toLocaleString()} triangles
-                    </s-badge>
-                    <s-badge>{modelStats.materials} materials</s-badge>
-                    {modelStats.animations > 0 && (
-                      <s-badge>
-                        {modelStats.animations} animations
-                      </s-badge>
-                    )}
-                    {modelStats.dimensions && (
-                      <s-badge>
-                        {modelStats.dimensions.width.toFixed(2)} ×{" "}
-                        {modelStats.dimensions.height.toFixed(2)} ×{" "}
-                        {modelStats.dimensions.depth.toFixed(2)}
-                      </s-badge>
-                    )}
-                  </s-stack>
+                      (glbUrl(selected) ? "Shopify-hosted GLB" : "No model")}
+                  </strong>
+                  <span>
+                    {modelMegabytes !== null
+                      ? `${modelMegabytes.toFixed(2)} MB`
+                      : "GLB / binary glTF"}
+                  </span>
+                </div>
+                {performanceState && (
+                  <span
+                    className={`c3d-studio-status ${performanceState.label === "Optimize" ? "is-warning" : "is-good"}`}
+                  >
+                    {performanceState.label}
+                  </span>
                 )}
-                {performanceState && performanceState.label !== "Excellent" && (
-                  <s-banner tone={performanceState.tone}>
-                    <s-paragraph>{performanceState.detail}</s-paragraph>
-                  </s-banner>
-                )}
-              </s-stack>
-            </s-section>
+              </div>
+              {modelStats && (
+                <div className="c3d-model-metrics">
+                  <span>{modelStats.meshes} meshes</span>
+                  <span>{modelStats.materials} materials</span>
+                  <span>{modelStats.triangles.toLocaleString()} tris</span>
+                  <span>{modelStats.animations} anim</span>
+                </div>
+              )}
+            </div>
 
-            <s-section heading="Demo models">
-              <s-grid
-                gridTemplateColumns="repeat(2, minmax(0, 1fr))"
-                gap="small-200"
-              >
+            <div className="c3d-panel-section">
+              <div className="c3d-panel-section-head">
+                <div>
+                  <div className="c3d-field-label">Sample models</div>
+                  <div className="c3d-field-help">
+                    Load a test asset without leaving the studio.
+                  </div>
+                </div>
+              </div>
+              <div className="c3d-demo-list">
                 {DEMO_MODELS.map((demo) => (
-                  <s-clickable
+                  <button
                     key={demo.id}
+                    type="button"
+                    className="c3d-demo-row"
                     onClick={() => loadDemoModel(demo)}
                     disabled={busy}
-                    accessibilityLabel={`Load ${demo.name} demo model`}
                   >
-                    <s-box
-                      padding="base"
-                      background="subdued"
-                      borderRadius="base"
-                    >
-                      <s-grid gap="small-100">
-                        <s-stack
-                          direction="inline"
-                          gap="small-100"
-                          alignItems="center"
-                        >
-                          <s-badge>{demo.accent}</s-badge>
-                          <s-text type="strong">{demo.name}</s-text>
-                        </s-stack>
-                        <s-text color="subdued">{demo.tag}</s-text>
-                        <s-text color="subdued">{demo.license}</s-text>
-                      </s-grid>
-                    </s-box>
-                  </s-clickable>
+                    <span className="c3d-demo-icon">{demo.accent}</span>
+                    <span>
+                      <strong>{demo.name}</strong>
+                      <small>{demo.tag}</small>
+                    </span>
+                    <span className="c3d-demo-arrow">→</span>
+                  </button>
                 ))}
-              </s-grid>
-              <s-box paddingBlockStart="small-200">
-                <s-text color="subdued">
-                  Demo assets are from Khronos glTF Sample Assets; attribution
-                  details are stored with the project.
-                </s-text>
-              </s-box>
-            </s-section>
-          </s-grid>
-
-          <s-grid gap="base">
-            <s-section heading="Live preview">
-              <div className="c3d-preview-frame">
-                <Suspense
-                  fallback={
-                    <div className="c3d-preview-loading">
-                      <s-paragraph>Loading 3D studio…</s-paragraph>
-                    </div>
-                  }
-                >
-                  <ThreePreview
-                    sourceUrl={localFile ? null : glbUrl(selected)}
-                    localFile={localFile}
-                    rules={rules}
-                    onMeshesDetected={handleDetected}
-                    onStats={setModelStats}
-                    enableExplode={features.explode}
-                    showDimensions={features.dimensions}
-                    dimensionUnit={features.dimensionUnit}
-                    dimensionScale={features.dimensionScale}
-                    defaultCamera={features.defaultCamera}
-                  />
-                </Suspense>
               </div>
-              <s-box paddingBlockStart="base">
-                <s-grid
-                  gridTemplateColumns="1fr auto"
-                  gap="base"
-                  alignItems="center"
-                >
-                  <s-grid gap="small-100">
-                    <s-text color="subdued">Customer preview</s-text>
-                    <s-text type="strong">{selected?.title}</s-text>
-                  </s-grid>
-                  <s-grid gap="small-100" justifyItems="end">
-                    <s-text color="subdued">Live estimate</s-text>
-                    <s-heading>
-                      {new Intl.NumberFormat(undefined, {
-                        style: "currency",
-                        currency,
-                      }).format(configuredTotal)}
-                    </s-heading>
-                  </s-grid>
-                </s-grid>
-              </s-box>
-            </s-section>
+            </div>
 
-            <s-section heading="Advanced experience">
-              <s-grid
-                gridTemplateColumns="repeat(3, minmax(0, 1fr))"
-                gap="base"
-              >
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-checkbox
-                    label="Explode view"
+            <div className="c3d-panel-section">
+              <div className="c3d-field-label">Experience</div>
+              <div className="c3d-toggle-list">
+                <div className="c3d-toggle-row">
+                  <span>
+                    <strong>Explode view</strong>
+                    <small>Separate assemblies for inspection</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    aria-label="Explode view"
                     checked={features.explode}
-                    onChange={(event: any) =>
+                    onChange={(event) =>
                       setFeatures((current) => ({
                         ...current,
                         explode: event.currentTarget.checked,
                       }))
                     }
                   />
-                  <s-text color="subdued">
-                    Lets customers separate parts visually for inspection.
-                  </s-text>
-                </s-box>
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-checkbox
-                    label="Live dimensions"
+                </div>
+                <div className="c3d-toggle-row">
+                  <span>
+                    <strong>Live dimensions</strong>
+                    <small>Show product measurements</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    aria-label="Live dimensions"
                     checked={features.dimensions}
-                    onChange={(event: any) =>
+                    onChange={(event) =>
                       setFeatures((current) => ({
                         ...current,
                         dimensions: event.currentTarget.checked,
                       }))
                     }
                   />
-                  <s-text color="subdued">
-                    Shows the model bounding dimensions in the 3D HUD.
-                  </s-text>
-                </s-box>
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-checkbox
-                    label="Part hotspots"
+                </div>
+                <div className="c3d-toggle-row">
+                  <span>
+                    <strong>Part hotspots</strong>
+                    <small>Reveal focused part labels</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    aria-label="Part hotspots"
                     checked={features.hotspots}
-                    onChange={(event: any) =>
+                    onChange={(event) =>
                       setFeatures((current) => ({
                         ...current,
                         hotspots: event.currentTarget.checked,
                       }))
                     }
                   />
-                  <s-text color="subdued">
-                    Clicking a mesh reveals its focused part label.
-                  </s-text>
-                </s-box>
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-select
-                    label="Default camera"
-                    value={features.defaultCamera}
-                    onChange={(event: any) =>
-                      setFeatures((current) => ({
-                        ...current,
-                        defaultCamera: event.currentTarget.value,
-                      }))
-                    }
-                  >
-                    <s-option value="iso">Isometric</s-option>
-                    <s-option value="front">Front</s-option>
-                    <s-option value="side">Side</s-option>
-                    <s-option value="top">Top</s-option>
-                  </s-select>
-                </s-box>
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-select
-                    label="Dimension unit"
-                    value={features.dimensionUnit}
-                    onChange={(event: any) =>
-                      setFeatures((current) => ({
-                        ...current,
-                        dimensionUnit: event.currentTarget.value,
-                      }))
-                    }
-                  >
-                    <s-option value="mm">Millimetres</s-option>
-                    <s-option value="cm">Centimetres</s-option>
-                    <s-option value="m">Metres</s-option>
-                    <s-option value="in">Inches</s-option>
-                  </s-select>
-                </s-box>
-                <s-box padding="base" background="subdued" borderRadius="base">
-                  <s-number-field
-                    label={`Scale · 1 model unit = X ${features.dimensionUnit}`}
-                    value={String(features.dimensionScale)}
-                    min={0.0001}
-                    step={0.1}
-                    onInput={(event: any) =>
-                      setFeatures((current) => ({
-                        ...current,
-                        dimensionScale: Math.max(
-                          Number(event.currentTarget.value) || 1,
-                          0.0001,
-                        ),
-                      }))
-                    }
-                  />
-                </s-box>
-              </s-grid>
-            </s-section>
+                </div>
+              </div>
+              <div className="c3d-two-fields">
+                <s-select
+                  label="Camera"
+                  value={features.defaultCamera}
+                  onChange={(event: any) =>
+                    setFeatures((current) => ({
+                      ...current,
+                      defaultCamera: event.currentTarget.value,
+                    }))
+                  }
+                >
+                  <s-option value="iso">Isometric</s-option>
+                  <s-option value="front">Front</s-option>
+                  <s-option value="side">Side</s-option>
+                  <s-option value="top">Top</s-option>
+                </s-select>
+                <s-select
+                  label="Unit"
+                  value={features.dimensionUnit}
+                  onChange={(event: any) =>
+                    setFeatures((current) => ({
+                      ...current,
+                      dimensionUnit: event.currentTarget.value,
+                    }))
+                  }
+                >
+                  <s-option value="mm">Millimetres</s-option>
+                  <s-option value="cm">Centimetres</s-option>
+                  <s-option value="m">Metres</s-option>
+                  <s-option value="in">Inches</s-option>
+                </s-select>
+              </div>
+              <div className="c3d-scale-field">
+                <s-number-field
+                  label={`Scale · 1 model unit = X ${features.dimensionUnit}`}
+                  value={String(features.dimensionScale)}
+                  min={0.0001}
+                  step={0.1}
+                  onInput={(event: any) =>
+                    setFeatures((current) => ({
+                      ...current,
+                      dimensionScale: Math.max(
+                        Number(event.currentTarget.value) || 1,
+                        0.0001,
+                      ),
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          </aside>
 
-            <s-section heading="Parts and pricing">
-              <s-box paddingBlockEnd="base">
-                <s-stack direction="inline" gap="small-100">
-                  <s-button
-                    variant="tertiary"
-                    tone="neutral"
-                    disabled={!historyRef.current.length}
+          <section className="c3d-studio-stage-panel">
+            <div className="c3d-stage-head">
+              <div>
+                <span className="c3d-studio-eyebrow">Live preview</span>
+                <h3>{selected?.title ?? "Product preview"}</h3>
+              </div>
+              <div className="c3d-stage-head-meta">
+                <span>
+                  {rules.filter((rule) => rule.visible).length}/{rules.length}{" "}
+                  visible
+                </span>
+                <span>{currency}</span>
+              </div>
+            </div>
+            <div className="c3d-preview-frame c3d-preview-frame-console">
+              <Suspense
+                fallback={
+                  <div className="c3d-preview-loading">
+                    <s-paragraph>Loading 3D studio…</s-paragraph>
+                  </div>
+                }
+              >
+                <ThreePreview
+                  sourceUrl={localFile ? null : glbUrl(selected)}
+                  localFile={localFile}
+                  rules={rules}
+                  onMeshesDetected={handleDetected}
+                  onStats={setModelStats}
+                  enableExplode={features.explode}
+                  showDimensions={features.dimensions}
+                  dimensionUnit={features.dimensionUnit}
+                  dimensionScale={features.dimensionScale}
+                  defaultCamera={features.defaultCamera}
+                />
+              </Suspense>
+            </div>
+            <div className="c3d-stage-footer">
+              <div>
+                <span>Customer price</span>
+                <strong>
+                  {new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency,
+                  }).format(configuredTotal)}
+                </strong>
+              </div>
+              <div className="c3d-stage-footer-status">
+                <span
+                  className={`c3d-studio-status ${error ? "is-danger" : busy ? "is-info" : "is-good"}`}
+                >
+                  {busy ? "Working" : error ? "Action required" : "Draft ready"}
+                </span>
+                <small>{message}</small>
+              </div>
+            </div>
+          </section>
+
+          <aside className="c3d-studio-panel c3d-studio-right">
+            <div className="c3d-panel-heading">
+              <div>
+                <span className="c3d-studio-eyebrow">Inspector</span>
+                <h3>Configuration</h3>
+              </div>
+              <span className="c3d-panel-count">02</span>
+            </div>
+
+            <div className="c3d-panel-section c3d-pricing-block">
+              <div className="c3d-pricing-topline">
+                <div>
+                  <span>Base price</span>
+                  <strong>{currency}</strong>
+                </div>
+                <span className="c3d-price-total">
+                  {new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency,
+                  }).format(configuredTotal)}
+                </span>
+              </div>
+              <s-number-field
+                label="Base product price"
+                value={String(basePrice)}
+                min={0}
+                step={0.01}
+                onInput={(event: any) =>
+                  setBasePrice(Number(event.currentTarget.value) || 0)
+                }
+              />
+            </div>
+
+            <div className="c3d-panel-section c3d-parts-section">
+              <div className="c3d-panel-section-head">
+                <div>
+                  <div className="c3d-field-label">Parts</div>
+                  <div className="c3d-field-help">
+                    Configure visibility, material style, dependency, and price.
+                  </div>
+                </div>
+                <div className="c3d-inline-actions">
+                  <button
+                    type="button"
                     onClick={undoRules}
+                    disabled={!historyRef.current.length}
                   >
                     Undo
-                  </s-button>
-                  <s-button
-                    variant="tertiary"
-                    tone="neutral"
-                    disabled={!futureRef.current.length}
+                  </button>
+                  <button
+                    type="button"
                     onClick={redoRules}
+                    disabled={!futureRef.current.length}
                   >
                     Redo
-                  </s-button>
-                  <s-badge>
-                    {rules.filter((rule) => rule.requires).length} rules
-                  </s-badge>
-                </s-stack>
-              </s-box>
+                  </button>
+                </div>
+              </div>
+
               {rules.length ? (
-                <s-grid gap="small-200">
+                <div className="c3d-part-list">
                   {rules.map((rule, index) => (
-                    <s-box
+                    <details
+                      className="c3d-part-inspector"
                       key={rule.name}
-                      padding="base"
-                      border="base"
-                      borderRadius="base"
+                      open={index === 0}
                     >
-                      <s-grid gap="base">
-                        <s-grid
-                          gridTemplateColumns="1fr auto"
-                          gap="base"
-                          alignItems="center"
-                        >
-                          <s-checkbox
-                            label={rule.name}
+                      <summary>
+                        <span className="c3d-part-index">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span className="c3d-part-summary-copy">
+                          <strong>{rule.name}</strong>
+                          <small>
+                            {rule.visible ? "Visible" : "Hidden"}
+                            {rule.price
+                              ? ` · +${currency} ${Number(rule.price).toFixed(0)}`
+                              : ""}
+                          </small>
+                        </span>
+                        <span
+                          className={`c3d-admin-status-dot ${rule.visible ? "is-good" : "is-neutral"}`}
+                        />
+                      </summary>
+                      <div className="c3d-part-body">
+                        <div className="c3d-toggle-row is-compact">
+                          <span>
+                            <strong>Visible</strong>
+                            <small>
+                              Include this part in the configuration
+                            </small>
+                          </span>
+                          <input
+                            type="checkbox"
+                            aria-label={`Toggle ${rule.name} visibility`}
                             checked={rule.visible}
-                            onChange={(event: any) =>
+                            onChange={(event) =>
                               updateRule(rule.name, {
                                 visible: event.currentTarget.checked,
                               })
                             }
                           />
-                          <s-badge>
-                            {String(index + 1).padStart(2, "0")}
-                          </s-badge>
-                        </s-grid>
-                        <s-grid
-                          gridTemplateColumns="repeat(2, minmax(0, 1fr))"
-                          gap="base"
-                        >
+                        </div>
+                        <div className="c3d-two-fields">
                           <s-color-field
                             label="Color"
                             value={rule.color ?? "#808080"}
@@ -1043,6 +1081,8 @@ export default function Index() {
                               })
                             }
                           />
+                        </div>
+                        <div className="c3d-two-fields">
                           <s-select
                             label="Finish"
                             value={rule.finish ?? "original"}
@@ -1082,54 +1122,57 @@ export default function Index() {
                                 </s-option>
                               ))}
                           </s-select>
-                        </s-grid>
+                        </div>
                         {rule.requires && !isRuleAvailable(rule) && (
-                          <s-banner tone="warning">
-                            <s-paragraph>
-                              Unavailable until {rule.requires} is enabled.
-                            </s-paragraph>
-                          </s-banner>
+                          <div className="c3d-inline-warning">
+                            Requires {rule.requires} to be enabled.
+                          </div>
                         )}
-                      </s-grid>
-                    </s-box>
+                      </div>
+                    </details>
                   ))}
-                </s-grid>
+                </div>
               ) : (
-                <s-box padding="large" background="subdued" borderRadius="base">
-                  <s-stack alignItems="center" gap="small-200">
-                    <s-heading>No configurable parts detected</s-heading>
-                    <s-paragraph>
-                      Upload a GLB or choose a demo model to detect meshes
-                      automatically.
-                    </s-paragraph>
-                  </s-stack>
-                </s-box>
+                <div className="c3d-empty-inspector">
+                  <strong>No configurable parts</strong>
+                  <span>
+                    Upload a GLB or load a sample model to detect meshes.
+                  </span>
+                </div>
               )}
-            </s-section>
+            </div>
 
-            <s-section heading="Publish">
-              <s-stack gap="base">
-                <s-banner tone={error ? "critical" : busy ? "info" : "success"}>
-                  <s-paragraph>{message}</s-paragraph>
-                </s-banner>
-                <s-button
-                  variant="primary"
-                  disabled={busy || !selected}
-                  onClick={publish}
+            <div className="c3d-panel-section c3d-publish-block">
+              <div className="c3d-publish-copy">
+                <div>
+                  <div className="c3d-field-label">Publish</div>
+                  <div className="c3d-field-help">
+                    Writes the model, configuration, and pricing data to
+                    Shopify.
+                  </div>
+                </div>
+                <span
+                  className={`c3d-studio-status ${error ? "is-danger" : "is-good"}`}
                 >
-                  {busy ? "Publishing…" : "Upload and publish to product"}
-                </s-button>
-                <s-stack direction="inline" gap="small-200">
-                  <s-badge tone="success">Shopify Files</s-badge>
-                  <s-badge tone="success">Cart pricing</s-badge>
-                  <s-badge tone="success">Theme app block</s-badge>
-                  <s-badge tone="success">Meshopt</s-badge>
-                </s-stack>
-              </s-stack>
-            </s-section>
-          </s-grid>
-        </s-grid>
-      </s-query-container>
+                  {error ? "Blocked" : "Ready"}
+                </span>
+              </div>
+              <s-button
+                variant="primary"
+                disabled={busy || !selected}
+                onClick={publish}
+              >
+                {busy ? "Publishing…" : "Publish configuration"}
+              </s-button>
+              <div className="c3d-capability-row">
+                <span>Shopify Files</span>
+                <span>Cart pricing</span>
+                <span>App block</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
     </s-page>
   );
 }

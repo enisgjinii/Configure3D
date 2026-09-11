@@ -1,0 +1,374 @@
+.c3d-settings-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.c3d-settings-nav-wrap {
+  position: sticky;
+  top: 12px;
+  border: 1px solid #e1e3e5;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.c3d-settings-nav-head {
+  display: grid;
+  gap: 2px;
+  padding: 15px 16px;
+  border-bottom: 1px solid #eceef0;
+}
+.c3d-settings-nav-head span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: #8c9196;
+}
+.c3d-settings-nav-head strong {
+  font-size: 14px;
+  color: #202223;
+}
+.c3d-settings-nav {
+  display: grid;
+  padding: 7px;
+}
+.c3d-settings-nav a {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: #4a4f55;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 550;
+}
+.c3d-settings-nav a:hover {
+  background: #f5f6f6;
+}
+.c3d-settings-nav a.is-active {
+  background: #ebf0ff;
+  color: #1f4fbf;
+  font-weight: 650;
+}
+.c3d-settings-nav-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 16px;
+  border-top: 1px solid #eceef0;
+  color: #6d7175;
+  font-size: 10px;
+}
+.c3d-settings-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #35a853;
+}
+.c3d-settings-main {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.c3d-settings-head,
+.c3d-settings-card {
+  border: 1px solid #e1e3e5;
+  border-radius: 14px;
+  background: #fff;
+}
+.c3d-settings-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 20px;
+}
+.c3d-settings-eyebrow {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: #8c9196;
+}
+.c3d-settings-head h2,
+.c3d-settings-card-head h3 {
+  margin: 3px 0 0;
+  color: #202223;
+  letter-spacing: -0.02em;
+}
+.c3d-settings-head h2 {
+  font-size: 20px;
+}
+.c3d-settings-head p,
+.c3d-settings-card-head p {
+  margin: 5px 0 0;
+  color: #6d7175;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.c3d-settings-head-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c3d-settings-head-meta a {
+  color: #2c6ecb;
+  font-size: 11px;
+  text-decoration: none;
+}
+.c3d-settings-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f2f3;
+  color: #5c5f62;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.c3d-settings-pill.is-success {
+  background: #e3f1df;
+  color: #1a5e20;
+}
+.c3d-settings-pill.is-info {
+  background: #e7f0ff;
+  color: #174ea6;
+}
+.c3d-settings-card {
+  overflow: hidden;
+  scroll-margin-top: 12px;
+}
+.c3d-settings-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #eceef0;
+}
+.c3d-settings-card-head h3 {
+  font-size: 15px;
+}
+.c3d-settings-card-head.is-compact {
+  border-bottom: 0;
+}
+.c3d-store-identity {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.c3d-store-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #202223;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+.c3d-store-identity > div:nth-child(2) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.c3d-store-identity strong {
+  font-size: 13px;
+}
+.c3d-store-identity span {
+  font-size: 11px;
+  color: #8c9196;
+}
+.c3d-store-identity > a {
+  color: #2c6ecb;
+  font-size: 11px;
+  text-decoration: none;
+}
+.c3d-settings-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #eceef0;
+  background: #fbfbfc;
+}
+.c3d-settings-metrics > div {
+  display: grid;
+  gap: 2px;
+  padding: 13px 18px;
+  border-right: 1px solid #eceef0;
+}
+.c3d-settings-metrics > div:last-child {
+  border-right: 0;
+}
+.c3d-settings-metrics span {
+  font-size: 10px;
+  color: #8c9196;
+}
+.c3d-settings-metrics strong {
+  font-size: 16px;
+  color: #202223;
+}
+.c3d-settings-metrics small {
+  font-size: 10px;
+  color: #8c9196;
+}
+.c3d-setup-checklist {
+  display: grid;
+}
+.c3d-setup-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f0f1f2;
+}
+.c3d-setup-number {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #f1f2f3;
+  color: #6d7175;
+  font-size: 10px;
+  font-weight: 700;
+}
+.c3d-setup-row > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+.c3d-setup-row strong {
+  font-size: 11px;
+}
+.c3d-setup-row small {
+  font-size: 10px;
+  color: #8c9196;
+}
+.c3d-settings-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e3f1df;
+  color: #1a5e20;
+  font-size: 11px;
+  font-weight: 700;
+}
+.c3d-settings-actions {
+  display: flex;
+  gap: 8px;
+  padding: 13px 18px;
+  background: #fbfbfc;
+}
+.c3d-settings-table {
+  display: grid;
+}
+.c3d-settings-table-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f0f1f2;
+}
+.c3d-settings-table-row:last-child {
+  border-bottom: 0;
+}
+.c3d-settings-table-row > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.c3d-settings-table-row strong {
+  font-size: 11px;
+}
+.c3d-settings-table-row small {
+  font-size: 10px;
+  color: #8c9196;
+}
+.c3d-settings-table-row > span:last-child {
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: #f1f2f3;
+  color: #303436;
+  font-size: 10px;
+  font-weight: 700;
+}
+.c3d-settings-link-list {
+  display: grid;
+}
+.c3d-settings-link-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 18px;
+  border-bottom: 1px solid #f0f1f2;
+  color: #303436;
+  text-decoration: none;
+  font-size: 11px;
+}
+.c3d-settings-link-list a:last-child {
+  border-bottom: 0;
+}
+.c3d-settings-link-list a:hover {
+  background: #fafbfb;
+}
+.c3d-settings-link-list a span:last-child {
+  color: #8c9196;
+}
+@media (max-width: 900px) {
+  .c3d-settings-shell {
+    grid-template-columns: 1fr;
+  }
+  .c3d-settings-nav-wrap {
+    position: static;
+  }
+  .c3d-settings-nav {
+    display: flex;
+    overflow: auto;
+  }
+  .c3d-settings-nav a {
+    white-space: nowrap;
+  }
+  .c3d-settings-nav-head,
+  .c3d-settings-nav-foot {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .c3d-settings-head,
+  .c3d-settings-card-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .c3d-settings-head-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .c3d-settings-metrics {
+    grid-template-columns: 1fr;
+  }
+  .c3d-settings-metrics > div {
+    border-right: 0;
+    border-bottom: 1px solid #eceef0;
+  }
+  .c3d-settings-metrics > div:last-child {
+    border-bottom: 0;
+  }
+  .c3d-store-identity {
+    grid-template-columns: auto 1fr;
+  }
+  .c3d-store-identity > a {
+    grid-column: 2;
+  }
+  .c3d-settings-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

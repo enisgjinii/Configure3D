@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
+import "../settings-dashboard.css";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -27,7 +28,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const products = (payload.data?.products?.nodes ?? []).filter(
     (product: any) => product.handle !== "configure3d-pricing-component",
   );
-  const configuredCount = products.filter((product: any) => product.config?.id).length;
+  const configuredCount = products.filter(
+    (product: any) => product.config?.id,
+  ).length;
   const origin = new URL(request.url).origin;
 
   return {
@@ -46,109 +49,271 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export default function Settings() {
   const data = useLoaderData<typeof loader>();
-  const configuredRate = data.totalProducts ? Math.round((data.configuredCount / data.totalProducts) * 100) : 0;
+  const configuredRate = data.totalProducts
+    ? Math.round((data.configuredCount / data.totalProducts) * 100)
+    : 0;
 
   return (
-    <s-page heading="Settings">
-      <s-badge slot="accessory" tone="success">Production</s-badge>
-      <s-button slot="secondary-actions" href="/demo" target="auto" variant="tertiary">Live demo</s-button>
+    <s-page heading="Settings" inlineSize="large">
+      <s-badge slot="accessory" tone="success">
+        Production
+      </s-badge>
+      <s-button
+        slot="secondary-actions"
+        href="/demo"
+        target="auto"
+        variant="tertiary"
+      >
+        Live demo
+      </s-button>
 
-      <s-section heading="Store connection">
-        <s-grid gridTemplateColumns="@container (inline-size <= 620px) 1fr, repeat(3, minmax(0, 1fr))" gap="base">
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100">
-              <s-text color="subdued">Store</s-text>
-              <s-text type="strong">{data.shop?.name ?? data.sessionShop}</s-text>
-              <s-text color="subdued">{data.shop?.myshopifyDomain ?? data.sessionShop}</s-text>
-            </s-grid>
-          </s-box>
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100">
-              <s-text color="subdued">Configured products</s-text>
-              <s-heading>{data.configuredCount} / {data.totalProducts}</s-heading>
-              <s-badge tone={configuredRate ? "success" : "info"}>{configuredRate}% configured</s-badge>
-            </s-grid>
-          </s-box>
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100">
-              <s-text color="subdued">Store currency</s-text>
-              <s-heading>{data.shop?.currencyCode ?? "—"}</s-heading>
-              <s-badge tone="success">Connected</s-badge>
-            </s-grid>
-          </s-box>
-        </s-grid>
-      </s-section>
+      <div className="c3d-settings-shell">
+        <aside className="c3d-settings-nav-wrap">
+          <div className="c3d-settings-nav-head">
+            <span>Configure3D</span>
+            <strong>Settings</strong>
+          </div>
+          <nav className="c3d-settings-nav" aria-label="Settings sections">
+            <a href="#store" className="is-active">
+              Store connection
+            </a>
+            <a href="#storefront">Storefront setup</a>
+            <a href="#performance">Performance</a>
+            <a href="#billing">Billing</a>
+            <a href="#links">App links</a>
+          </nav>
+          <div className="c3d-settings-nav-foot">
+            <span className="c3d-settings-dot" />
+            <span>Production service online</span>
+          </div>
+        </aside>
 
-      <s-section heading="Storefront setup">
-        <s-stack gap="base">
-          <s-paragraph>Configure3D uses a Theme App Extension, so merchants add it without editing theme code.</s-paragraph>
-          <s-grid gap="small-200">
-            {[
-              ["1", "Configure product", "Choose a Shopify product, upload a GLB, set parts and prices, then publish."],
-              ["2", "Open theme editor", "Go to Online Store → Themes → Customize and open the product template."],
-              ["3", "Add Configure3D block", "Add the Configure3D app block inside the product information section."],
-              ["4", "Save and test", "Save the theme, open the product page, configure it, and verify cart pricing."],
-            ].map(([step, title, detail]) => (
-              <s-box key={step} padding="base" border="base" borderRadius="base">
-                <s-grid gridTemplateColumns="auto 1fr" gap="base" alignItems="start">
-                  <s-badge tone="success">{step}</s-badge>
-                  <s-grid gap="small-100">
-                    <s-text type="strong">{title}</s-text>
-                    <s-text color="subdued">{detail}</s-text>
-                  </s-grid>
-                </s-grid>
-              </s-box>
-            ))}
-          </s-grid>
-          <s-stack direction="inline" gap="small-200">
-            <s-button href="/app" variant="primary">Open configurator</s-button>
-            <s-button href="/demo" target="auto" variant="tertiary" tone="neutral">Open live demo</s-button>
-          </s-stack>
-        </s-stack>
-      </s-section>
+        <main className="c3d-settings-main">
+          <header className="c3d-settings-head">
+            <div>
+              <div className="c3d-settings-eyebrow">Workspace settings</div>
+              <h2>Store & runtime</h2>
+              <p>
+                Connection, storefront installation, performance defaults, and
+                app-level links.
+              </p>
+            </div>
+            <div className="c3d-settings-head-meta">
+              <span className="c3d-settings-pill is-success">Live</span>
+              <a
+                href="https://configure3d.vercel.app"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Production ↗
+              </a>
+            </div>
+          </header>
 
-      <s-section heading="3D performance defaults">
-        <s-grid gridTemplateColumns="@container (inline-size <= 620px) 1fr, repeat(3, minmax(0, 1fr))" gap="base">
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100"><s-text color="subdued">Ideal download</s-text><s-heading>&lt; 5 MB</s-heading><s-text color="subdued">Fast mobile start</s-text></s-grid>
-          </s-box>
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100"><s-text color="subdued">Recommended geometry</s-text><s-heading>&lt; 200k</s-heading><s-text color="subdued">Triangles per product</s-text></s-grid>
-          </s-box>
-          <s-box padding="base" background="subdued" borderRadius="base">
-            <s-grid gap="small-100"><s-text color="subdued">Runtime behavior</s-text><s-heading>Lazy</s-heading><s-text color="subdued">Pauses off-screen</s-text></s-grid>
-          </s-box>
-        </s-grid>
-        <s-box paddingBlockStart="base">
-          <s-paragraph>The configurator automatically uses adaptive pixel ratio, lazy viewport initialization, Meshopt support, browser caching, and pauses WebGL rendering when the viewer or tab is not visible.</s-paragraph>
-        </s-box>
-      </s-section>
+          <section className="c3d-settings-card" id="store">
+            <div className="c3d-settings-card-head">
+              <div>
+                <span className="c3d-settings-eyebrow">Connection</span>
+                <h3>Store connection</h3>
+                <p>
+                  The Shopify store currently connected to this Configure3D
+                  installation.
+                </p>
+              </div>
+              <span className="c3d-settings-pill is-success">Connected</span>
+            </div>
+            <div className="c3d-store-identity">
+              <div className="c3d-store-avatar">
+                {(data.shop?.name ?? data.sessionShop)
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+              <div>
+                <strong>{data.shop?.name ?? data.sessionShop}</strong>
+                <span>{data.shop?.myshopifyDomain ?? data.sessionShop}</span>
+              </div>
+              {data.shop?.primaryDomain?.url && (
+                <a
+                  href={data.shop.primaryDomain.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View store ↗
+                </a>
+              )}
+            </div>
+            <div className="c3d-settings-metrics">
+              <div>
+                <span>Configured products</span>
+                <strong>
+                  {data.configuredCount} / {data.totalProducts}
+                </strong>
+                <small>{configuredRate}% coverage</small>
+              </div>
+              <div>
+                <span>Store currency</span>
+                <strong>{data.shop?.currencyCode ?? "—"}</strong>
+                <small>Shopify currency</small>
+              </div>
+              <div>
+                <span>App environment</span>
+                <strong>Production</strong>
+                <small>Vercel + Shopify</small>
+              </div>
+            </div>
+          </section>
 
-      <s-section heading="Billing">
-        <s-stack gap="small-200">
-          <s-paragraph>Public merchant plans will use Shopify App Pricing. Trials, upgrades, downgrades, and billing approval stay inside Shopify.</s-paragraph>
-          <s-badge tone="info">Development store · no charge</s-badge>
-        </s-stack>
-      </s-section>
+          <section className="c3d-settings-card" id="storefront">
+            <div className="c3d-settings-card-head">
+              <div>
+                <span className="c3d-settings-eyebrow">Installation</span>
+                <h3>Storefront setup</h3>
+                <p>
+                  Theme App Extension setup without direct theme-code edits.
+                </p>
+              </div>
+              <s-button href="/app" variant="tertiary" tone="neutral">
+                Open studio
+              </s-button>
+            </div>
+            <div className="c3d-setup-checklist">
+              {[
+                [
+                  "1",
+                  "Configure product",
+                  "Choose a product, upload a GLB, map parts and pricing.",
+                ],
+                [
+                  "2",
+                  "Open theme editor",
+                  "Open Online Store → Themes → Customize on a product template.",
+                ],
+                [
+                  "3",
+                  "Add Configure3D block",
+                  "Place the app block in the product information section.",
+                ],
+                [
+                  "4",
+                  "Save and test",
+                  "Verify configuration state and authoritative cart pricing.",
+                ],
+              ].map(([step, title, detail]) => (
+                <div className="c3d-setup-row" key={step}>
+                  <span className="c3d-setup-number">{step}</span>
+                  <span>
+                    <strong>{title}</strong>
+                    <small>{detail}</small>
+                  </span>
+                  <span className="c3d-settings-check">✓</span>
+                </div>
+              ))}
+            </div>
+            <div className="c3d-settings-actions">
+              <s-button href="/app" variant="primary">
+                Open configurator
+              </s-button>
+              <s-button
+                href="/demo"
+                target="auto"
+                variant="tertiary"
+                tone="neutral"
+              >
+                Preview storefront
+              </s-button>
+            </div>
+          </section>
 
-      <s-section heading="Public app links">
-        <s-stack gap="small-200">
-          <s-link href={data.urls.privacy} target="auto">Privacy Policy</s-link>
-          <s-link href={data.urls.terms} target="auto">Terms of Service</s-link>
-          <s-link href={data.urls.support} target="auto">Support</s-link>
-          <s-link href={data.urls.health} target="auto">Service health</s-link>
-          <s-link href="https://configure3d.vercel.app/demo" target="auto">Public live demo</s-link>
-        </s-stack>
-      </s-section>
+          <section className="c3d-settings-card" id="performance">
+            <div className="c3d-settings-card-head">
+              <div>
+                <span className="c3d-settings-eyebrow">Runtime</span>
+                <h3>3D performance defaults</h3>
+                <p>
+                  Recommended production targets for fast desktop and mobile
+                  startup.
+                </p>
+              </div>
+              <span className="c3d-settings-pill">Adaptive</span>
+            </div>
+            <div className="c3d-settings-table">
+              <div className="c3d-settings-table-row">
+                <span>
+                  <strong>Model download</strong>
+                  <small>Target payload for a fast mobile start.</small>
+                </span>
+                <span>&lt; 5 MB</span>
+              </div>
+              <div className="c3d-settings-table-row">
+                <span>
+                  <strong>Geometry</strong>
+                  <small>Recommended triangle budget per product.</small>
+                </span>
+                <span>&lt; 200k</span>
+              </div>
+              <div className="c3d-settings-table-row">
+                <span>
+                  <strong>Viewport lifecycle</strong>
+                  <small>Pause rendering when hidden or off-screen.</small>
+                </span>
+                <span>Lazy</span>
+              </div>
+              <div className="c3d-settings-table-row">
+                <span>
+                  <strong>Rendering profile</strong>
+                  <small>
+                    Adaptive pixel ratio, browser caching, and Meshopt support.
+                  </small>
+                </span>
+                <span>Automatic</span>
+              </div>
+            </div>
+          </section>
 
-      <s-section slot="aside" heading="Production">
-        <s-stack gap="small-200">
-          <s-badge tone="success">Live</s-badge>
-          <s-link href="https://configure3d.vercel.app" target="auto">configure3d.vercel.app</s-link>
-          <s-text color="subdued">Support</s-text>
-          <s-link href="mailto:configurexk@gmail.com">configurexk@gmail.com</s-link>
-        </s-stack>
-      </s-section>
+          <section className="c3d-settings-card" id="billing">
+            <div className="c3d-settings-card-head is-compact">
+              <div>
+                <span className="c3d-settings-eyebrow">Plan</span>
+                <h3>Billing</h3>
+                <p>
+                  Trials and plan changes will use Shopify App Pricing and
+                  approval inside Shopify.
+                </p>
+              </div>
+              <span className="c3d-settings-pill is-info">
+                Development store · no charge
+              </span>
+            </div>
+          </section>
+
+          <section className="c3d-settings-card" id="links">
+            <div className="c3d-settings-card-head">
+              <div>
+                <span className="c3d-settings-eyebrow">Resources</span>
+                <h3>Public app links</h3>
+                <p>
+                  Operational, legal, and support endpoints for the installed
+                  app.
+                </p>
+              </div>
+            </div>
+            <div className="c3d-settings-link-list">
+              {[
+                ["Privacy policy", data.urls.privacy],
+                ["Terms of service", data.urls.terms],
+                ["Support", data.urls.support],
+                ["Service health", data.urls.health],
+                ["Public live demo", "https://configure3d.vercel.app/demo"],
+              ].map(([label, href]) => (
+                <a href={href} target="_blank" rel="noreferrer" key={label}>
+                  <span>{label}</span>
+                  <span>↗</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        </main>
+      </div>
     </s-page>
   );
 }
