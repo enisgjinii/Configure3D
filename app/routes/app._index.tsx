@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { useLoaderData, useRevalidator } from "react-router";
+import { data, useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
@@ -31,6 +31,11 @@ type ProductRow = {
   title: string;
   handle: string;
   status: string;
+  configured: boolean;
+};
+
+type ProductDetail = {
+  id: string;
   variantId: string | null;
   variantPrice: number;
   config: Configure3DConfig | null;
@@ -44,6 +49,8 @@ type ProductRow = {
   } | null;
   modelUrl: string | null;
 };
+
+type SelectedProduct = ProductRow & ProductDetail;
 
 type Configure3DFeatures = {
   explode: boolean;
@@ -113,8 +120,12 @@ const DEMO_MODELS = [
 ] as const;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const startedAt = performance.now();
+  const authStartedAt = performance.now();
   const { admin } = await authenticate.admin(request);
+  const authMs = performance.now() - authStartedAt;
   let response;
+  const shopifyStartedAt = performance.now();
   try {
     response = await admin.graphql(
       `#graphql
@@ -126,24 +137,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             title
             handle
             status
-            variants(first: 1) { nodes { id price } }
             configure3dConfig: metafield(namespace: "configure3d", key: "config") {
-              jsonValue
-            }
-            configure3dModel: metafield(namespace: "configure3d", key: "model") {
-              reference {
-                ... on GenericFile {
-                  id
-                  fileStatus
-                  alt
-                  url
-                  mimeType
-                  originalFileSize
-                }
-              }
-            }
-            configure3dModelUrl: metafield(namespace: "configure3d", key: "model_url") {
-              value
+              id
             }
           }
         }
@@ -152,13 +147,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     );
   } catch (caught) {
     console.error("Configure3D product loader failed", caught);
-    return {
-      currency: "USD",
-      products: [] as ProductRow[],
-      configuredCount: 0,
-      loadError:
-        "Configure3D could not load product data from Shopify. Refresh the app, and contact support if the issue continues.",
-    };
+    const totalMs = performance.now() - startedAt;
+    return data(
+      {
+        currency: "USD",
+        products: [] as ProductRow[],
+        configuredCount: 0,
+        loadError:
+          "Configure3D could not load product data from Shopify. Refresh the app, and contact support if the issue continues.",
+      },
+      {
+        headers: {
+          "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${(performance.now() - shopifyStartedAt).toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+        },
+      },
+    );
   }
   const payload = (await response.json()) as any;
   const currency = payload.data?.shop?.currencyCode ?? "USD";
@@ -171,27 +174,30 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       title: product.title,
       handle: product.handle,
       status: product.status,
-      variantId: product.variants?.nodes?.[0]?.id ?? null,
-      variantPrice: Number(product.variants?.nodes?.[0]?.price ?? 0),
-      config:
-        (product.configure3dConfig?.jsonValue as
-          Configure3DConfig | undefined) ?? null,
-      model: product.configure3dModel?.reference ?? null,
-      modelUrl: product.configure3dModelUrl?.value ?? null,
+      configured: Boolean(product.configure3dConfig?.id),
     }));
 
-  const configuredCount = products.filter((product) =>
-    Boolean(product.config),
+  const configuredCount = products.filter(
+    (product) => product.configured,
   ).length;
-  return {
-    currency,
-    products,
-    configuredCount,
-    loadError: null as string | null,
-  };
+  const shopifyMs = performance.now() - shopifyStartedAt;
+  const totalMs = performance.now() - startedAt;
+  return data(
+    {
+      currency,
+      products,
+      configuredCount,
+      loadError: null as string | null,
+    },
+    {
+      headers: {
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+      },
+    },
+  );
 };
 
-function glbUrl(product: ProductRow | undefined) {
+function glbUrl(product: SelectedProduct | undefined) {
   return product?.model?.url ?? product?.modelUrl ?? null;
 }
 
@@ -226,11 +232,40 @@ export default function Index() {
     useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
   const shopify = useAppBridge();
+
+  useEffect(() => {
+    const preload = () => {
+      void import("../components/ThreePreview");
+    };
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(preload, { timeout: 1200 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timeout = window.setTimeout(preload, 350);
+    return () => window.clearTimeout(timeout);
+  }, []);
   const [selectedId, setSelectedId] = useState(products[0]?.id ?? "");
-  const selected = useMemo(
+  const selectedSummary = useMemo(
     () => products.find((product) => product.id === selectedId),
     [products, selectedId],
   );
+  const [detailCache, setDetailCache] = useState<Record<string, ProductDetail>>(
+    {},
+  );
+  const [detailLoading, setDetailLoading] = useState(false);
+  const selected = useMemo<SelectedProduct | undefined>(() => {
+    if (!selectedSummary) return undefined;
+    const detail = detailCache[selectedSummary.id];
+    if (!detail) return undefined;
+    return { ...selectedSummary, ...detail };
+  }, [detailCache, selectedSummary]);
   const [localFile, setLocalFile] = useState<File | null>(null);
   const [rules, setRules] = useState<MeshRule[]>([]);
   const [basePrice, setBasePrice] = useState(0);
@@ -245,22 +280,69 @@ export default function Index() {
   const futureRef = useRef<MeshRule[][]>([]);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selectedSummary) return;
+    let cancelled = false;
+
+    const applyDetail = (detail: ProductDetail) => {
+      setModelId(detail.model?.id ?? null);
+      setBasePrice(detail.config?.basePrice ?? detail.variantPrice);
+      setRules(detail.config?.meshes ?? []);
+      setFeatures({ ...DEFAULT_FEATURES, ...(detail.config?.features ?? {}) });
+      setMessage(
+        detail.config
+          ? "Saved Configure3D configuration loaded."
+          : "Choose a GLB to configure this product.",
+      );
+    };
+
     setLocalFile(null);
-    setModelId(selected.model?.id ?? null);
-    setBasePrice(selected.config?.basePrice ?? selected.variantPrice);
-    setRules(selected.config?.meshes ?? []);
-    setFeatures({ ...DEFAULT_FEATURES, ...(selected.config?.features ?? {}) });
+    setModelStats(null);
+    setError(false);
     historyRef.current = [];
     futureRef.current = [];
-    setModelStats(null);
-    setMessage(
-      selected.config
-        ? "Saved Configure3D configuration loaded."
-        : "Choose a GLB to configure this product.",
-    );
-    setError(false);
-  }, [selected?.id]);
+
+    const cached = detailCache[selectedSummary.id];
+    if (cached) {
+      applyDetail(cached);
+      setDetailLoading(false);
+      return;
+    }
+
+    setDetailLoading(true);
+    setModelId(null);
+    setRules([]);
+    setFeatures(DEFAULT_FEATURES);
+    setMessage("Loading product configuration…");
+
+    apiPost({ intent: "product-detail", productId: selectedSummary.id })
+      .then((payload) => {
+        if (cancelled) return;
+        const detail = payload.product as ProductDetail;
+        setDetailCache((current) => ({
+          ...current,
+          [selectedSummary.id]: detail,
+        }));
+        applyDetail(detail);
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        const reason =
+          caught instanceof Error
+            ? caught.message
+            : "Could not load product configuration.";
+        setError(true);
+        setMessage(reason);
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Detail cache is intentionally read once per product selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedSummary?.id]);
 
   const handleDetected = useCallback((detected: MeshRule[]) => {
     setRules((current) => mergeDetected(current, detected));
@@ -599,7 +681,7 @@ export default function Index() {
       <s-button
         slot="primary-action"
         variant="primary"
-        disabled={busy || !selected}
+        disabled={busy || detailLoading || !selected}
         onClick={publish}
       >
         {busy ? "Publishing…" : "Publish"}
@@ -618,7 +700,7 @@ export default function Index() {
           <div className="c3d-studio-titleblock">
             <div className="c3d-studio-eyebrow">Product studio</div>
             <div className="c3d-studio-titleline">
-              <h2>{selected?.title ?? "Select a product"}</h2>
+              <h2>{selectedSummary?.title ?? "Select a product"}</h2>
               <span className="c3d-studio-status is-live">Connected</span>
             </div>
             <p>
@@ -642,9 +724,9 @@ export default function Index() {
                 ))}
               </s-select>
             </div>
-            {selected && (
+            {selectedSummary && (
               <s-button
-                href={`/app/products/new?shopifyProductId=${encodeURIComponent(selected.id)}`}
+                href={`/app/products/new?shopifyProductId=${encodeURIComponent(selectedSummary.id)}`}
                 variant="tertiary"
                 tone="neutral"
               >
@@ -804,12 +886,13 @@ export default function Index() {
                     type="checkbox"
                     aria-label="Explode view"
                     checked={features.explode}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
                       setFeatures((current) => ({
                         ...current,
-                        explode: event.currentTarget.checked,
-                      }))
-                    }
+                        explode: checked,
+                      }));
+                    }}
                   />
                 </div>
                 <div className="c3d-toggle-row">
@@ -821,12 +904,13 @@ export default function Index() {
                     type="checkbox"
                     aria-label="Live dimensions"
                     checked={features.dimensions}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
                       setFeatures((current) => ({
                         ...current,
-                        dimensions: event.currentTarget.checked,
-                      }))
-                    }
+                        dimensions: checked,
+                      }));
+                    }}
                   />
                 </div>
                 <div className="c3d-toggle-row">
@@ -838,12 +922,13 @@ export default function Index() {
                     type="checkbox"
                     aria-label="Part hotspots"
                     checked={features.hotspots}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const checked = event.currentTarget.checked;
                       setFeatures((current) => ({
                         ...current,
-                        hotspots: event.currentTarget.checked,
-                      }))
-                    }
+                        hotspots: checked,
+                      }));
+                    }}
                   />
                 </div>
               </div>
@@ -851,12 +936,13 @@ export default function Index() {
                 <s-select
                   label="Camera"
                   value={features.defaultCamera}
-                  onChange={(event: any) =>
+                  onChange={(event: any) => {
+                    const value = event.currentTarget.value;
                     setFeatures((current) => ({
                       ...current,
-                      defaultCamera: event.currentTarget.value,
-                    }))
-                  }
+                      defaultCamera: value,
+                    }));
+                  }}
                 >
                   <s-option value="iso">Isometric</s-option>
                   <s-option value="front">Front</s-option>
@@ -866,12 +952,13 @@ export default function Index() {
                 <s-select
                   label="Unit"
                   value={features.dimensionUnit}
-                  onChange={(event: any) =>
+                  onChange={(event: any) => {
+                    const value = event.currentTarget.value;
                     setFeatures((current) => ({
                       ...current,
-                      dimensionUnit: event.currentTarget.value,
-                    }))
-                  }
+                      dimensionUnit: value,
+                    }));
+                  }}
                 >
                   <s-option value="mm">Millimetres</s-option>
                   <s-option value="cm">Centimetres</s-option>
@@ -885,15 +972,16 @@ export default function Index() {
                   value={String(features.dimensionScale)}
                   min={0.0001}
                   step={0.1}
-                  onInput={(event: any) =>
+                  onInput={(event: any) => {
+                    const value = Math.max(
+                      Number(event.currentTarget.value) || 1,
+                      0.0001,
+                    );
                     setFeatures((current) => ({
                       ...current,
-                      dimensionScale: Math.max(
-                        Number(event.currentTarget.value) || 1,
-                        0.0001,
-                      ),
-                    }))
-                  }
+                      dimensionScale: value,
+                    }));
+                  }}
                 />
               </div>
             </div>
@@ -903,7 +991,7 @@ export default function Index() {
             <div className="c3d-stage-head">
               <div>
                 <span className="c3d-studio-eyebrow">Live preview</span>
-                <h3>{selected?.title ?? "Product preview"}</h3>
+                <h3>{selectedSummary?.title ?? "Product preview"}</h3>
               </div>
               <div className="c3d-stage-head-meta">
                 <span>
@@ -914,26 +1002,40 @@ export default function Index() {
               </div>
             </div>
             <div className="c3d-preview-frame c3d-preview-frame-console">
-              <Suspense
-                fallback={
-                  <div className="c3d-preview-loading">
-                    <s-paragraph>Loading 3D studio…</s-paragraph>
-                  </div>
-                }
-              >
-                <ThreePreview
-                  sourceUrl={localFile ? null : glbUrl(selected)}
-                  localFile={localFile}
-                  rules={rules}
-                  onMeshesDetected={handleDetected}
-                  onStats={setModelStats}
-                  enableExplode={features.explode}
-                  showDimensions={features.dimensions}
-                  dimensionUnit={features.dimensionUnit}
-                  dimensionScale={features.dimensionScale}
-                  defaultCamera={features.defaultCamera}
-                />
-              </Suspense>
+              {detailLoading ? (
+                <div className="c3d-preview-loading">
+                  <s-paragraph>Loading product configuration…</s-paragraph>
+                </div>
+              ) : selected ? (
+                <Suspense
+                  fallback={
+                    <div className="c3d-preview-loading">
+                      <s-paragraph>Loading 3D engine…</s-paragraph>
+                    </div>
+                  }
+                >
+                  <ThreePreview
+                    sourceUrl={localFile ? null : glbUrl(selected)}
+                    localFile={localFile}
+                    rules={rules}
+                    onMeshesDetected={handleDetected}
+                    onStats={setModelStats}
+                    enableExplode={features.explode}
+                    showDimensions={features.dimensions}
+                    dimensionUnit={features.dimensionUnit}
+                    dimensionScale={features.dimensionScale}
+                    defaultCamera={features.defaultCamera}
+                  />
+                </Suspense>
+              ) : (
+                <div className="c3d-preview-loading">
+                  <s-paragraph>
+                    {error
+                      ? message
+                      : "Choose a product to start the 3D studio."}
+                  </s-paragraph>
+                </div>
+              )}
             </div>
             <div className="c3d-stage-footer">
               <div>
@@ -949,7 +1051,13 @@ export default function Index() {
                 <span
                   className={`c3d-studio-status ${error ? "is-danger" : busy ? "is-info" : "is-good"}`}
                 >
-                  {busy ? "Working" : error ? "Action required" : "Draft ready"}
+                  {detailLoading
+                    ? "Loading"
+                    : busy
+                      ? "Working"
+                      : error
+                        ? "Action required"
+                        : "Draft ready"}
                 </span>
                 <small>{message}</small>
               </div>
@@ -1159,7 +1267,7 @@ export default function Index() {
               </div>
               <s-button
                 variant="primary"
-                disabled={busy || !selected}
+                disabled={busy || detailLoading || !selected}
                 onClick={publish}
               >
                 {busy ? "Publishing…" : "Publish configuration"}

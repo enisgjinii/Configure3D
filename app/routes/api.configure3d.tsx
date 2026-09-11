@@ -19,6 +19,57 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   const intent = text(form, "intent");
 
+  if (intent === "product-detail") {
+    const productId = text(form, "productId");
+    if (!productId) return jsonError("Missing product ID.");
+
+    const response = await admin.graphql(
+      `#graphql
+        query Configure3DProductDetail($id: ID!) {
+          node(id: $id) {
+            ... on Product {
+              id
+              variants(first: 1) { nodes { id price } }
+              configure3dConfig: metafield(namespace: "configure3d", key: "config") {
+                jsonValue
+              }
+              configure3dModel: metafield(namespace: "configure3d", key: "model") {
+                reference {
+                  ... on GenericFile {
+                    id
+                    fileStatus
+                    alt
+                    url
+                    mimeType
+                    originalFileSize
+                  }
+                }
+              }
+              configure3dModelUrl: metafield(namespace: "configure3d", key: "model_url") {
+                value
+              }
+            }
+          }
+        }
+      `,
+      { variables: { id: productId } },
+    );
+    const payload = await response.json();
+    const product = payload.data?.node;
+    if (!product?.id) return jsonError("Shopify product not found.", 404);
+
+    return Response.json({
+      ok: true,
+      product: {
+        id: product.id,
+        variantId: product.variants?.nodes?.[0]?.id ?? null,
+        variantPrice: Number(product.variants?.nodes?.[0]?.price ?? 0),
+        config: product.configure3dConfig?.jsonValue ?? null,
+        model: product.configure3dModel?.reference ?? null,
+        modelUrl: product.configure3dModelUrl?.value ?? null,
+      },
+    });
+  }
 
   if (intent === "ensure-pricing") {
     const lookup = await admin.graphql(
@@ -75,14 +126,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const createdPayload = await created.json();
       const createdResult = createdPayload.data?.productCreate;
       if (createdResult?.userErrors?.length) {
-        return jsonError("Could not create the Configure3D pricing component.", 400, createdResult.userErrors);
+        return jsonError(
+          "Could not create the Configure3D pricing component.",
+          400,
+          createdResult.userErrors,
+        );
       }
       product = createdResult?.product ?? null;
     }
 
     const feeVariantId = product?.variants?.nodes?.[0]?.id;
     if (!product?.id || !feeVariantId) {
-      return jsonError("Configure3D pricing component has no usable variant.", 502);
+      return jsonError(
+        "Configure3D pricing component has no usable variant.",
+        502,
+      );
     }
 
     if (Number(product.variants.nodes[0]?.price ?? 0) !== 0) {
@@ -95,11 +153,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             }
           }
         `,
-        { variables: { productId: product.id, variants: [{ id: feeVariantId, price: "0.00" }] } },
+        {
+          variables: {
+            productId: product.id,
+            variants: [{ id: feeVariantId, price: "0.00" }],
+          },
+        },
       );
       const resetPayload = await resetPrice.json();
       if (resetPayload.data?.productVariantsBulkUpdate?.userErrors?.length) {
-        return jsonError("Could not initialize Configure3D pricing.", 400, resetPayload.data.productVariantsBulkUpdate.userErrors);
+        return jsonError(
+          "Could not initialize Configure3D pricing.",
+          400,
+          resetPayload.data.productVariantsBulkUpdate.userErrors,
+        );
       }
     }
 
@@ -136,7 +203,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const createdPayload = await createdTransform.json();
       const createdResult = createdPayload.data?.cartTransformCreate;
       if (createdResult?.userErrors?.length) {
-        return jsonError("Could not enable Configure3D cart pricing.", 400, createdResult.userErrors);
+        return jsonError(
+          "Could not enable Configure3D cart pricing.",
+          400,
+          createdResult.userErrors,
+        );
       }
       transform = createdResult?.cartTransform ?? null;
     } else {
@@ -165,7 +236,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
       const savedPayload = await saved.json();
       if (savedPayload.data?.metafieldsSet?.userErrors?.length) {
-        return jsonError("Could not update Configure3D cart pricing.", 400, savedPayload.data.metafieldsSet.userErrors);
+        return jsonError(
+          "Could not update Configure3D cart pricing.",
+          400,
+          savedPayload.data.metafieldsSet.userErrors,
+        );
       }
     }
 
@@ -218,10 +293,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const payload = await response.json();
     const result = payload.data?.stagedUploadsCreate;
     if (result?.userErrors?.length) {
-      return jsonError("Shopify could not prepare the GLB upload.", 400, result.userErrors);
+      return jsonError(
+        "Shopify could not prepare the GLB upload.",
+        400,
+        result.userErrors,
+      );
     }
     const target = result?.stagedTargets?.[0];
-    if (!target) return jsonError("Shopify returned no staged upload target.", 502);
+    if (!target)
+      return jsonError("Shopify returned no staged upload target.", 502);
     return Response.json({ ok: true, target });
   }
 
@@ -266,7 +346,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const payload = await response.json();
     const result = payload.data?.fileCreate;
     if (result?.userErrors?.length) {
-      return jsonError("Shopify could not register the GLB file.", 400, result.userErrors);
+      return jsonError(
+        "Shopify could not register the GLB file.",
+        400,
+        result.userErrors,
+      );
     }
     const file = result?.files?.[0];
     if (!file) return jsonError("Shopify returned no GLB file.", 502);
@@ -310,7 +394,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     let legacyConfig: Parameters<typeof legacyConfigToGraph>[0]["config"];
     try {
-      legacyConfig = JSON.parse(configValue) as Parameters<typeof legacyConfigToGraph>[0]["config"];
+      legacyConfig = JSON.parse(configValue) as Parameters<
+        typeof legacyConfigToGraph
+      >[0]["config"];
     } catch {
       return jsonError("Configuration JSON is invalid.");
     }
@@ -367,7 +453,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const payload = await response.json();
     const result = payload.data?.metafieldsSet;
     if (result?.userErrors?.length) {
-      return jsonError("Shopify could not save this configuration.", 400, result.userErrors);
+      return jsonError(
+        "Shopify could not save this configuration.",
+        400,
+        result.userErrors,
+      );
     }
     const configured = await syncStudioModelAnalysis({
       shop: session.shop,

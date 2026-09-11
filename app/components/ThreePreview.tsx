@@ -70,7 +70,9 @@ function sceneNode(object: THREE.Object3D): ModelSceneNode {
 
 function materialTextures(material: THREE.Material) {
   return Object.entries(material)
-    .filter(([, value]) => Boolean((value as THREE.Texture | undefined)?.isTexture))
+    .filter(([, value]) =>
+      Boolean((value as THREE.Texture | undefined)?.isTexture),
+    )
     .map(([role, value]) => [role, value as THREE.Texture] as const);
 }
 
@@ -322,19 +324,28 @@ export function ThreePreview({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    const hardwareConcurrency = navigator.hardwareConcurrency || 4;
+    const deviceMemory =
+      (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+    const constrainedDevice =
+      coarsePointer || hardwareConcurrency <= 4 || deviceMemory <= 4;
+    const maxPixelRatio = constrainedDevice
+      ? 1.15
+      : hardwareConcurrency <= 8
+        ? 1.4
+        : 1.6;
+    const targetFrameRate = constrainedDevice ? 30 : 45;
     const renderer = new THREE.WebGLRenderer({
-      antialias: !coarsePointer,
+      antialias: !constrainedDevice,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, coarsePointer ? 1.25 : 1.6),
-    );
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, maxPixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = !coarsePointer;
+    renderer.shadowMap.enabled = !constrainedDevice;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -472,9 +483,8 @@ export function ThreePreview({
           ? geometry.index.count / 3
           : meshVertices / 3;
         const meshHasUv = Boolean(geometry.attributes.uv);
-        const materials = (Array.isArray(mesh.material)
-          ? mesh.material
-          : [mesh.material]
+        const materials = (
+          Array.isArray(mesh.material) ? mesh.material : [mesh.material]
         ).filter(Boolean) as THREE.Material[];
         const meshMaterialNames = materials.map(getMaterialName);
         vertices += meshVertices;
@@ -492,7 +502,8 @@ export function ThreePreview({
             textureRoles.set(texture, roles);
             if (!textureSet.has(texture)) {
               textureSet.add(texture);
-              const image = texture.image as { width?: number; height?: number } | undefined;
+              const image = texture.image as
+                { width?: number; height?: number } | undefined;
               const width = Number(image?.width ?? 0);
               const height = Number(image?.height ?? 0);
               maxTextureSize = Math.max(maxTextureSize, width, height);
@@ -571,7 +582,8 @@ export function ThreePreview({
         };
       });
       const textureDetails = [...textureSet].map((texture) => {
-        const image = texture.image as { width?: number; height?: number } | undefined;
+        const image = texture.image as
+          { width?: number; height?: number } | undefined;
         const width = Number(image?.width ?? 0) || undefined;
         const height = Number(image?.height ?? 0) || undefined;
         return {
@@ -743,8 +755,15 @@ export function ThreePreview({
     let frame = 0;
     let running = false;
     let inViewport = true;
-    const tick = () => {
+    let lastFrameAt = 0;
+    const frameInterval = 1000 / targetFrameRate;
+    const tick = (now: number) => {
       if (!running || disposed) return;
+      if (lastFrameAt && now - lastFrameAt < frameInterval) {
+        frame = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastFrameAt = now;
       const delta = Math.min(clockRef.current.getDelta(), 0.05);
       mixerRef.current?.update(delta);
       controls.update();
@@ -755,6 +774,7 @@ export function ThreePreview({
       const shouldRun = inViewport && !document.hidden && !disposed;
       if (shouldRun && !running) {
         running = true;
+        lastFrameAt = 0;
         clockRef.current.start();
         frame = window.requestAnimationFrame(tick);
       } else if (!shouldRun && running) {
@@ -944,7 +964,9 @@ export function ThreePreview({
           <span>{stats.meshes} meshes</span>
           <span>{stats.triangles.toLocaleString()} tris</span>
           <span>{stats.materials} materials</span>
-          {(stats.cameraCount ?? 0) > 0 && <span>{stats.cameraCount} cameras</span>}
+          {(stats.cameraCount ?? 0) > 0 && (
+            <span>{stats.cameraCount} cameras</span>
+          )}
           {showDimensions && stats.dimensions && (
             <span>
               {(stats.dimensions.width * dimensionScale).toFixed(1)} ×{" "}

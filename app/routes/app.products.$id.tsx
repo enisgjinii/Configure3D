@@ -1,13 +1,11 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Form, useActionData, useLoaderData } from "react-router";
+import { data, Form, useActionData, useLoaderData } from "react-router";
 import "../product-workspace.css";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
   compileCommerceSnapshot,
-  getConfiguratorProductForShop,
   graphToLegacyConfig,
-  latestDraft,
   productGraphSchema,
   publishDraft,
   rollbackToVersion,
@@ -123,10 +121,40 @@ function actor(session: any) {
 }
 
 async function loadWorkspace(id: string, shop: string) {
-  const product = await getConfiguratorProductForShop(id, shop);
+  const product = await prisma.configuratorProduct.findFirst({
+    where: { id, shop },
+    select: {
+      id: true,
+      title: true,
+      shopifyProductId: true,
+      shopifyHandle: true,
+      activeVersionId: true,
+      versions: {
+        where: { stage: "DRAFT" },
+        orderBy: { versionNumber: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          versionNumber: true,
+          stage: true,
+          graph: true,
+          updatedAt: true,
+        },
+      },
+      activeVersion: {
+        select: {
+          id: true,
+          versionNumber: true,
+          stage: true,
+          graph: true,
+          updatedAt: true,
+        },
+      },
+    },
+  });
   if (!product)
     throw new Response("Configurator product not found", { status: 404 });
-  const draft = latestDraft(product);
+  const draft = product.versions[0] ?? null;
   const source = draft ?? product.activeVersion;
   if (!source)
     throw new Response("No configuration version exists", { status: 409 });
@@ -135,54 +163,87 @@ async function loadWorkspace(id: string, shop: string) {
 }
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
+  const startedAt = performance.now();
+  const authStartedAt = performance.now();
   const { session } = await authenticate.admin(request);
+  const authMs = performance.now() - authStartedAt;
   const id = params.id;
   if (!id) throw new Response("Missing product ID", { status: 400 });
+  const workspaceStartedAt = performance.now();
   const { product, draft, graph } = await loadWorkspace(id, session.shop);
+  const workspaceMs = performance.now() - workspaceStartedAt;
   const url = new URL(request.url);
   const requested = url.searchParams.get("section") as Section | null;
   const section: Section = SECTIONS.some(([key]) => key === requested)
     ? requested!
     : "overview";
-  const materials = await prisma.materialPreset.findMany({
-    where: { shop: session.shop },
-    orderBy: [{ category: "asc" }, { name: "asc" }],
-    take: 200,
-  });
+  const extrasStartedAt = performance.now();
+  const [materials, versions] = await Promise.all([
+    section === "materials"
+      ? prisma.materialPreset.findMany({
+          where: { shop: session.shop },
+          orderBy: [{ category: "asc" }, { name: "asc" }],
+          take: 200,
+        })
+      : Promise.resolve([]),
+    section === "settings"
+      ? prisma.configurationVersion.findMany({
+          where: { configuratorProductId: id },
+          orderBy: { versionNumber: "desc" },
+          take: 30,
+          select: {
+            id: true,
+            versionNumber: true,
+            stage: true,
+            publishedAt: true,
+            changeSummary: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+  const extrasMs = performance.now() - extrasStartedAt;
   const qa = runQa(graph);
-  return {
-    section,
-    product: {
-      id: product.id,
-      title: product.title,
-      shopifyProductId: product.shopifyProductId,
-      shopifyHandle: product.shopifyHandle,
-      activeVersionId: product.activeVersionId,
+  const totalMs = performance.now() - startedAt;
+  return data(
+    {
+      section,
+      product: {
+        id: product.id,
+        title: product.title,
+        shopifyProductId: product.shopifyProductId,
+        shopifyHandle: product.shopifyHandle,
+        activeVersionId: product.activeVersionId,
+      },
+      draft: {
+        id: draft.id,
+        versionNumber: draft.versionNumber,
+        stage: draft.stage,
+        updatedAt: draft.updatedAt.toISOString(),
+      },
+      versions: versions.map((version) => ({
+        id: version.id,
+        versionNumber: version.versionNumber,
+        stage: version.stage,
+        publishedAt: version.publishedAt?.toISOString() ?? null,
+        changeSummary: version.changeSummary,
+      })),
+      graph,
+      qa,
+      materials: materials.map((item) => ({
+        id: item.id,
+        name: item.name,
+        category: item.category,
+        kind: item.kind,
+        swatch: item.swatch,
+        definition: item.definition,
+      })),
     },
-    draft: {
-      id: draft.id,
-      versionNumber: draft.versionNumber,
-      stage: draft.stage,
-      updatedAt: draft.updatedAt.toISOString(),
+    {
+      headers: {
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, workspace;dur=${workspaceMs.toFixed(1)}, extras;dur=${extrasMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+      },
     },
-    versions: product.versions.map((version) => ({
-      id: version.id,
-      versionNumber: version.versionNumber,
-      stage: version.stage,
-      publishedAt: version.publishedAt?.toISOString() ?? null,
-      changeSummary: version.changeSummary,
-    })),
-    graph,
-    qa,
-    materials: materials.map((item) => ({
-      id: item.id,
-      name: item.name,
-      category: item.category,
-      kind: item.kind,
-      swatch: item.swatch,
-      definition: item.definition,
-    })),
-  };
+  );
 };
 
 async function writeShopifyProductionMetafields(
