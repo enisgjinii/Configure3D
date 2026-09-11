@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import "../legal.css";
@@ -40,6 +41,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export default function Demo() {
   const { key, demo } = useLoaderData<typeof loader>();
+
+  useEffect(() => {
+    if (document.querySelector("script[data-configure3d-demo-runtime]")) return;
+    const script = document.createElement("script");
+    script.src = "/runtime/configure3d-runtime.v1.4.1.js";
+    script.async = true;
+    script.dataset.configure3dDemoRuntime = "1";
+    document.head.appendChild(script);
+  }, []);
   const config = JSON.stringify({
     schemaVersion: 2,
     productName: demo.name,
@@ -114,7 +124,6 @@ export default function Demo() {
           details in the repository.
         </span>
       </footer>
-      <script async src="/runtime/configure3d-runtime.v1.4.1.js" />
     </main>
   );
 }
