@@ -45,7 +45,7 @@ export default function Demo() {
   useEffect(() => {
     if (document.querySelector("script[data-configure3d-demo-runtime]")) return;
     const script = document.createElement("script");
-    script.src = "/runtime/configure3d-runtime.v1.4.1.js";
+    script.src = "/runtime/configure3d-runtime.v1.4.2.js";
     script.async = true;
     script.dataset.configure3dDemoRuntime = "1";
     document.head.appendChild(script);

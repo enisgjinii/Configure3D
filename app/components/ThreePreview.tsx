@@ -131,7 +131,7 @@ export function ThreePreview({
   onStats,
   enableExplode = true,
   showDimensions = true,
-  dimensionUnit = "u",
+  dimensionUnit = "m",
   dimensionScale = 1,
   defaultCamera = "iso",
 }: Props) {
@@ -188,7 +188,7 @@ export function ThreePreview({
     const bounds = boundsRef.current;
     if (!camera || !controls || !bounds) return;
     const distance =
-      (Math.max(bounds.radius, 0.5) /
+      (Math.max(bounds.radius, 0.001) /
         Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) *
       1.12;
     const directions: Record<CameraPreset, THREE.Vector3> = {
@@ -200,7 +200,7 @@ export function ThreePreview({
     camera.position
       .copy(bounds.center)
       .add(directions[preset].normalize().multiplyScalar(distance));
-    camera.near = Math.max(distance / 100, 0.01);
+    camera.near = Math.max(distance / 100, 0.0001);
     camera.far = distance * 100;
     camera.updateProjectionMatrix();
     controls.target.copy(bounds.center);
@@ -338,7 +338,7 @@ export function ThreePreview({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 0.25;
+    controls.minDistance = 0.001;
     controls.maxDistance = 100;
     controls.autoRotate = autoRotate && !reducedMotion;
     controls.autoRotateSpeed = 1.25;
@@ -376,7 +376,7 @@ export function ThreePreview({
       const box = new THREE.Box3().setFromObject(root);
       if (box.isEmpty()) return;
       const sphere = box.getBoundingSphere(new THREE.Sphere());
-      const radius = Math.max(sphere.radius, 0.5);
+      const radius = Math.max(sphere.radius, 0.001);
       boundsRef.current = { center: sphere.center.clone(), radius };
       const distance =
         (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) * 1.12;
@@ -385,7 +385,7 @@ export function ThreePreview({
         .add(
           new THREE.Vector3(1, 0.72, 1).normalize().multiplyScalar(distance),
         );
-      camera.near = Math.max(distance / 100, 0.01);
+      camera.near = Math.max(distance / 100, 0.0001);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
       controls.target.copy(sphere.center);
@@ -675,7 +675,7 @@ export function ThreePreview({
 
   useEffect(() => {
     const bounds = boundsRef.current;
-    const distance = Math.max(bounds?.radius ?? 1, 0.5) * 0.42;
+    const distance = Math.max(bounds?.radius ?? 1, 0.001) * 0.42;
     explodeMetaRef.current.forEach((meta, name) => {
       const mesh = meshesRef.current.get(name);
       if (!mesh) return;

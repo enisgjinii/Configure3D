@@ -67,7 +67,7 @@ const DEFAULT_FEATURES: Configure3DFeatures = {
   explode: true,
   dimensions: true,
   hotspots: true,
-  dimensionUnit: "cm",
+  dimensionUnit: "m",
   dimensionScale: 1,
   defaultCamera: "iso",
 };

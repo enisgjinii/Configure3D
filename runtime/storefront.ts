@@ -44,7 +44,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.1.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.2.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -114,7 +114,7 @@ function mount(host: HTMLElement) {
     explode: config.features?.explode !== false,
     dimensions: config.features?.dimensions !== false,
     hotspots: config.features?.hotspots !== false,
-    dimensionUnit: config.features?.dimensionUnit ?? "cm",
+    dimensionUnit: config.features?.dimensionUnit ?? "m",
     dimensionScale: Number(config.features?.dimensionScale ?? 1) || 1,
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
@@ -237,13 +237,13 @@ function mount(host: HTMLElement) {
   function setCamera(direction: THREE.Vector3) {
     if (!bounds) return;
     const d =
-      (Math.max(bounds.radius, 0.5) /
+      (Math.max(bounds.radius, 0.001) /
         Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) *
       1.12;
     camera.position
       .copy(bounds.center)
       .add(direction.normalize().multiplyScalar(d));
-    camera.near = Math.max(d / 100, 0.01);
+    camera.near = Math.max(d / 100, 0.0001);
     camera.far = d * 100;
     camera.updateProjectionMatrix();
     controls.target.copy(bounds.center);
@@ -260,7 +260,7 @@ function mount(host: HTMLElement) {
     if (box.isEmpty()) return;
     const s = box.getBoundingSphere(new THREE.Sphere());
     const size = box.getSize(new THREE.Vector3());
-    bounds = { center: s.center.clone(), radius: Math.max(s.radius, 0.5) };
+    bounds = { center: s.center.clone(), radius: Math.max(s.radius, 0.001) };
     if (dimensionsEl)
       dimensionsEl.textContent = `${(size.x * features.dimensionScale).toFixed(1)} × ${(size.y * features.dimensionScale).toFixed(1)} × ${(size.z * features.dimensionScale).toFixed(1)} ${features.dimensionUnit}`;
     root.updateMatrixWorld(true);
@@ -391,7 +391,7 @@ function mount(host: HTMLElement) {
   }
   function applyExplode() {
     if (!bounds) return;
-    const distance = Math.max(bounds.radius, 0.5) * 0.42;
+    const distance = Math.max(bounds.radius, 0.001) * 0.42;
     explodeMeta.forEach((meta, name) => {
       const mesh = meshMap.get(name);
       if (!mesh) return;
