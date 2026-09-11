@@ -967,3 +967,221 @@
     grid-column: 1/-1;
   }
 }
+
+/* Shared guidance + polish */
+.c3d-help-tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+  opacity: 0.72;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+.c3d-help-tip:hover,
+.c3d-help-tip:focus-within {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+.c3d-help-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.c3d-next-step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border: 1px solid #d9e3f2;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f8fbff 0%, #fff 65%);
+  box-shadow: 0 1px 2px rgba(31, 33, 36, 0.04);
+}
+.c3d-next-step-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #e7f0ff;
+  color: #174ea6;
+  font-size: 15px;
+  font-weight: 800;
+}
+.c3d-next-step-copy {
+  display: grid;
+  gap: 2px;
+}
+.c3d-next-step-copy > span {
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #5c78a2;
+}
+.c3d-next-step-copy > strong {
+  font-size: 12px;
+  color: #202223;
+}
+.c3d-next-step-copy > p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #6d7175;
+}
+.c3d-next-step-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.c3d-resource-card,
+.c3d-resource-head,
+.c3d-plan-card,
+.c3d-health-card,
+.c3d-material-card {
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease,
+    transform 0.14s ease;
+}
+.c3d-resource-card:hover,
+.c3d-plan-card:hover,
+.c3d-health-card:hover,
+.c3d-material-card:hover {
+  border-color: #d4d7da;
+  box-shadow: 0 4px 14px rgba(31, 33, 36, 0.055);
+}
+.c3d-resource-row {
+  transition:
+    background 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.c3d-resource-row:focus-visible,
+.c3d-material-card:focus-within,
+.c3d-plan-card:focus-within {
+  outline: 2px solid #2c6ecb;
+  outline-offset: -2px;
+}
+.c3d-context-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: #f6f7f8;
+  color: #61666a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.c3d-context-note strong {
+  color: #303436;
+}
+.c3d-context-note-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: #e8eaec;
+  color: #5c5f62;
+  font-weight: 800;
+}
+.c3d-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.c3d-roadmap-column {
+  border: 1px solid #e1e3e5;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.c3d-roadmap-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 15px;
+  border-bottom: 1px solid #eceef0;
+}
+.c3d-roadmap-column-head > div {
+  display: grid;
+  gap: 2px;
+}
+.c3d-roadmap-column-head strong {
+  font-size: 12px;
+}
+.c3d-roadmap-column-head small {
+  font-size: 9px;
+  color: #8c9196;
+}
+.c3d-roadmap-list {
+  display: grid;
+}
+.c3d-roadmap-item {
+  display: grid;
+  gap: 7px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #f0f1f2;
+}
+.c3d-roadmap-item:last-child {
+  border-bottom: 0;
+}
+.c3d-roadmap-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.c3d-roadmap-item strong {
+  font-size: 11px;
+}
+.c3d-roadmap-item p {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #6d7175;
+}
+.c3d-roadmap-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.c3d-roadmap-score {
+  font-size: 8.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f1f2f3;
+  color: #61666a;
+}
+.c3d-roadmap-score.is-high {
+  background: #e6f4ec;
+  color: #26734d;
+}
+.c3d-roadmap-score.is-medium {
+  background: #fff1d6;
+  color: #7a4b00;
+}
+.c3d-roadmap-score.is-low {
+  background: #f1f2f3;
+  color: #61666a;
+}
+@media (max-width: 900px) {
+  .c3d-next-step {
+    grid-template-columns: auto 1fr;
+  }
+  .c3d-next-step-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+  .c3d-roadmap-grid {
+    grid-template-columns: 1fr;
+  }
+}

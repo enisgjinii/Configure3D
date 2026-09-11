@@ -7,6 +7,8 @@ import {
 } from "@configure3d/core";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { HelpLabel } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -104,22 +106,30 @@ export default function Health() {
         </header>
         <div className="c3d-resource-kpis">
           <div className="c3d-resource-kpi">
-            <span>Average health</span>
+            <HelpLabel help="Average deterministic QA score across current configurator graphs. It is not an AI confidence score.">
+              Average health
+            </HelpLabel>
             <strong>{data.average}/100</strong>
             <small>Across configurator products</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Publishable</span>
+            <HelpLabel help="Products with no blocking QA errors. Warnings can still exist and should be reviewed.">
+              Publishable
+            </HelpLabel>
             <strong>{data.publishable}</strong>
             <small>No blocking QA errors</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Needs attention</span>
+            <HelpLabel help="Products with at least one blocking QA issue that should be fixed before publishing.">
+              Needs attention
+            </HelpLabel>
             <strong>{data.blocked}</strong>
             <small>Has blocking QA errors</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Checked products</span>
+            <HelpLabel help="Number of persisted product graphs validated during this health request.">
+              Checked products
+            </HelpLabel>
             <strong>{data.health.length}</strong>
             <small>Validated from current graph</small>
           </div>
@@ -176,6 +186,26 @@ export default function Health() {
             </div>
           )}
         </section>
+        <NextStepCard
+          title={
+            data.blocked
+              ? "Resolve blocking QA issues before publishing"
+              : "Health is clear — verify storefront performance next"
+          }
+          description={
+            data.blocked
+              ? "Open the blocked products and fix model, pricing, rules, or reference errors. Configure3D will not silently auto-correct production data."
+              : "With graphs publishable, the next risk is customer-side model weight and rendering performance."
+          }
+          href={
+            data.blocked && data.health.find((item) => !item.valid)
+              ? `/app/products/${data.health.find((item) => !item.valid)!.id}?section=health`
+              : "/app/performance"
+          }
+          action={
+            data.blocked ? "Review first blocked product" : "Open performance"
+          }
+        />
       </div>
     </s-page>
   );

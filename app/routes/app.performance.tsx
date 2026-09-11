@@ -4,6 +4,8 @@ import { data, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { PERFORMANCE_BUDGETS } from "../performance-budgets";
+import { HelpLabel } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 function numberFromReport(report: unknown, key: string) {
   if (!report || typeof report !== "object") return null;
@@ -336,22 +338,30 @@ export default function PerformancePage() {
 
         <div className="c3d-resource-kpis">
           <div className="c3d-resource-kpi">
-            <span>Loader total</span>
+            <HelpLabel help="Total server-side work for this Performance route, including auth, Shopify API, and database probes.">
+              Loader total
+            </HelpLabel>
             <strong>{ms(data.server.totalMs)}</strong>
             <small>Server-side request work</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Shopify API</span>
+            <HelpLabel help="Round-trip time for a small Shopify Admin GraphQL request from the app server.">
+              Shopify API
+            </HelpLabel>
             <strong>{ms(data.server.shopifyMs)}</strong>
             <small>Live Admin GraphQL probe</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Database</span>
+            <HelpLabel help="Time spent on the parallel Prisma aggregate probe against Configure3D data.">
+              Database
+            </HelpLabel>
             <strong>{ms(data.server.dbMs)}</strong>
             <small>Parallel Prisma aggregate probe</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Authentication</span>
+            <HelpLabel help="Time required to validate the embedded Shopify admin session before protected route work begins.">
+              Authentication
+            </HelpLabel>
             <strong>{ms(data.server.authMs)}</strong>
             <small>Embedded app session validation</small>
           </div>
@@ -376,7 +386,9 @@ export default function PerformancePage() {
               <small>Full document navigation timing</small>
             </div>
             <div>
-              <span>SPA navigation p95</span>
+              <HelpLabel help="95% of recent in-app route transitions were this fast or faster. This better represents perceived admin navigation than an average alone.">
+                SPA navigation p95
+              </HelpLabel>
               <strong>
                 {browser?.spaP95Ms ? ms(browser.spaP95Ms) : "Collecting"}
               </strong>
@@ -418,7 +430,9 @@ export default function PerformancePage() {
               <small>Slowest lazy 3D engine chunk duration</small>
             </div>
             <div>
-              <span>3D engine transfer</span>
+              <HelpLabel help="Network transfer size of the lazy-loaded Three.js engine chunks during this browser session.">
+                3D engine transfer
+              </HelpLabel>
               <strong>
                 {browser?.threePreviewBytes
                   ? bytes(browser.threePreviewBytes)
@@ -457,7 +471,9 @@ export default function PerformancePage() {
               <small>Preserved source files</small>
             </div>
             <div>
-              <span>Largest model</span>
+              <HelpLabel help="Largest persisted 3D source payload. Configure3D recommends keeping customer-delivered models below the ideal 5 MB mobile target.">
+                Largest model
+              </HelpLabel>
               <strong>{bytes(data.models.largestBytes)}</strong>
               <small>Ideal runtime target &lt; 5 MB</small>
             </div>
@@ -471,7 +487,9 @@ export default function PerformancePage() {
               <small>Triangles in largest analyzed scene</small>
             </div>
             <div>
-              <span>Heavy models</span>
+              <HelpLabel help="Models over 15 MB or 500k triangles. These exceed Configure3D hard publish/runtime safety thresholds.">
+                Heavy models
+              </HelpLabel>
               <strong>{data.models.heavy}</strong>
               <small>&gt;15 MB or &gt;500k triangles</small>
             </div>
@@ -548,6 +566,14 @@ export default function PerformancePage() {
             </div>
           )}
         </section>
+        <NextStepCard
+          title="Fix the slowest signal first"
+          description="If server and Shopify timings are healthy, optimize model payloads next. If model health is healthy, focus on SPA/navigation outliers instead of chasing total bundle size."
+          href="/app/models"
+          action="Review models"
+          secondaryHref="/app/roadmap"
+          secondaryAction="See optimization roadmap"
+        />
       </div>
     </s-page>
   );

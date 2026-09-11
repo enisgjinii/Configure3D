@@ -4,6 +4,8 @@ import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getOrLoadServerCache } from "../lib/server-cache";
 import { getBillingState } from "../saas/merchant.server";
+import { HelpLabel, HelpTip } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 import "../settings-dashboard.css";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -147,7 +149,14 @@ export default function Settings() {
             <div className="c3d-settings-card-head">
               <div>
                 <span className="c3d-settings-eyebrow">Connection</span>
-                <h3>Store connection</h3>
+                <h3>
+                  Store connection{" "}
+                  <HelpTip label="Store connection">
+                    This is the Shopify shop bound to the authenticated app
+                    session. Configure3D data is always scoped by this shop
+                    domain.
+                  </HelpTip>
+                </h3>
                 <p>
                   The Shopify store currently connected to this Configure3D
                   installation.
@@ -177,19 +186,25 @@ export default function Settings() {
             </div>
             <div className="c3d-settings-metrics">
               <div>
-                <span>Configured products</span>
+                <HelpLabel help="Products with a persisted Configure3D workspace in the application database.">
+                  Configured products
+                </HelpLabel>
                 <strong>
                   {data.configuredCount} / {data.totalProducts}
                 </strong>
                 <small>{configuredRate}% coverage</small>
               </div>
               <div>
-                <span>Store currency</span>
+                <HelpLabel help="The Shopify shop currency used as the default pricing currency for new configuration workspaces.">
+                  Store currency
+                </HelpLabel>
                 <strong>{data.shop?.currencyCode ?? "—"}</strong>
                 <small>Shopify currency</small>
               </div>
               <div>
-                <span>App environment</span>
+                <HelpLabel help="The hosted production environment currently serving this embedded Shopify app.">
+                  App environment
+                </HelpLabel>
                 <strong>Production</strong>
                 <small>Vercel + Shopify</small>
               </div>
@@ -261,7 +276,13 @@ export default function Settings() {
             <div className="c3d-settings-card-head">
               <div>
                 <span className="c3d-settings-eyebrow">Runtime</span>
-                <h3>3D performance defaults</h3>
+                <h3>
+                  3D performance defaults{" "}
+                  <HelpTip label="Performance defaults">
+                    These are platform budgets and adaptive runtime defaults,
+                    not hard guarantees for every device or network.
+                  </HelpTip>
+                </h3>
                 <p>
                   Recommended production targets for fast desktop and mobile
                   startup.
@@ -307,7 +328,14 @@ export default function Settings() {
             <div className="c3d-settings-card-head is-compact">
               <div>
                 <span className="c3d-settings-eyebrow">Plan</span>
-                <h3>Billing</h3>
+                <h3>
+                  Billing{" "}
+                  <HelpTip label="Shopify billing">
+                    Paid merchants approve recurring charges through Shopify
+                    Billing. Development access is scoped separately and creates
+                    no Shopify charge.
+                  </HelpTip>
+                </h3>
                 <p>
                   Subscriptions, trials, upgrades, and cancellation are handled
                   securely by Shopify.
@@ -338,7 +366,14 @@ export default function Settings() {
             <div className="c3d-settings-card-head">
               <div>
                 <span className="c3d-settings-eyebrow">Resources</span>
-                <h3>Public app links</h3>
+                <h3>
+                  Public app links{" "}
+                  <HelpTip label="Public app links">
+                    These endpoints are intentionally public for legal, health,
+                    support, and merchant-access requirements. Admin workspace
+                    data remains authenticated.
+                  </HelpTip>
+                </h3>
                 <p>
                   Operational, legal, and support endpoints for the installed
                   app.
@@ -363,6 +398,15 @@ export default function Settings() {
               ))}
             </div>
           </section>
+
+          <NextStepCard
+            title="Keep the account launch-ready"
+            description="Use onboarding for merchant setup, Performance for runtime budgets, and Export before major migrations or support investigations."
+            href="/app/onboarding"
+            action="Review onboarding"
+            secondaryHref="/app/roadmap"
+            secondaryAction="See what is next"
+          />
         </main>
       </div>
     </s-page>

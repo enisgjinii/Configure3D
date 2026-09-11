@@ -4,6 +4,8 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { ensureMerchantAccount } from "../saas/merchant.server";
 import { planFromKey } from "../saas/plans";
+import { HelpLabel } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -109,22 +111,30 @@ export default function AnalyticsPage() {
         </header>
         <div className="c3d-resource-kpis">
           <div className="c3d-resource-kpi">
-            <span>Configurator loads</span>
+            <HelpLabel help="A load is recorded when the live Configure3D runtime mounts on a configured product page.">
+              Configurator loads
+            </HelpLabel>
             <strong>{views}</strong>
             <small>Runtime mounted on product pages</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Unique sessions</span>
+            <HelpLabel help="Anonymous browser sessions observed by the storefront runtime. Configure3D does not store customer identity for this metric.">
+              Unique sessions
+            </HelpLabel>
             <strong>{data.uniqueSessions}</strong>
             <small>Anonymous browser sessions</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Interactions</span>
+            <HelpLabel help="Sessions where a shopper first interacted with the 3D configuration experience.">
+              Interactions
+            </HelpLabel>
             <strong>{interactions}</strong>
             <small>Customers who changed the configuration</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Add-to-cart rate</span>
+            <HelpLabel help="Configured add-to-cart events divided by configurator loads in the current analytics window.">
+              Add-to-cart rate
+            </HelpLabel>
             <strong>{conversion}%</strong>
             <small>{carts} configured carts</small>
           </div>
@@ -187,6 +197,14 @@ export default function AnalyticsPage() {
             ))}
           </div>
         </section>
+        <NextStepCard
+          title="Use analytics to improve the default experience"
+          description="Products with strong loads but weak interaction or cart conversion are the best candidates for camera, option-order, pricing, and model-performance improvements."
+          href="/app/performance"
+          action="Check performance"
+          secondaryHref="/app/roadmap"
+          secondaryAction="View analytics roadmap"
+        />
       </div>
     </s-page>
   );

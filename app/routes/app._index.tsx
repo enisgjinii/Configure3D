@@ -25,6 +25,7 @@ import {
   SectionErrorBoundary,
   StageSkeleton,
 } from "../components/SectionErrorBoundary";
+import { HelpLabel, HelpTip } from "../components/HelpTip";
 import {
   clearExpiredClientCache,
   getStaleWhileRevalidateClientCache,
@@ -801,6 +802,11 @@ export default function Index() {
             <div className="c3d-studio-titleline">
               <h2>{selectedSummary?.title ?? "Select a product"}</h2>
               <span className="c3d-studio-status is-live">Connected</span>
+              <HelpTip label="Connected status">
+                Configure3D is authenticated to this Shopify store and can read
+                the selected product. Publishing still runs QA, billing, and
+                model-budget checks.
+              </HelpTip>
             </div>
             <p>
               Build the model, customer experience, and pricing in one
@@ -837,26 +843,34 @@ export default function Index() {
 
         <div className="c3d-studio-kpis">
           <div className="c3d-studio-kpi">
-            <span>Configured products</span>
+            <HelpLabel help="Products that already have a persisted Configure3D configuration in this store.">
+              Configured products
+            </HelpLabel>
             <strong>{configuredCount}</strong>
             <small>of {products.length} products</small>
           </div>
           <div className="c3d-studio-kpi">
-            <span>Model</span>
+            <HelpLabel help="Number of detected configurable mesh parts in the active 3D model.">
+              Model parts
+            </HelpLabel>
             <strong>{rules.length || "—"}</strong>
             <small>
               {rules.length === 1 ? "configurable part" : "configurable parts"}
             </small>
           </div>
           <div className="c3d-studio-kpi">
-            <span>Geometry</span>
+            <HelpLabel help="Triangle count is a key storefront performance signal. Lower geometry is generally safer on mobile devices.">
+              Geometry
+            </HelpLabel>
             <strong>
               {modelStats ? `${Math.round(modelStats.triangles / 1000)}k` : "—"}
             </strong>
             <small>triangles</small>
           </div>
           <div className="c3d-studio-kpi">
-            <span>Estimate</span>
+            <HelpLabel help="Current customer-facing price estimate: base price plus enabled part surcharges.">
+              Estimate
+            </HelpLabel>
             <strong>
               {new Intl.NumberFormat(undefined, {
                 style: "currency",
@@ -867,7 +881,9 @@ export default function Index() {
             <small>current configuration</small>
           </div>
           <div className="c3d-studio-kpi">
-            <span>Model health</span>
+            <HelpLabel help="A quick storefront-readiness signal based on model payload size and geometry budgets.">
+              Model health
+            </HelpLabel>
             <strong
               className={
                 performanceState?.label === "Optimize" ? "is-warning" : ""
@@ -894,7 +910,11 @@ export default function Index() {
             </div>
 
             <div className="c3d-panel-section">
-              <div className="c3d-field-label">3D source</div>
+              <div className="c3d-field-label">
+                <HelpLabel help="Upload a binary GLB. Configure3D preserves the source and analyzes meshes, materials, geometry, UVs, textures, and scene structure.">
+                  3D source
+                </HelpLabel>
+              </div>
               <s-drop-zone
                 label={
                   localFile
@@ -974,7 +994,11 @@ export default function Index() {
             </div>
 
             <div className="c3d-panel-section">
-              <div className="c3d-field-label">Experience</div>
+              <div className="c3d-field-label">
+                <HelpLabel help="These controls define the initial storefront viewing experience without changing the source GLB.">
+                  Experience
+                </HelpLabel>
+              </div>
               <div className="c3d-toggle-list">
                 <div className="c3d-toggle-row">
                   <span>
@@ -1172,7 +1196,9 @@ export default function Index() {
             <div className="c3d-panel-section c3d-pricing-block">
               <div className="c3d-pricing-topline">
                 <div>
-                  <span>Base price</span>
+                  <HelpLabel help="The starting configured price before optional part surcharges. Shopify remains authoritative for the cart transform and final configured pricing.">
+                    Base price
+                  </HelpLabel>
                   <strong>{currency}</strong>
                 </div>
                 <span className="c3d-price-total">
@@ -1196,7 +1222,11 @@ export default function Index() {
             <div className="c3d-panel-section c3d-parts-section">
               <div className="c3d-panel-section-head">
                 <div>
-                  <div className="c3d-field-label">Parts</div>
+                  <div className="c3d-field-label">
+                    <HelpLabel help="Each detected mesh can be shown, hidden, recolored, priced, and linked to dependencies. Changes stay in the product configuration, not the original model.">
+                      Parts
+                    </HelpLabel>
+                  </div>
                   <div className="c3d-field-help">
                     Configure visibility, material style, dependency, and price.
                   </div>

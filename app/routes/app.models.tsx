@@ -2,6 +2,8 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { HelpLabel } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -64,22 +66,30 @@ export default function Models() {
         </header>
         <div className="c3d-resource-kpis">
           <div className="c3d-resource-kpi">
-            <span>Model assets</span>
+            <HelpLabel help="Persisted model asset records associated with Configure3D products, including preserved originals and future optimized derivatives.">
+              Model assets
+            </HelpLabel>
             <strong>{data.assets.length}</strong>
             <small>Persisted model records</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Original sources</span>
+            <HelpLabel help="Original merchant uploads are preserved so optimization never destroys or replaces the source model.">
+              Original sources
+            </HelpLabel>
             <strong>{data.originalCount}</strong>
             <small>Preserved upload sources</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Total stored size</span>
+            <HelpLabel help="Known source bytes across the current model library. This is storage visibility, not storefront transfer per page.">
+              Total stored size
+            </HelpLabel>
             <strong>{fileSize(data.totalBytes)}</strong>
             <small>Known source payloads</small>
           </div>
           <div className="c3d-resource-kpi">
-            <span>Ready</span>
+            <HelpLabel help="Assets whose Shopify/model processing status is ready for use by Configure3D.">
+              Ready
+            </HelpLabel>
             <strong>
               {data.assets.filter((asset) => asset.status === "READY").length}
             </strong>
@@ -139,6 +149,14 @@ export default function Models() {
             </div>
           )}
         </section>
+        <NextStepCard
+          title="Keep originals, optimize what shoppers receive"
+          description="The next model-system milestone is derivative generation: compressed geometry, resized textures, quality tiers, and an optimization report while preserving the original upload."
+          href="/app/performance"
+          action="Review model budgets"
+          secondaryHref="/app/roadmap"
+          secondaryAction="See optimizer plan"
+        />
       </div>
     </s-page>
   );

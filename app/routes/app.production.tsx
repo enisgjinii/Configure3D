@@ -4,6 +4,8 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
+import { HelpLabel, HelpTip } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -84,7 +86,14 @@ export default function ProductionPage() {
           <div className="c3d-resource-card-head">
             <div>
               <div className="c3d-resource-eyebrow">Products</div>
-              <h3>BOM readiness</h3>
+              <h3>
+                BOM readiness{" "}
+                <HelpTip label="BOM readiness">
+                  The BOM is generated deterministically from the versioned
+                  Product Graph: components, SKUs, material slots, and
+                  attributes that have production keys.
+                </HelpTip>
+              </h3>
             </div>
           </div>
           <div className="c3d-resource-list">
@@ -99,15 +108,21 @@ export default function ProductionPage() {
                   </small>
                 </span>
                 <span className="c3d-resource-cell">
-                  <small>Components</small>
+                  <HelpLabel help="Flattened Product Graph components included in the exported BOM.">
+                    Components
+                  </HelpLabel>
                   <span>{product.items}</span>
                 </span>
                 <span className="c3d-resource-cell">
-                  <small>Materials</small>
+                  <HelpLabel help="Material slots referenced by the configuration and exposed to production output.">
+                    Materials
+                  </HelpLabel>
                   <span>{product.materials}</span>
                 </span>
                 <span className="c3d-resource-cell">
-                  <small>Production fields</small>
+                  <HelpLabel help="Attributes with a productionKey. These are the safest fields to map into ERP/CAD/print workflows later.">
+                    Production fields
+                  </HelpLabel>
                   <span>{product.attributes}</span>
                 </span>
                 <s-button
@@ -120,6 +135,14 @@ export default function ProductionPage() {
             ))}
           </div>
         </section>
+        <NextStepCard
+          title="Add SKUs and production keys before connecting external systems"
+          description="Clean component SKUs and stable production keys make later ERP, CAD, CNC, print, and fulfillment integrations much safer."
+          href="/app/products"
+          action="Open products"
+          secondaryHref="/app/roadmap"
+          secondaryAction="See integrations plan"
+        />
       </div>
     </s-page>
   );

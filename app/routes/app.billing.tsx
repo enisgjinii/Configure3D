@@ -2,6 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
+import { HelpLabel, HelpTip } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 import {
   BILLING_TEST_MODE,
   ensureMerchantAccount,
@@ -149,7 +151,14 @@ export default function BillingPage() {
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">SaaS subscription</div>
-            <h2>Choose the plan that fits your catalog</h2>
+            <h2>
+              Choose the plan that fits your catalog{" "}
+              <HelpTip label="Plan selection">
+                Plan limits apply to published configurator products.
+                Development access on an approved dev store creates no Shopify
+                charge.
+              </HelpTip>
+            </h2>
             <p>
               {data.developmentAccessAvailable
                 ? "This development store can select a plan without creating a Shopify charge. Public merchants use Shopify Billing with a 7-day trial."
@@ -206,8 +215,11 @@ export default function BillingPage() {
                   )}
                 </div>
                 <p>
-                  Up to <strong>{plan.productLimit}</strong> configurator
-                  products.
+                  <HelpLabel help="The product limit counts Configure3D-enabled products in this store. Existing configured products remain accessible when you reach the limit.">
+                    Up to <strong>{plan.productLimit}</strong> configurator
+                    products
+                  </HelpLabel>
+                  .
                 </p>
                 <ul>
                   {plan.features.map((feature) => (
@@ -259,6 +271,23 @@ export default function BillingPage() {
             </div>
           </section>
         )}
+
+        <NextStepCard
+          title={
+            data.active
+              ? "Continue merchant setup"
+              : "Choose a plan before publishing"
+          }
+          description={
+            data.active
+              ? "Your plan is ready. Finish storefront setup, publish a product, then verify cart pricing from the onboarding checklist."
+              : "You can explore the app without a charge, but production publishing is gated until a plan is active."
+          }
+          href={data.active ? "/app/onboarding" : "/app/roadmap"}
+          action={data.active ? "Continue onboarding" : "See product roadmap"}
+          secondaryHref="/support"
+          secondaryAction="Billing help"
+        />
 
         {data.developmentAccess && (
           <s-banner tone="info">

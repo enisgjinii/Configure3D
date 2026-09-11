@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   ["/app/activity", "Activity"],
   ["/app/health", "Health"],
   ["/app/performance", "Performance"],
+  ["/app/roadmap", "Roadmap"],
   ["/app/billing", "Billing"],
   ["/app/settings", "Settings"],
 ] as const;

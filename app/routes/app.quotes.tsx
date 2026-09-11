@@ -6,6 +6,8 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
+import { HelpTip } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -101,7 +103,14 @@ export default function QuotesPage() {
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Sales operations</div>
-            <h2>Configuration quotes</h2>
+            <h2>
+              Configuration quotes{" "}
+              <HelpTip label="Configuration quotes">
+                Each quote snapshots the current versioned Product Graph and
+                generated BOM so later product edits do not silently rewrite the
+                original quote structure.
+              </HelpTip>
+            </h2>
             <p>
               Create reproducible quotes tied to the versioned Product Graph and
               production BOM.
@@ -117,7 +126,14 @@ export default function QuotesPage() {
           <div className="c3d-resource-card-head">
             <div>
               <div className="c3d-resource-eyebrow">New quote</div>
-              <h3>Create merchant quote</h3>
+              <h3>
+                Create merchant quote{" "}
+                <HelpTip label="Quote creation">
+                  The first quote version uses the Product Graph base price and
+                  BOM. Status workflow, branded PDF, expiry, and share links are
+                  on the roadmap.
+                </HelpTip>
+              </h3>
             </div>
           </div>
           <Form method="post">
@@ -187,6 +203,14 @@ export default function QuotesPage() {
             ))}
           </div>
         </section>
+        <NextStepCard
+          title="Turn quotes into a complete sales workflow"
+          description="The next quote milestone adds branded PDF export, expiry, share links, approval status, and conversion into a configured cart/order."
+          href="/app/roadmap"
+          action="View quote roadmap"
+          secondaryHref="/app/production"
+          secondaryAction="Review BOM output"
+        />
       </div>
     </s-page>
   );

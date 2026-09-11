@@ -2,6 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { HelpTip } from "../components/HelpTip";
+import { NextStepCard } from "../components/NextStepCard";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -73,7 +75,14 @@ export default function Materials() {
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Reusable library</div>
-            <h2>Material library</h2>
+            <h2>
+              Material library{" "}
+              <HelpTip label="Reusable materials">
+                Material presets are merchant-owned reusable definitions.
+                Product graphs reference them instead of duplicating the same
+                finish configuration repeatedly.
+              </HelpTip>
+            </h2>
             <p>
               Create finishes once and reuse them across configurable products.
             </p>
@@ -98,7 +107,14 @@ export default function Materials() {
           <div className="c3d-resource-card-head">
             <div>
               <div className="c3d-resource-eyebrow">Create</div>
-              <h3>Add material</h3>
+              <h3>
+                Add material{" "}
+                <HelpTip label="PBR material preset">
+                  The current quick-create form stores a PBR base color,
+                  roughness, and metalness. Rich texture-map editing is a
+                  planned expansion.
+                </HelpTip>
+              </h3>
               <p>
                 Start with a PBR base color; texture maps and richer definitions
                 remain stored in the material model.
@@ -155,6 +171,14 @@ export default function Materials() {
             </div>
           )}
         </section>
+        <NextStepCard
+          title="Build reusable finishes before duplicating product setup"
+          description="A clean material library makes future templates, AI suggestions, production mapping, and cross-product consistency much easier."
+          href="/app/products"
+          action="Use materials in products"
+          secondaryHref="/app/roadmap"
+          secondaryAction="See material roadmap"
+        />
       </div>
     </s-page>
   );
