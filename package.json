@@ -18,7 +18,8 @@
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
     "typecheck": "npm run typegen --workspace configure3d-pricing && react-router typegen && tsc --noEmit",
-    "vercel-build": "prisma generate && react-router build"
+    "vercel-build": "prisma generate && react-router build",
+    "build:runtime": "vite build --config vite.runtime.config.ts"
   },
   "type": "module",
   "engines": {

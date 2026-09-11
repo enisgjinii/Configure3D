@@ -35,6 +35,45 @@ type Configure3DConfig = {
   modelFilename?: string | null;
 };
 
+const DEMO_MODELS = [
+  {
+    id: "toy-car",
+    name: "Toy Car",
+    file: "/demo-models/toy-car.glb",
+    filename: "toy-car.glb",
+    tag: "PBR / clearcoat",
+    license: "CC0",
+    accent: "CAR",
+  },
+  {
+    id: "fox",
+    name: "Animated Fox",
+    file: "/demo-models/fox.glb",
+    filename: "fox.glb",
+    tag: "3 animations",
+    license: "CC BY 4.0",
+    accent: "FOX",
+  },
+  {
+    id: "shoe",
+    name: "Variant Shoe",
+    file: "/demo-models/materials-variants-shoe.glb",
+    filename: "materials-variants-shoe.glb",
+    tag: "material variants",
+    license: "CC BY 4.0",
+    accent: "SHOE",
+  },
+  {
+    id: "avocado",
+    name: "Avocado",
+    file: "/demo-models/avocado.glb",
+    filename: "avocado.glb",
+    tag: "PBR textures",
+    license: "CC0",
+    accent: "AVO",
+  },
+] as const;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin } = await authenticate.admin(request);
   let response;
@@ -168,6 +207,30 @@ export default function Index() {
     setRules((current) => current.map((rule) => (rule.name === name ? { ...rule, ...patch } : rule)));
   };
 
+
+  const loadDemoModel = async (demo: (typeof DEMO_MODELS)[number]) => {
+    setBusy(true);
+    setError(false);
+    setMessage(`Loading ${demo.name} demo…`);
+    try {
+      const response = await fetch(demo.file);
+      if (!response.ok) throw new Error(`Demo asset failed (${response.status}).`);
+      const blob = await response.blob();
+      const file = new File([blob], demo.filename, { type: "model/gltf-binary" });
+      setLocalFile(file);
+      setModelId(null);
+      setRules([]);
+      setMessage(`${demo.name} loaded. Explore the studio controls, map prices, then publish if you want to use it on this product.`);
+      shopify.toast.show(`${demo.name} demo loaded`);
+    } catch (caught) {
+      const reason = caught instanceof Error ? caught.message : "Could not load the demo model.";
+      setError(true);
+      setMessage(reason);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const publish = async () => {
     if (!selected) return;
     setBusy(true);
@@ -287,7 +350,7 @@ export default function Index() {
       <div className="c3d-admin">
         <div className="c3d-hero">
           <div>
-            <p className="c3d-eyebrow">3D COMMERCE ENGINE · V1.1</p>
+            <p className="c3d-eyebrow">3D COMMERCE ENGINE · V1.2</p>
             <h2>Turn a Shopify product into a live 3D configurator.</h2>
             <p>Choose a product, upload one GLB, map mesh visibility/colors and option prices, then publish the configuration to the storefront.</p>
           </div>
@@ -329,6 +392,29 @@ export default function Index() {
                 <span>Configured total</span>
                 <strong>{new Intl.NumberFormat(undefined, { style: "currency", currency }).format(configuredTotal)}</strong>
               </div>
+            </div>
+
+            <div className="c3d-card-section">
+              <div className="c3d-section-heading">
+                <div>
+                  <p className="c3d-eyebrow">DEMO GALLERY</p>
+                  <h3>Try a real model</h3>
+                </div>
+                <span className="c3d-beta-pill">NEW</span>
+              </div>
+              <div className="c3d-demo-grid">
+                {DEMO_MODELS.map((demo) => (
+                  <button key={demo.id} type="button" className="c3d-demo-card" disabled={busy} onClick={() => loadDemoModel(demo)}>
+                    <span className="c3d-demo-art">{demo.accent}</span>
+                    <span className="c3d-demo-copy">
+                      <strong>{demo.name}</strong>
+                      <small>{demo.tag}</small>
+                      <em>{demo.license}</em>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="c3d-demo-credit">Demo assets: Khronos glTF Sample Assets. Licensing shown per model.</p>
             </div>
 
             <div className="c3d-card-section">
