@@ -10,6 +10,19 @@ import {
 
 export const BILLING_TEST_MODE = process.env.SHOPIFY_BILLING_TEST === "true";
 
+function devBillingShopSet() {
+  return new Set(
+    (process.env.CONFIGURE3D_DEV_BILLING_SHOPS ?? "")
+      .split(",")
+      .map((shop) => shop.trim().toLowerCase())
+      .filter(Boolean),
+  );
+}
+
+export function hasDevelopmentBillingAccess(shop: string) {
+  return devBillingShopSet().has(shop.trim().toLowerCase());
+}
+
 export async function ensureMerchantAccount(input: {
   shop: string;
   email?: string | null;
@@ -62,14 +75,22 @@ export async function getBillingState(input: {
       data: { planKey: detectedPlanKey },
     });
   }
+  const developmentAccessAvailable = hasDevelopmentBillingAccess(input.shop);
+  const developmentAccess = Boolean(
+    developmentAccessAvailable && planKey && !activeSubscription,
+  );
   return {
     account,
-    active: Boolean(result.hasActivePayment && activeSubscription),
+    active: Boolean(
+      (result.hasActivePayment && activeSubscription) || developmentAccess,
+    ),
     subscription: activeSubscription,
     planKey,
     plan: planFromKey(planKey),
-    billingError,
+    billingError: developmentAccessAvailable ? null : billingError,
     isTest: BILLING_TEST_MODE,
+    developmentAccess,
+    developmentAccessAvailable,
   };
 }
 

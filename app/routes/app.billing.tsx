@@ -6,6 +6,7 @@ import {
   BILLING_TEST_MODE,
   ensureMerchantAccount,
   getBillingState,
+  hasDevelopmentBillingAccess,
 } from "../saas/merchant.server";
 import {
   billingNameFromPlanKey,
@@ -42,6 +43,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     usage,
     isTest: state.isTest,
     billingError: state.billingError,
+    developmentAccess: state.developmentAccess,
+    developmentAccessAvailable: state.developmentAccessAvailable,
     plans: PLAN_KEYS.map((key) => PLANS[key]),
   };
 };
@@ -64,13 +67,47 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { shop: session.shop },
       data: { planKey },
     });
+
+    if (hasDevelopmentBillingAccess(session.shop)) {
+      await prisma.auditLog.create({
+        data: {
+          shop: session.shop,
+          actor: session.shop,
+          action: "billing.development_plan_selected",
+          entityType: "MerchantAccount",
+          entityId: session.shop,
+          after: { planKey, billingName: billingNameFromPlanKey(planKey) },
+        },
+      });
+      return redirect("/app/onboarding?billing=development");
+    }
+
     const origin = new URL(request.url).origin;
-    return billing.request({
-      plan: billingNameFromPlanKey(planKey),
-      isTest: BILLING_TEST_MODE,
-      trialDays: 7,
-      returnUrl: `${origin}/app/onboarding?billing=confirmed`,
-    });
+    try {
+      return billing.request({
+        plan: billingNameFromPlanKey(planKey),
+        isTest: BILLING_TEST_MODE,
+        trialDays: 7,
+        returnUrl: `${origin}/app/onboarding?billing=confirmed`,
+      });
+    } catch (caught) {
+      const message =
+        caught instanceof Error
+          ? caught.message
+          : "Shopify billing request failed.";
+      const publicDistributionError =
+        message.includes("public distribution") ||
+        JSON.stringify(caught).includes("public distribution");
+      return Response.json(
+        {
+          ok: false,
+          error: publicDistributionError
+            ? "Shopify Billing is not available until this app is switched to Public distribution in the Shopify Dev Dashboard."
+            : message,
+        },
+        { status: 400 },
+      );
+    }
   }
 
   if (intent === "cancel") {
@@ -114,8 +151,9 @@ export default function BillingPage() {
             <div className="c3d-resource-eyebrow">SaaS subscription</div>
             <h2>Choose the plan that fits your catalog</h2>
             <p>
-              All plans include a 7-day trial and are billed securely through
-              Shopify.
+              {data.developmentAccessAvailable
+                ? "This development store can select a plan without creating a Shopify charge. Public merchants use Shopify Billing with a 7-day trial."
+                : "All plans include a 7-day trial and are billed securely through Shopify."}
             </p>
           </div>
           <div className="c3d-resource-head-actions">
@@ -123,9 +161,16 @@ export default function BillingPage() {
               className={`c3d-resource-pill ${data.active ? "is-success" : "is-warning"}`}
             >
               {data.active
-                ? (data.subscription?.name ?? "Active")
+                ? data.developmentAccess
+                  ? `${data.plans.find((plan) => plan.key === data.planKey)?.name ?? "Plan"} · development`
+                  : (data.subscription?.name ?? "Active")
                 : "Plan required"}
             </span>
+            {data.developmentAccessAvailable && (
+              <span className="c3d-resource-pill is-info">
+                Development store
+              </span>
+            )}
             {data.isTest && (
               <span className="c3d-resource-pill is-info">Test billing</span>
             )}
@@ -181,7 +226,9 @@ export default function BillingPage() {
                     <input type="hidden" name="intent" value="subscribe" />
                     <input type="hidden" name="plan" value={plan.key} />
                     <s-button type="submit" variant="primary">
-                      Start 7-day trial
+                      {data.developmentAccessAvailable
+                        ? `Use ${plan.name} in development`
+                        : "Start 7-day trial"}
                     </s-button>
                   </Form>
                 )}
@@ -190,7 +237,7 @@ export default function BillingPage() {
           })}
         </div>
 
-        {data.active && (
+        {data.active && !data.developmentAccess && (
           <section className="c3d-resource-card">
             <div className="c3d-resource-card-head">
               <div>
@@ -211,6 +258,16 @@ export default function BillingPage() {
               </Form>
             </div>
           </section>
+        )}
+
+        {data.developmentAccess && (
+          <s-banner tone="info">
+            <s-paragraph>
+              Development access is active for this store. No Shopify charge was
+              created. Switch the app to Public distribution before onboarding
+              paying merchants.
+            </s-paragraph>
+          </s-banner>
         )}
       </div>
     </s-page>
