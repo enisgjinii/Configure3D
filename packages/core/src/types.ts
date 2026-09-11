@@ -1,0 +1,245 @@
+export type Scalar = string | number | boolean | null;
+export type OptionValue = Scalar | Scalar[] | Record<string, Scalar>;
+
+export type ModelReport = {
+  fileSizeBytes?: number;
+  meshes: number;
+  materials: number;
+  triangles: number;
+  vertices?: number;
+  textures?: number;
+  animations: number;
+  dimensions?: { width: number; height: number; depth: number; unit?: string };
+  drawCalls?: number;
+  textureMemoryBytes?: number;
+  maxTextureSize?: number;
+  hasUv?: boolean;
+  warnings?: string[];
+};
+
+export type ComponentNode = {
+  id: string;
+  name: string;
+  kind: "component" | "variant" | "mesh_group" | "attachment";
+  meshRefs: string[];
+  configurable: boolean;
+  defaultChildId?: string | null;
+  thumbnailUrl?: string | null;
+  sku?: string | null;
+  children: ComponentNode[];
+  metadata?: Record<string, Scalar>;
+};
+
+export type MaterialSlot = {
+  id: string;
+  name: string;
+  meshRefs: string[];
+  allowedMaterialIds: string[];
+  defaultMaterialId?: string | null;
+};
+
+export type AttributeType =
+  | "color"
+  | "material"
+  | "component"
+  | "dropdown"
+  | "buttons"
+  | "image_swatches"
+  | "text"
+  | "number"
+  | "dimensions"
+  | "checkbox"
+  | "multi_select"
+  | "file_upload";
+
+export type AttributeChoice = {
+  id: string;
+  label: string;
+  value: OptionValue;
+  thumbnailUrl?: string | null;
+  materialId?: string | null;
+  componentId?: string | null;
+  priceHint?: number | null;
+};
+
+export type AttributeDefinition = {
+  id: string;
+  label: string;
+  type: AttributeType;
+  path: string;
+  required?: boolean;
+  defaultValue?: OptionValue;
+  choices?: AttributeChoice[];
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  productionKey?: string | null;
+};
+
+export type RuleOperator =
+  | "eq"
+  | "neq"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "in"
+  | "not_in"
+  | "contains"
+  | "truthy"
+  | "falsy";
+
+export type RuleCondition = {
+  kind: "condition";
+  field: string;
+  operator: RuleOperator;
+  value?: unknown;
+};
+
+export type RuleGroup = {
+  kind: "group";
+  operator: "AND" | "OR";
+  conditions: Array<RuleCondition | RuleGroup>;
+};
+
+export type RuleAction =
+  | { type: "show" | "hide" | "enable" | "disable" | "require"; target: string }
+  | { type: "set_value"; target: string; value: OptionValue }
+  | { type: "set_material"; target: string; materialId: string }
+  | { type: "set_component"; target: string; componentId: string }
+  | { type: "price_adjustment"; amount: number; currency?: string }
+  | { type: "remove_price"; target?: string };
+
+export type ProductRule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  when: RuleGroup;
+  actions: RuleAction[];
+};
+
+export type PriceExpression =
+  | { type: "literal"; value: number }
+  | { type: "ref"; path: string; fallback?: number }
+  | {
+      type: "binary";
+      operator: "add" | "subtract" | "multiply" | "divide" | "min" | "max";
+      left: PriceExpression;
+      right: PriceExpression;
+    }
+  | { type: "sum"; items: PriceExpression[] };
+
+export type PricingRule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  when?: RuleGroup;
+  amount: PriceExpression;
+  mode: "add" | "replace" | "percentage";
+};
+
+export type PricingModel = {
+  currency: string;
+  base: PriceExpression;
+  rules: PricingRule[];
+};
+
+export type VariantMapping = {
+  id: string;
+  shopifyVariantId: string;
+  sku?: string | null;
+  when: RuleGroup;
+};
+
+export type ProductGraph = {
+  schemaVersion: 1;
+  product: {
+    id: string;
+    name: string;
+    shopifyProductId: string;
+    currency: string;
+    unitSystem: "metric" | "imperial";
+  };
+  model: {
+    sourceUrl?: string | null;
+    originalFilename?: string | null;
+    report?: ModelReport | null;
+  };
+  components: ComponentNode[];
+  materialSlots: MaterialSlot[];
+  attributes: AttributeDefinition[];
+  rules: ProductRule[];
+  pricing: PricingModel;
+  commerce: {
+    variantMappings: VariantMapping[];
+    marketAware: boolean;
+    b2bAware: boolean;
+  };
+  production: {
+    bomRules: Array<{
+      id: string;
+      sku?: string;
+      label: string;
+      quantity: PriceExpression;
+      when?: RuleGroup;
+    }>;
+    metadata: Record<string, Scalar>;
+  };
+  experience: {
+    defaultCamera: "iso" | "front" | "side" | "top";
+    explode: boolean;
+    dimensions: boolean;
+    hotspots: boolean;
+  };
+};
+
+export type ConfigurationState = {
+  attributes: Record<string, unknown>;
+  components: Record<string, string | null>;
+  materials: Record<string, string | null>;
+  dimensions: Record<string, number>;
+  visibility: Record<string, boolean>;
+  quantities: Record<string, number>;
+};
+
+export type RuleEffects = {
+  visible: Record<string, boolean>;
+  enabled: Record<string, boolean>;
+  required: string[];
+  values: Record<string, unknown>;
+  materials: Record<string, string>;
+  components: Record<string, string>;
+  priceAdjustments: number[];
+};
+
+export type PricingResult = {
+  currency: string;
+  base: number;
+  adjustments: Array<{ source: string; amount: number }>;
+  total: number;
+};
+
+export type QaIssue = {
+  id: string;
+  severity: "info" | "warning" | "error";
+  area:
+    | "model"
+    | "components"
+    | "materials"
+    | "options"
+    | "rules"
+    | "pricing"
+    | "commerce"
+    | "production";
+  message: string;
+  fix?: string;
+};
+
+export type QaReport = {
+  valid: boolean;
+  score: number;
+  issues: QaIssue[];
+  checkedAt: string;
+};

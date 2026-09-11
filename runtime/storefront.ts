@@ -231,7 +231,9 @@ function mount(host: HTMLElement) {
   let savedState: any = null;
   try {
     savedState = JSON.parse(localStorage.getItem(storageKey) || "null");
-  } catch {}
+  } catch {
+    // Storage can be unavailable in private or restricted browser contexts.
+  }
   const restoreState = sharedState?.selection || savedState?.selection || null;
 
   function setCamera(direction: THREE.Vector3) {
@@ -335,7 +337,9 @@ function mount(host: HTMLElement) {
     };
     try {
       localStorage.setItem(storageKey, JSON.stringify(payload));
-    } catch {}
+    } catch {
+      // Storage can be unavailable in private or restricted browser contexts.
+    }
   }
   function setMeshColor(mesh: THREE.Mesh, color: string) {
     (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(

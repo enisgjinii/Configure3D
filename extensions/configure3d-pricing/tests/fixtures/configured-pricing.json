@@ -9,13 +9,45 @@
           {
             "id": "gid://shopify/CartLine/1",
             "quantity": 1,
-            "configure3dMarker": { "value": "{\"version\":1}" },
-            "configure3dBase": { "value": "4000.00" },
-            "configure3dExtra": { "value": "500.00" },
+            "configure3dMarker": {
+              "value": "{\"version\":3,\"selection\":{\"LED\":{\"visible\":true}}}"
+            },
+            "configure3dBase": { "value": "1.00" },
+            "configure3dExtra": { "value": "99999.00" },
             "merchandise": {
               "__typename": "ProductVariant",
               "id": "gid://shopify/ProductVariant/100",
-              "title": "Default Title"
+              "title": "Default Title",
+              "product": {
+                "commerceSnapshot": {
+                  "jsonValue": {
+                    "schemaVersion": 1,
+                    "currency": "GBP",
+                    "base": { "type": "literal", "value": 4000 },
+                    "pricingRules": [
+                      {
+                        "id": "led-price",
+                        "name": "LED package",
+                        "enabled": true,
+                        "when": {
+                          "kind": "group",
+                          "operator": "AND",
+                          "conditions": [
+                            {
+                              "kind": "condition",
+                              "field": "visibility.LED",
+                              "operator": "truthy"
+                            }
+                          ]
+                        },
+                        "amount": { "type": "literal", "value": 500 },
+                        "mode": "add"
+                      }
+                    ],
+                    "rulePriceAdjustments": []
+                  }
+                }
+              }
             }
           }
         ]

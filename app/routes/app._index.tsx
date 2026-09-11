@@ -155,14 +155,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       currency: "USD",
       products: [] as ProductRow[],
       configuredCount: 0,
-      shopName: "Shopify store",
       loadError:
         "Configure3D could not load product data from Shopify. Refresh the app, and contact support if the issue continues.",
     };
   }
   const payload = (await response.json()) as any;
   const currency = payload.data?.shop?.currencyCode ?? "USD";
-  const shopName = payload.data?.shop?.name ?? "Shopify store";
   const products: ProductRow[] = (payload.data?.products?.nodes ?? [])
     .filter(
       (product: any) => product.handle !== "configure3d-pricing-component",
@@ -188,7 +186,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     currency,
     products,
     configuredCount,
-    shopName,
     loadError: null as string | null,
   };
 };
@@ -224,7 +221,7 @@ function sleep(ms: number) {
 }
 
 export default function Index() {
-  const { currency, products, configuredCount, shopName, loadError } =
+  const { currency, products, configuredCount, loadError } =
     useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
   const shopify = useAppBridge();
@@ -655,6 +652,15 @@ export default function Index() {
                     </s-option>
                   ))}
                 </s-select>
+                {selected && (
+                  <s-button
+                    href={`/app/products/new?shopifyProductId=${encodeURIComponent(selected.id)}`}
+                    variant="tertiary"
+                    tone="neutral"
+                  >
+                    Open product workspace
+                  </s-button>
+                )}
                 <s-number-field
                   label={`Base price (${currency})`}
                   value={String(basePrice)}

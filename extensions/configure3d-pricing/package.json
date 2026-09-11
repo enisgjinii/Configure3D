@@ -26,7 +26,8 @@
     }
   },
   "dependencies": {
-    "@shopify/shopify_function": "^2.0.1"
+    "@shopify/shopify_function": "^2.0.1",
+    "@configure3d/core": "*"
   },
   "devDependencies": {
     "@shopify/shopify-function-test-helpers": "^1.0.0",

@@ -798,9 +798,10 @@ export function ThreePreview({
           {stats.cameras > 0 && <span>{stats.cameras} cameras</span>}
           {showDimensions && stats.dimensions && (
             <span>
-              {stats.dimensions.width.toFixed(2)} ×{" "}
-              {stats.dimensions.height.toFixed(2)} ×{" "}
-              {stats.dimensions.depth.toFixed(2)}
+              {(stats.dimensions.width * dimensionScale).toFixed(1)} ×{" "}
+              {(stats.dimensions.height * dimensionScale).toFixed(1)} ×{" "}
+              {(stats.dimensions.depth * dimensionScale).toFixed(1)}{" "}
+              {dimensionUnit}
             </span>
           )}
         </div>

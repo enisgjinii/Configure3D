@@ -18,6 +18,11 @@ query CartTransformRunInput {
         ... on ProductVariant {
           id
           title
+          product {
+            commerceSnapshot: metafield(namespace: "configure3d", key: "commerce_snapshot") {
+              jsonValue
+            }
+          }
         }
       }
     }

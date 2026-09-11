@@ -14,21 +14,129 @@ datasource db {
 }
 
 model Session {
-  id            String    @id
-  shop          String
-  state         String
-  isOnline      Boolean   @default(false)
-  scope         String?
-  expires       DateTime?
-  accessToken   String
-  userId        BigInt?
-  firstName     String?
-  lastName      String?
-  email         String?
-  accountOwner  Boolean   @default(false)
-  locale        String?
-  collaborator  Boolean?  @default(false)
-  emailVerified Boolean?  @default(false)
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+}
+
+model ConfiguratorProduct {
+  id               String                 @id @default(cuid())
+  shop             String
+  shopifyProductId String
+  shopifyHandle    String?
+  title            String
+  activeVersionId  String?
+  activeVersion    ConfigurationVersion?  @relation("ActiveConfiguratorVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  versions         ConfigurationVersion[] @relation("ProductVersions")
+  modelAssets      ModelAsset[]
+  savedConfigs     SavedConfiguration[]
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  @@unique([shop, shopifyProductId])
+  @@index([shop, updatedAt])
+}
+
+model ConfigurationVersion {
+  id                    String                @id @default(cuid())
+  configuratorProductId String
+  configuratorProduct   ConfiguratorProduct   @relation("ProductVersions", fields: [configuratorProductId], references: [id], onDelete: Cascade)
+  activeFor             ConfiguratorProduct[] @relation("ActiveConfiguratorVersion")
+  versionNumber         Int
+  stage                 String                @default("DRAFT")
+  graph                 Json
+  modelReport           Json?
+  compiledRules         Json?
+  pricingSnapshot       Json?
+  qaReport              Json?
+  changeSummary         String?
+  createdBy             String?
+  publishedAt           DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  savedConfigs          SavedConfiguration[]
+
+  @@unique([configuratorProductId, versionNumber])
+  @@index([configuratorProductId, stage])
+}
+
+model ModelAsset {
+  id                    String              @id @default(cuid())
+  configuratorProductId String
+  configuratorProduct   ConfiguratorProduct @relation(fields: [configuratorProductId], references: [id], onDelete: Cascade)
+  shopifyFileId         String?
+  sourceUrl             String
+  originalFilename      String
+  sizeBytes             Int?
+  status                String              @default("READY")
+  report                Json?
+  optimizationReport    Json?
+  isOriginal            Boolean             @default(true)
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@index([configuratorProductId, createdAt])
+}
+
+model MaterialPreset {
+  id           String   @id @default(cuid())
+  shop         String
+  name         String
+  category     String   @default("Custom")
+  kind         String   @default("PBR")
+  swatch       String?
+  thumbnailUrl String?
+  definition   Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([shop, name, category])
+  @@index([shop, category])
+}
+
+model SavedConfiguration {
+  id                    String               @id @default(cuid())
+  publicId              String               @unique
+  shop                  String
+  configuratorProductId String
+  configuratorProduct   ConfiguratorProduct  @relation(fields: [configuratorProductId], references: [id], onDelete: Cascade)
+  versionId             String
+  version               ConfigurationVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  state                 Json
+  pricing               Json?
+  expiresAt             DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  @@index([shop, createdAt])
+  @@index([configuratorProductId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  shop       String
+  actor      String?
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  @@index([shop, createdAt])
+  @@index([entityType, entityId, createdAt])
 }
