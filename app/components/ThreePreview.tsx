@@ -115,10 +115,15 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     const renderer = rendererRef.current;
     if (!renderer) return;
     renderer.render(sceneRef.current!, cameraRef.current!);
-    const link = document.createElement("a");
-    link.download = `configure3d-${Date.now()}.png`;
-    link.href = renderer.domElement.toDataURL("image/png");
-    link.click();
+    renderer.domElement.toBlob((blob) => {
+      if (!blob) return;
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.download = `configure3d-${Date.now()}.png`;
+      link.href = url;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, "image/png");
   };
 
   const toggleFullscreen = async () => {
@@ -146,7 +151,10 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
   };
 
   useEffect(() => {
-    if (controlsRef.current) controlsRef.current.autoRotate = autoRotate;
+    if (controlsRef.current) {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      controlsRef.current.autoRotate = autoRotate && !reducedMotion;
+    }
   }, [autoRotate]);
 
   useEffect(() => {
@@ -186,12 +194,19 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     camera.position.set(4, 3, 5);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !coarsePointer,
+      alpha: false,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: false,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarsePointer ? 1.25 : 1.6));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !coarsePointer;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     rendererRef.current = renderer;
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -204,7 +219,7 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     controls.dampingFactor = 0.06;
     controls.minDistance = 0.25;
     controls.maxDistance = 100;
-    controls.autoRotate = autoRotate;
+    controls.autoRotate = autoRotate && !reducedMotion;
     controls.autoRotateSpeed = 1.25;
     controlsRef.current = controls;
 
@@ -370,19 +385,42 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     resize();
 
     let frame = 0;
-    clockRef.current.start();
-    const animate = () => {
+    let running = false;
+    let inViewport = true;
+    const tick = () => {
+      if (!running || disposed) return;
       const delta = Math.min(clockRef.current.getDelta(), 0.05);
       mixerRef.current?.update(delta);
       controls.update();
       renderer.render(scene, camera);
-      frame = window.requestAnimationFrame(animate);
+      frame = window.requestAnimationFrame(tick);
     };
-    animate();
+    const syncLoop = () => {
+      const shouldRun = inViewport && !document.hidden && !disposed;
+      if (shouldRun && !running) {
+        running = true;
+        clockRef.current.start();
+        frame = window.requestAnimationFrame(tick);
+      } else if (!shouldRun && running) {
+        running = false;
+        window.cancelAnimationFrame(frame);
+      }
+    };
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      inViewport = entries[0]?.isIntersecting ?? true;
+      syncLoop();
+    }, { rootMargin: "200px" });
+    visibilityObserver.observe(host);
+    const onVisibility = () => syncLoop();
+    document.addEventListener("visibilitychange", onVisibility);
+    syncLoop();
 
     return () => {
       disposed = true;
+      running = false;
       window.cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", onVisibility);
+      visibilityObserver.disconnect();
       observer.disconnect();
       controls.dispose();
       mixerRef.current?.stopAllAction();
@@ -399,6 +437,7 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
       environment.dispose();
       pmrem.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       rendererRef.current = null;
       cameraRef.current = null;
       controlsRef.current = null;
@@ -422,25 +461,27 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
   return (
     <div ref={shellRef} className="c3d-viewer-shell">
       <div className="c3d-viewer-toolbar" aria-label="3D studio controls">
-        <div className="c3d-toolbar-group">
-          <button type="button" className={autoRotate ? "active" : ""} onClick={() => setAutoRotate((value) => !value)}>↻ Auto</button>
-          <button type="button" className={gridVisible ? "active" : ""} onClick={() => setGridVisible((value) => !value)}># Grid</button>
-          <select aria-label="Viewer background" value={background} onChange={(event) => setBackground(event.target.value as BackgroundMode)}>
-            <option value="studio">Studio</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+        <s-stack direction="inline" gap="small-100" alignItems="center">
+          <s-button variant={autoRotate ? "primary" : "tertiary"} tone="neutral" onClick={() => setAutoRotate((value) => !value)}>Auto rotate</s-button>
+          <s-button variant={gridVisible ? "primary" : "tertiary"} tone="neutral" onClick={() => setGridVisible((value) => !value)}>Grid</s-button>
+          <s-select label="Background" value={background} onChange={(event: any) => setBackground(event.currentTarget.value as BackgroundMode)}>
+            <s-option value="studio">Studio</s-option>
+            <s-option value="light">Light</s-option>
+            <s-option value="dark">Dark</s-option>
+          </s-select>
+        </s-stack>
+        <div className="c3d-camera-presets">
+          <s-stack direction="inline" gap="small-100" alignItems="center">
+            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("front")}>Front</s-button>
+            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("side")}>Side</s-button>
+            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("top")}>Top</s-button>
+            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("iso")}>Iso</s-button>
+          </s-stack>
         </div>
-        <div className="c3d-toolbar-group c3d-camera-presets">
-          <button type="button" onClick={() => applyCameraPreset("front")}>Front</button>
-          <button type="button" onClick={() => applyCameraPreset("side")}>Side</button>
-          <button type="button" onClick={() => applyCameraPreset("top")}>Top</button>
-          <button type="button" onClick={() => applyCameraPreset("iso")}>Iso</button>
-        </div>
-        <div className="c3d-toolbar-group">
-          <button type="button" title="Save PNG snapshot" onClick={downloadSnapshot}>⌁ PNG</button>
-          <button type="button" title="Fullscreen" onClick={toggleFullscreen}>⛶</button>
-        </div>
+        <s-stack direction="inline" gap="small-100" alignItems="center">
+          <s-button variant="tertiary" tone="neutral" onClick={downloadSnapshot}>PNG</s-button>
+          <s-button variant="tertiary" tone="neutral" onClick={toggleFullscreen}>Fullscreen</s-button>
+        </s-stack>
       </div>
 
       <div className="c3d-viewer-stage">
@@ -458,22 +499,28 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
 
       {variants.length > 0 && (
         <div className="c3d-variant-bar">
-          <div><strong>Material variant</strong><span>{activeVariant >= 0 ? variants[activeVariant] : "Original"}</span></div>
-          <div className="c3d-variant-controls">
+          <s-grid gap="small-100">
+            <s-text type="strong">Material variant</s-text>
+            <s-text color="subdued">{activeVariant >= 0 ? variants[activeVariant] : "Original"}</s-text>
+          </s-grid>
+          <s-stack direction="inline" gap="small-100">
             {variants.map((variant, index) => (
-              <button key={variant} type="button" className={activeVariant === index ? "active" : ""} onClick={() => selectVariant(index)}>{variant}</button>
+              <s-button key={variant} variant={activeVariant === index ? "primary" : "tertiary"} tone="neutral" onClick={() => selectVariant(index)}>{variant}</s-button>
             ))}
-          </div>
+          </s-stack>
         </div>
       )}
       {animations.length > 0 && (
         <div className="c3d-animation-bar">
-          <div><strong>Animation</strong><span>{animations[activeAnimation]}</span></div>
-          <div className="c3d-animation-controls">
-            <button type="button" onClick={() => selectAnimation((activeAnimation - 1 + animations.length) % animations.length)}>←</button>
-            <button type="button" onClick={() => setAnimationPlaying((value) => !value)}>{animationPlaying ? "Pause" : "Play"}</button>
-            <button type="button" onClick={() => selectAnimation((activeAnimation + 1) % animations.length)}>→</button>
-          </div>
+          <s-grid gap="small-100">
+            <s-text type="strong">Animation</s-text>
+            <s-text color="subdued">{animations[activeAnimation]}</s-text>
+          </s-grid>
+          <s-stack direction="inline" gap="small-100">
+            <s-button variant="tertiary" tone="neutral" onClick={() => selectAnimation((activeAnimation - 1 + animations.length) % animations.length)}>Previous</s-button>
+            <s-button variant="secondary" onClick={() => setAnimationPlaying((value) => !value)}>{animationPlaying ? "Pause" : "Play"}</s-button>
+            <s-button variant="tertiary" tone="neutral" onClick={() => selectAnimation((activeAnimation + 1) % animations.length)}>Next</s-button>
+          </s-stack>
         </div>
       )}
     </div>

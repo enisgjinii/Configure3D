@@ -91,7 +91,7 @@ export default function Demo() {
         <span>{demo.license}</span>
         <span>Demo assets are included for testing and demonstration with license details in the repository.</span>
       </footer>
-      <script async src="https://configure3d-runtime.vercel.app/configure3d-runtime.js" />
+      <script async src="/runtime/configure3d-runtime.v1.3.0.js" />
     </main>
   );
 }

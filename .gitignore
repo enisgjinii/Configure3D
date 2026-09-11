@@ -32,3 +32,5 @@ database.sqlite
 .env*
 
 /runtime-dist
+
+/public/runtime

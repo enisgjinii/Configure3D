@@ -36,3 +36,13 @@
 - [ ] Add reviewer testing instructions
 - [ ] Run Shopify automated App Store checks
 - [ ] Submit for review
+
+## V1.3 performance and Shopify-native UI
+- [x] Polaris-native Shopify Admin UI (custom CSS limited to WebGL surface)
+- [x] Admin Three.js code-split from initial App Home bundle
+- [x] Theme loader defers Three.js runtime until the configurator approaches the viewport
+- [x] Storefront rendering pauses off-screen and when the tab is hidden
+- [x] Adaptive pixel ratio / mobile WebGL settings and reduced-motion support
+- [x] Versioned immutable runtime cache on the main production domain
+- [x] Optimized demo GLBs with Meshopt + WebP while preserving animations/material variants
+- [x] Merchant model performance score (file size / triangles / materials / animations)

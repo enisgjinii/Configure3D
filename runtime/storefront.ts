@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+THREE.Cache.enabled = true;
+
 type MeshConfig = { name: string; visible?: boolean; color?: string | null; price?: number };
 type ProductConfig = { schemaVersion?: number; productName?: string; basePrice?: number; currency?: string; meshes?: MeshConfig[]; modelFilename?: string | null };
 type SelectionState = { visible: boolean; color: string | null; price: number };
@@ -80,9 +82,10 @@ function mount(host: HTMLElement) {
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf5f5f3);
   const camera = new THREE.PerspectiveCamera(38, 1, .01, 1000);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08; renderer.shadowMap.enabled=true; const pmrem=new THREE.PMREMGenerator(renderer); const environment=pmrem.fromScene(new RoomEnvironment(),.04).texture; scene.environment=environment; view.insertBefore(renderer.domElement, loading);
-  const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping=true; controls.dampingFactor=.06; controls.autoRotateSpeed=1.2;
+  const coarsePointer=matchMedia('(pointer: coarse)').matches; const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: !coarsePointer, alpha:false, powerPreference:'high-performance', preserveDrawingBuffer:false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio,coarsePointer?1.2:1.6)); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08; renderer.shadowMap.enabled=!coarsePointer; const pmrem=new THREE.PMREMGenerator(renderer); const environment=pmrem.fromScene(new RoomEnvironment(),.04).texture; scene.environment=environment; view.insertBefore(renderer.domElement, loading);
+  const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping=true; controls.dampingFactor=.06; controls.autoRotateSpeed=1.2; controls.autoRotate=false;
   scene.add(new THREE.HemisphereLight(0xffffff,0x69727a,2.3));
   const light=new THREE.DirectionalLight(0xffffff,3.4); light.position.set(4,7,5); light.castShadow=true; scene.add(light);
   const fill=new THREE.DirectionalLight(0xcfe1ff,1.2); fill.position.set(-4,3,-4); scene.add(fill);
@@ -118,11 +121,11 @@ function mount(host: HTMLElement) {
 
   if(modelUrl){new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(modelUrl,gltf=>{root.add(gltf.scene);loadedMeshes=[];meshMap.clear();let meshIndex=0;const used=new Set<string>();gltf.scene.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh){(m.userData as any).configure3dOriginalMaterial=m.material;cloneMaterials(m);meshIndex++;let n=m.name?.trim()||`Mesh_${meshIndex}`;if(used.has(n))n=`${n}_${meshIndex}`;used.add(n);m.name=n;loadedMeshes.push(m);meshMap.set(n,m);}});const variantExt=(gltf.userData as any)?.gltfExtensions?.KHR_materials_variants;const variantNames=Array.isArray(variantExt?.variants)?variantExt.variants.map((v:any,i:number)=>v?.name||`Variant ${i+1}`):[];if(variantNames.length){variantsEl.innerHTML='<span>Material style</span><div></div>';const buttons=variantsEl.querySelector('div')!;variantNames.forEach((variantName:string,variantIndex:number)=>{const button=document.createElement('button');button.type='button';button.textContent=variantName;button.onclick=async()=>{const pending:Promise<void>[]=[];gltf.scene.traverse(o=>{const mesh=o as THREE.Mesh;if(!mesh.isMesh)return;const def=(mesh.userData as any)?.gltfExtensions?.KHR_materials_variants;const mapping=def?.mappings?.find((entry:any)=>entry?.variants?.includes(variantIndex));if(mapping){pending.push(Promise.resolve((gltf.parser as any).getDependency('material',mapping.material)).then((material:THREE.Material)=>{mesh.material=material.clone();}));}else{const original=(mesh.userData as any).configure3dOriginalMaterial;if(original)mesh.material=Array.isArray(original)?original.map((material:THREE.Material)=>material.clone()):original.clone();}});await Promise.all(pending);buttons.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===button));};buttons.append(button);});variantsEl.classList.add('visible');}setupAnimations(gltf.scene,gltf.animations);fit();buildOptions();updateStats();loading.style.display='none';},undefined,()=>{loading.innerHTML='Could not load the 3D model.';loading.classList.add('c3d-error');buildOptions();});}else{const box=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.8,2),new THREE.MeshPhysicalMaterial({color:0x555555,roughness:.35,clearcoat:.4}));box.name='Product';root.add(box);loadedMeshes=[box];meshMap.set(box.name,box);fit();buildOptions();updateStats();loading.style.display='none';status.textContent='Add a GLB URL in the app block settings.';}
 
-  autoButton.onclick=()=>{controls.autoRotate=!controls.autoRotate;autoButton.classList.toggle('active',controls.autoRotate);};
+  autoButton.onclick=()=>{controls.autoRotate=reducedMotion?false:!controls.autoRotate;autoButton.classList.toggle('active',controls.autoRotate); if(reducedMotion) status.textContent='Auto rotate is disabled by your reduced-motion preference.';};
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick=()=>cameraPreset('iso');
   host.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button=>button.onclick=()=>cameraPreset(button.dataset.camera||'iso'));
   host.querySelector<HTMLButtonElement>('[data-fullscreen]')!.onclick=async()=>{if(document.fullscreenElement)await document.exitFullscreen();else await shell.requestFullscreen();};
-  host.querySelector<HTMLButtonElement>('[data-snapshot]')!.onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download=`${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'configure3d'}.png`;a.href=renderer.domElement.toDataURL('image/png');a.click();};
+  host.querySelector<HTMLButtonElement>('[data-snapshot]')!.onclick=()=>{renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(!blob)return;const a=document.createElement('a');const url=URL.createObjectURL(blob);a.download=`${title.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'configure3d'}.png`;a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};
   host.querySelector<HTMLButtonElement>('[data-animation-prev]')!.onclick=()=>selectAnimation(activeAnimation-1);
   host.querySelector<HTMLButtonElement>('[data-animation-next]')!.onclick=()=>selectAnimation(activeAnimation+1);
   animationToggle.onclick=()=>{animationPlaying=!animationPlaying;const a=actions[activeAnimation];if(a)a.paused=!animationPlaying;animationToggle.textContent=animationPlaying?'Pause':'Play';};
@@ -133,13 +136,22 @@ function mount(host: HTMLElement) {
 
   addButton.addEventListener('click',async()=>{if(!variantId){status.textContent='No Shopify variant is available.';status.classList.add('c3d-error');return;}addButton.disabled=true;status.classList.remove('c3d-error');status.textContent='Adding configuration…';const extra=[...selected.values()].reduce((sum,x)=>sum+(x.visible?x.price:0),0);const payload={version:2,model:modelUrl||'demo',selection:Object.fromEntries(selected)};try{const response=await fetch('/cart/add.js',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:[{id:variantId,quantity:1,properties:{'_Configure3D':JSON.stringify(payload),'_Configure3DBase':basePrice.toFixed(2),'_Configure3DExtra':extra.toFixed(2),'_Configure3DTotal':(basePrice+extra).toFixed(2)}}]})});if(!response.ok)throw new Error('Cart request failed');status.textContent='Configuration added to cart.';}catch{status.textContent='Could not add this configuration to cart.';status.classList.add('c3d-error');}finally{addButton.disabled=false;}});
 
-  const observer=new ResizeObserver(()=>{const w=Math.max(view.clientWidth,1),h=Math.max(view.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();});observer.observe(view);
-  (function frame(){const delta=Math.min(clock.getDelta(),.05);animationRuntime.mixer?.update(delta);controls.update();renderer.render(scene,camera);requestAnimationFrame(frame);})();
+  const resizeObserver=new ResizeObserver(()=>{const w=Math.max(view.clientWidth,1),h=Math.max(view.clientHeight,1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);});resizeObserver.observe(view);
+  let frame=0; let running=false; let inViewport=true; let disposed=false;
+  const tick=()=>{if(!running||disposed)return;if(!host.isConnected){running=false;return;}const delta=Math.min(clock.getDelta(),.05);animationRuntime.mixer?.update(delta);controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(tick);};
+  const syncLoop=()=>{const shouldRun=inViewport&&!document.hidden&&!disposed;if(shouldRun&&!running){running=true;clock.start();frame=requestAnimationFrame(tick);}else if(!shouldRun&&running){running=false;cancelAnimationFrame(frame);}};
+  const visibilityObserver=new IntersectionObserver(entries=>{inViewport=entries[0]?.isIntersecting??true;syncLoop();},{rootMargin:'240px'}); visibilityObserver.observe(host);
+  const onVisibility=()=>syncLoop(); document.addEventListener('visibilitychange',onVisibility); syncLoop();
+  (host as any).__configure3dDispose=()=>{if(disposed)return;disposed=true;running=false;cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',onVisibility);visibilityObserver.disconnect();resizeObserver.disconnect();controls.dispose();animationRuntime.mixer?.stopAllAction();root.traverse(object=>{const mesh=object as THREE.Mesh;if(!mesh.isMesh)return;mesh.geometry?.dispose();(Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(material=>material?.dispose());});environment.dispose();pmrem.dispose();renderer.dispose();renderer.forceContextLoss();host.dataset.configure3dMounted='0';host.dataset.configure3dObserved='0';};
+  mountedHosts.add(host);
 }
 
-function mountAll(root: ParentNode = document) {
-  root.querySelectorAll<HTMLElement>('[data-configure3d-root]').forEach(mount);
+const mountedHosts=new Set<HTMLElement>();
+const lazyObserver=typeof IntersectionObserver!=='undefined'?new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;const host=entry.target as HTMLElement;lazyObserver?.unobserve(host);mount(host);}},{rootMargin:'360px'}):null;
+function discover(root: ParentNode = document) {
+  root.querySelectorAll<HTMLElement>('[data-configure3d-root]').forEach(host=>{if(host.dataset.configure3dMounted==='1'||host.dataset.configure3dObserved==='1')return;host.dataset.configure3dObserved='1';if(lazyObserver)lazyObserver.observe(host);else mount(host);});
+  for(const host of [...mountedHosts]){if(host.isConnected)continue;(host as any).__configure3dDispose?.();mountedHosts.delete(host);}
 }
 
-mountAll();
-new MutationObserver(() => mountAll()).observe(document.documentElement, { childList: true, subtree: true });
+discover();
+new MutationObserver(() => discover()).observe(document.documentElement, { childList: true, subtree: true });

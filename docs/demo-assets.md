@@ -12,3 +12,7 @@ Configure3D includes local copies of selected Khronos glTF Sample Assets for mer
 Source repository: https://github.com/KhronosGroup/glTF-Sample-Assets
 
 Attribution-required assets remain attributed here and in the in-app demo gallery. Do not remove this file when distributing the demo assets.
+
+## Performance optimization
+
+The bundled demo GLBs are optimized with glTF Transform using Meshopt geometry compression and WebP textures capped at 1024px. Scene structure, Fox animations, and `KHR_materials_variants` on the shoe are preserved.

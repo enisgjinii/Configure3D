@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { ThreePreview, type MeshRule } from "../components/ThreePreview";
+import type { MeshRule, ModelStats } from "../components/ThreePreview";
 import "../configure3d.css";
+
+const ThreePreview = lazy(() =>
+  import("../components/ThreePreview").then((module) => ({ default: module.ThreePreview })),
+);
 
 type ProductRow = {
   id: string;
@@ -183,6 +187,7 @@ export default function Index() {
   const [message, setMessage] = useState("Ready.");
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [modelStats, setModelStats] = useState<ModelStats | null>(null);
 
   useEffect(() => {
     if (!selected) return;
@@ -190,6 +195,7 @@ export default function Index() {
     setModelId(selected.model?.id ?? null);
     setBasePrice(selected.config?.basePrice ?? selected.variantPrice);
     setRules(selected.config?.meshes ?? []);
+    setModelStats(null);
     setMessage(selected.config ? "Saved Configure3D configuration loaded." : "Choose a GLB to configure this product.");
     setError(false);
   }, [selected?.id]);
@@ -202,6 +208,19 @@ export default function Index() {
     () => basePrice + rules.reduce((sum, rule) => sum + (rule.visible ? Number(rule.price || 0) : 0), 0),
     [basePrice, rules],
   );
+
+  const modelBytes = localFile?.size ?? selected?.model?.originalFileSize ?? null;
+  const modelMegabytes = modelBytes ? modelBytes / 1024 / 1024 : null;
+  const performanceState = useMemo(() => {
+    const heavySize = modelMegabytes !== null && modelMegabytes > 15;
+    const heavyGeometry = Boolean(modelStats && modelStats.triangles > 500_000);
+    const mediumSize = modelMegabytes !== null && modelMegabytes > 5;
+    const mediumGeometry = Boolean(modelStats && modelStats.triangles > 200_000);
+    if (heavySize || heavyGeometry) return { label: "Optimize", tone: "warning" as const, detail: "Large models can slow mobile storefronts. Target under 15 MB and 500k triangles; under 5 MB is ideal." };
+    if (mediumSize || mediumGeometry) return { label: "Good", tone: "info" as const, detail: "This model is usable. Further texture/geometry compression can improve mobile loading." };
+    if (modelBytes || modelStats) return { label: "Excellent", tone: "success" as const, detail: "This model is in a strong range for storefront performance." };
+    return null;
+  }, [modelMegabytes, modelBytes, modelStats]);
 
   const updateRule = (name: string, patch: Partial<MeshRule>) => {
     setRules((current) => current.map((rule) => (rule.name === name ? { ...rule, ...patch } : rule)));
@@ -220,6 +239,7 @@ export default function Index() {
       setLocalFile(file);
       setModelId(null);
       setRules([]);
+      setModelStats(null);
       setMessage(`${demo.name} loaded. Explore the studio controls, map prices, then publish if you want to use it on this product.`);
       shopify.toast.show(`${demo.name} demo loaded`);
     } catch (caught) {
@@ -322,15 +342,15 @@ export default function Index() {
   if (loadError) {
     return (
       <s-page heading="Configure3D">
-        <div className="c3d-load-error">
-          <p className="c3d-eyebrow">CONNECTION ERROR</p>
-          <h2>We couldn't load your Shopify products.</h2>
-          <p>{loadError}</p>
-          <div className="c3d-load-error-actions">
-            <button className="c3d-button c3d-button-primary" type="button" onClick={() => revalidator.revalidate()}>Retry</button>
-            <a className="c3d-button c3d-button-secondary" href="/support" target="_blank" rel="noreferrer">Support</a>
-          </div>
-        </div>
+        <s-section>
+          <s-banner tone="critical" heading="Configure3D couldn’t load your Shopify products">
+            <s-paragraph>{loadError}</s-paragraph>
+            <s-stack direction="inline" gap="small-200">
+              <s-button variant="primary" onClick={() => revalidator.revalidate()}>Retry</s-button>
+              <s-button href="/support" target="auto" variant="tertiary" tone="neutral">Support</s-button>
+            </s-stack>
+          </s-banner>
+        </s-section>
       </s-page>
     );
   }
@@ -338,167 +358,237 @@ export default function Index() {
   if (!products.length) {
     return (
       <s-page heading="Configure3D">
-        <s-section heading="No products yet">
-          <s-paragraph>Create a Shopify product first, then return here to attach a 3D configurator.</s-paragraph>
+        <s-section accessibilityLabel="No products empty state">
+          <s-grid gap="base" justifyItems="center" paddingBlock="large-400">
+            <s-grid justifyItems="center" maxInlineSize="480px" gap="base">
+              <s-stack alignItems="center">
+                <s-heading>No products yet</s-heading>
+                <s-paragraph>Create a Shopify product first, then return here to attach a 3D configurator.</s-paragraph>
+              </s-stack>
+              <s-button variant="primary" onClick={() => shopify.intents?.invoke?.("create:shopify/Product")}>Create product</s-button>
+            </s-grid>
+          </s-grid>
         </s-section>
       </s-page>
     );
   }
 
+  const productOptions = products.map((product) => ({
+    value: product.id,
+    label: `${product.title} · ${product.status}`,
+  }));
+
+  const handleDropZone = (event: any) => {
+    const file = Array.from(event.currentTarget.files ?? [])[0] as File | undefined;
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".glb")) {
+      setError(true);
+      setMessage("Configure3D currently accepts .glb files only.");
+      return;
+    }
+    setLocalFile(file);
+    setModelId(null);
+    setRules([]);
+    setModelStats(null);
+    setError(false);
+    setMessage(`${file.name} loaded locally. Configure its parts, then publish.`);
+  };
+
   return (
     <s-page heading="Configure3D">
-      <div className="c3d-admin">
-        <div className="c3d-hero">
-          <div>
-            <p className="c3d-eyebrow">3D COMMERCE ENGINE · V1.2</p>
-            <h2>Turn a Shopify product into a live 3D configurator.</h2>
-            <p>Choose a product, upload one GLB, map mesh visibility/colors and option prices, then publish the configuration to the storefront.</p>
-          </div>
-          <span className="c3d-status-pill">Shopify connected</span>
-        </div>
+      <s-button slot="primary-action" variant="primary" disabled={busy || !selected} onClick={publish}>
+        {busy ? "Publishing…" : "Publish configuration"}
+      </s-button>
+      <s-button slot="secondary-actions" href="/demo" target="auto" variant="tertiary">Live demo</s-button>
 
-        <div className="c3d-onboarding">
-          <div>
-            <p className="c3d-eyebrow">LAUNCH STATUS</p>
-            <h3>{configuredCount ? `${configuredCount} product${configuredCount === 1 ? "" : "s"} configured` : "Create your first 3D product"}</h3>
-            <p>{configuredCount ? `${shopName} is ready for more Configure3D products.` : "Pick a Shopify product, upload its GLB, publish the configuration, then add the Configure3D block in your product template."}</p>
-          </div>
-          <div className="c3d-onboarding-steps">
-            <span className={products.length ? "done" : ""}>1. Product</span>
-            <span className={configuredCount ? "done" : ""}>2. 3D config</span>
-            <span>3. Theme block</span>
-            <a href="/app/settings">Setup guide →</a>
-          </div>
-        </div>
+      <s-section>
+        <s-grid gridTemplateColumns="@container (inline-size <= 600px) 1fr, 1fr auto" gap="base" alignItems="center">
+          <s-grid gap="small-200">
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-heading>3D product configurator</s-heading>
+              <s-badge tone="success">Connected</s-badge>
+              <s-badge>V1.3</s-badge>
+            </s-stack>
+            <s-paragraph>Configure a product, preview it in real time, price its options, and publish the experience to your Shopify product page.</s-paragraph>
+          </s-grid>
+          <s-stack direction="inline" gap="small-200" alignItems="center">
+            <s-badge tone={configuredCount ? "success" : "info"}>{configuredCount} configured</s-badge>
+            <s-button href="/app/settings" variant="tertiary" tone="neutral">Setup guide</s-button>
+          </s-stack>
+        </s-grid>
+      </s-section>
 
-        <div className="c3d-grid">
-          <aside className="c3d-card">
-            <div className="c3d-card-section">
-              <p className="c3d-eyebrow">PRODUCT</p>
-              <h3>Shopify source</h3>
-              <div className="c3d-field">
-                <label htmlFor="c3d-product">Product</label>
-                <select id="c3d-product" value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-                  {products.map((product) => (
-                    <option key={product.id} value={product.id}>{product.title} · {product.status}</option>
+      <s-query-container>
+        <s-grid gridTemplateColumns="@container (inline-size <= 1080px) 1fr, minmax(300px, 360px) minmax(0, 1fr)" gap="base">
+          <s-grid gap="base">
+            <s-section heading="Product">
+              <s-stack gap="base">
+                <s-select
+                  label="Shopify product"
+                  value={selectedId}
+                  onChange={(event: any) => setSelectedId(event.currentTarget.value)}
+                >
+                  {productOptions.map((option) => (
+                    <s-option key={option.value} value={option.value}>{option.label}</s-option>
                   ))}
-                </select>
-              </div>
-              <div className="c3d-field">
-                <label htmlFor="c3d-base-price">Base price ({currency})</label>
-                <input id="c3d-base-price" type="number" min="0" step="0.01" value={basePrice} onChange={(event) => setBasePrice(Number(event.target.value) || 0)} />
-              </div>
-              <div className="c3d-total">
-                <span>Configured total</span>
-                <strong>{new Intl.NumberFormat(undefined, { style: "currency", currency }).format(configuredTotal)}</strong>
-              </div>
-            </div>
+                </s-select>
+                <s-number-field
+                  label={`Base price (${currency})`}
+                  value={String(basePrice)}
+                  min={0}
+                  step={0.01}
+                  onInput={(event: any) => setBasePrice(Number(event.currentTarget.value) || 0)}
+                />
+                <s-box padding="base" background="subdued" borderRadius="base">
+                  <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+                    <s-text>Configured total</s-text>
+                    <s-heading>{new Intl.NumberFormat(undefined, { style: "currency", currency }).format(configuredTotal)}</s-heading>
+                  </s-grid>
+                </s-box>
+              </s-stack>
+            </s-section>
 
-            <div className="c3d-card-section">
-              <div className="c3d-section-heading">
-                <div>
-                  <p className="c3d-eyebrow">DEMO GALLERY</p>
-                  <h3>Try a real model</h3>
-                </div>
-                <span className="c3d-beta-pill">NEW</span>
-              </div>
-              <div className="c3d-demo-grid">
-                {DEMO_MODELS.map((demo) => (
-                  <button key={demo.id} type="button" className="c3d-demo-card" disabled={busy} onClick={() => loadDemoModel(demo)}>
-                    <span className="c3d-demo-art">{demo.accent}</span>
-                    <span className="c3d-demo-copy">
-                      <strong>{demo.name}</strong>
-                      <small>{demo.tag}</small>
-                      <em>{demo.license}</em>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="c3d-demo-credit">Demo assets: Khronos glTF Sample Assets. Licensing shown per model.</p>
-            </div>
-
-            <div className="c3d-card-section">
-              <p className="c3d-eyebrow">MODEL</p>
-              <h3>Shopify-hosted GLB</h3>
-              <label className="c3d-upload">
-                <strong>{localFile ? "Replace GLB" : glbUrl(selected) ? "Replace current GLB" : "Upload .GLB"}</strong>
-                <span>GLB is previewed locally, then uploaded securely to Shopify when you publish.</span>
-                <input type="file" accept=".glb,model/gltf-binary" onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-                  if (!file) return;
-                  if (!file.name.toLowerCase().endsWith(".glb")) {
+            <s-section heading="3D model">
+              <s-stack gap="base">
+                <s-drop-zone
+                  label={localFile ? "Replace GLB" : glbUrl(selected) ? "Replace current GLB" : "Upload GLB"}
+                  accessibilityLabel="Upload a binary glTF product model"
+                  accept=".glb,model/gltf-binary"
+                  disabled={busy}
+                  onChange={handleDropZone}
+                  onInput={handleDropZone}
+                  onDropRejected={() => {
                     setError(true);
-                    setMessage("Configure3D currently accepts .glb files only.");
-                    return;
-                  }
-                  setLocalFile(file);
-                  setModelId(null);
-                  setRules([]);
-                  setError(false);
-                  setMessage(`${file.name} loaded locally. Map its meshes, then publish.`);
-                }} />
-              </label>
-              <div className="c3d-model-meta">
-                <span>{localFile?.name ?? selected?.config?.modelFilename ?? (glbUrl(selected) ? "Shopify GLB" : "No model")}</span>
-                <span>{rules.length} meshes</span>
+                    setMessage("Only .glb files are supported.");
+                  }}
+                />
+                <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+                  <s-text color="subdued">{localFile?.name ?? selected?.config?.modelFilename ?? (glbUrl(selected) ? "Shopify-hosted GLB" : "No model selected")}</s-text>
+                  <s-stack direction="inline" gap="small-100">
+                    {modelMegabytes !== null && <s-badge>{modelMegabytes < 0.1 ? `${Math.round((modelBytes ?? 0) / 1024)} KB` : `${modelMegabytes.toFixed(1)} MB`}</s-badge>}
+                    <s-badge>{rules.length} parts</s-badge>
+                    {performanceState && <s-badge tone={performanceState.tone}>{performanceState.label}</s-badge>}
+                  </s-stack>
+                </s-grid>
+                {modelStats && (
+                  <s-stack direction="inline" gap="small-100">
+                    <s-badge>{modelStats.triangles.toLocaleString()} triangles</s-badge>
+                    <s-badge>{modelStats.materials} materials</s-badge>
+                    {modelStats.animations.length > 0 && <s-badge>{modelStats.animations.length} animations</s-badge>}
+                  </s-stack>
+                )}
+                {performanceState && performanceState.label !== "Excellent" && (
+                  <s-banner tone={performanceState.tone}><s-paragraph>{performanceState.detail}</s-paragraph></s-banner>
+                )}
+              </s-stack>
+            </s-section>
+
+            <s-section heading="Demo models">
+              <s-grid gridTemplateColumns="repeat(2, minmax(0, 1fr))" gap="small-200">
+                {DEMO_MODELS.map((demo) => (
+                  <s-clickable key={demo.id} onClick={() => loadDemoModel(demo)} disabled={busy} accessibilityLabel={`Load ${demo.name} demo model`}>
+                    <s-box padding="base" background="subdued" borderRadius="base">
+                      <s-grid gap="small-100">
+                        <s-stack direction="inline" gap="small-100" alignItems="center">
+                          <s-badge>{demo.accent}</s-badge>
+                          <s-text type="strong">{demo.name}</s-text>
+                        </s-stack>
+                        <s-text color="subdued">{demo.tag}</s-text>
+                        <s-text color="subdued">{demo.license}</s-text>
+                      </s-grid>
+                    </s-box>
+                  </s-clickable>
+                ))}
+              </s-grid>
+              <s-box paddingBlockStart="small-200">
+                <s-text color="subdued">Demo assets are from Khronos glTF Sample Assets; attribution details are stored with the project.</s-text>
+              </s-box>
+            </s-section>
+          </s-grid>
+
+          <s-grid gap="base">
+            <s-section heading="Live preview">
+              <div className="c3d-preview-frame">
+                <Suspense fallback={<div className="c3d-preview-loading"><s-paragraph>Loading 3D studio…</s-paragraph></div>}>
+                  <ThreePreview sourceUrl={localFile ? null : glbUrl(selected)} localFile={localFile} rules={rules} onMeshesDetected={handleDetected} onStats={setModelStats} />
+                </Suspense>
               </div>
-            </div>
-          </aside>
+              <s-box paddingBlockStart="base">
+                <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+                  <s-grid gap="small-100">
+                    <s-text color="subdued">Customer preview</s-text>
+                    <s-text type="strong">{selected?.title}</s-text>
+                  </s-grid>
+                  <s-grid gap="small-100" justifyItems="end">
+                    <s-text color="subdued">Live estimate</s-text>
+                    <s-heading>{new Intl.NumberFormat(undefined, { style: "currency", currency }).format(configuredTotal)}</s-heading>
+                  </s-grid>
+                </s-grid>
+              </s-box>
+            </s-section>
 
-          <section className="c3d-card">
-            <ThreePreview sourceUrl={localFile ? null : glbUrl(selected)} localFile={localFile} rules={rules} onMeshesDetected={handleDetected} />
-            <div className="c3d-view-footer">
-              <div><small>Customer preview</small><strong>{selected?.title}</strong></div>
-              <div style={{ textAlign: "right" }}><small>Live estimate</small><strong>{new Intl.NumberFormat(undefined, { style: "currency", currency }).format(configuredTotal)}</strong></div>
-            </div>
-          </section>
-
-          <aside className="c3d-card c3d-right">
-            <div className="c3d-card-section">
-              <p className="c3d-eyebrow">MESH MAPPING</p>
-              <h3>Parts & pricing</h3>
+            <s-section heading="Parts and pricing">
               {rules.length ? (
-                <div className="c3d-meshes">
+                <s-grid gap="small-200">
                   {rules.map((rule, index) => (
-                    <div className="c3d-mesh" key={rule.name}>
-                      <div className="c3d-mesh-top">
-                        <label className="c3d-mesh-check">
-                          <input type="checkbox" checked={rule.visible} onChange={(event) => updateRule(rule.name, { visible: event.target.checked })} />
-                          <span>{rule.name}</span>
-                        </label>
-                        <small>{String(index + 1).padStart(2, "0")}</small>
-                      </div>
-                      <div className="c3d-mesh-controls">
-                        <label>COLOR<input type="color" value={rule.color ?? "#808080"} disabled={!rule.color} onChange={(event) => updateRule(rule.name, { color: event.target.value })} /></label>
-                        <label>PRICE +{currency}<input type="number" min="0" step="0.01" value={rule.price} onChange={(event) => updateRule(rule.name, { price: Number(event.target.value) || 0 })} /></label>
-                      </div>
-                    </div>
+                    <s-box key={rule.name} padding="base" border="base" borderRadius="base">
+                      <s-grid gap="base">
+                        <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
+                          <s-checkbox
+                            label={rule.name}
+                            checked={rule.visible}
+                            onChange={(event: any) => updateRule(rule.name, { visible: event.currentTarget.checked })}
+                          />
+                          <s-badge>{String(index + 1).padStart(2, "0")}</s-badge>
+                        </s-grid>
+                        <s-grid gridTemplateColumns="minmax(0, 1fr) minmax(120px, .8fr)" gap="base">
+                          <s-color-field
+                            label="Color"
+                            value={rule.color ?? "#808080"}
+                            disabled={!rule.color}
+                            onChange={(event: any) => updateRule(rule.name, { color: event.currentTarget.value })}
+                          />
+                          <s-number-field
+                            label={`Price +${currency}`}
+                            value={String(rule.price)}
+                            min={0}
+                            step={0.01}
+                            onInput={(event: any) => updateRule(rule.name, { price: Number(event.currentTarget.value) || 0 })}
+                          />
+                        </s-grid>
+                      </s-grid>
+                    </s-box>
                   ))}
-                </div>
-              ) : <div className="c3d-empty">Upload a GLB to detect configurable meshes.</div>}
-            </div>
+                </s-grid>
+              ) : (
+                <s-box padding="large" background="subdued" borderRadius="base">
+                  <s-stack alignItems="center" gap="small-200">
+                    <s-heading>No configurable parts detected</s-heading>
+                    <s-paragraph>Upload a GLB or choose a demo model to detect meshes automatically.</s-paragraph>
+                  </s-stack>
+                </s-box>
+              )}
+            </s-section>
 
-            <div className="c3d-card-section">
-              <button className="c3d-button c3d-button-primary" type="button" disabled={busy || !selected} onClick={publish}>
-                {busy ? "Publishing…" : "Upload & publish to product"}
-              </button>
-              <div className={`c3d-message${error ? " error" : ""}`}>{message}</div>
-            </div>
-
-            <div className="c3d-card-section">
-              <p className="c3d-eyebrow">V1 CONTRACT</p>
-              <ul className="c3d-checklist">
-                <li>Shopify product binding</li>
-                <li>GLB + Meshopt support</li>
-                <li>Mesh visibility and colors</li>
-                <li>Per-option checkout pricing</li>
-                <li>Shopify Files/CDN storage</li>
-                <li>Theme app block payload</li>
-              </ul>
-            </div>
-          </aside>
-        </div>
-      </div>
+            <s-section heading="Publish">
+              <s-stack gap="base">
+                <s-banner tone={error ? "critical" : busy ? "info" : "success"}>
+                  <s-paragraph>{message}</s-paragraph>
+                </s-banner>
+                <s-button variant="primary" disabled={busy || !selected} onClick={publish}>
+                  {busy ? "Publishing…" : "Upload and publish to product"}
+                </s-button>
+                <s-stack direction="inline" gap="small-200">
+                  <s-badge tone="success">Shopify Files</s-badge>
+                  <s-badge tone="success">Cart pricing</s-badge>
+                  <s-badge tone="success">Theme app block</s-badge>
+                  <s-badge tone="success">Meshopt</s-badge>
+                </s-stack>
+              </s-stack>
+            </s-section>
+          </s-grid>
+        </s-grid>
+      </s-query-container>
     </s-page>
   );
 }

@@ -1,15 +1,16 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  publicDir: false,
   build: {
-    outDir: "runtime-dist",
+    outDir: "public/runtime",
     emptyOutDir: true,
     sourcemap: false,
     lib: {
       entry: "runtime/storefront.ts",
       formats: ["iife"],
       name: "Configure3DStorefront",
-      fileName: () => "configure3d-runtime.js",
+      fileName: () => "configure3d-runtime.v1.3.0.js",
     },
     rollupOptions: {
       output: { inlineDynamicImports: true },
