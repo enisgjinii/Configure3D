@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import {
   productGraphSchema,
   runQa,
@@ -160,9 +160,12 @@ export default function Health() {
                     <span>{item.errors} errors</span>
                     <span>{item.warnings} warnings</span>
                   </div>
-                  <a href={`/app/products/${item.id}?section=health`}>
+                  <Link
+                    to={`/app/products/${item.id}?section=health`}
+                    prefetch="intent"
+                  >
                     Review health →
-                  </a>
+                  </Link>
                 </div>
               ))}
             </div>

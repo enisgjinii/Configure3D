@@ -12,11 +12,21 @@ import { data, useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import { getOrLoadServerCache } from "../lib/server-cache";
 import type {
   FinishPreset,
   MeshRule,
   ModelStats,
 } from "../components/ThreePreview";
+import {
+  SectionErrorBoundary,
+  StageSkeleton,
+} from "../components/SectionErrorBoundary";
+import {
+  clearExpiredClientCache,
+  getStaleWhileRevalidateClientCache,
+  setClientCache,
+} from "../lib/client-cache";
 import "../configure3d.css";
 import "../studio-dashboard.css";
 
@@ -122,28 +132,70 @@ const DEMO_MODELS = [
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const startedAt = performance.now();
   const authStartedAt = performance.now();
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const authMs = performance.now() - authStartedAt;
-  let response;
   const shopifyStartedAt = performance.now();
+
   try {
-    response = await admin.graphql(
-      `#graphql
-      query Configure3DProducts {
-        shop { name currencyCode }
-        products(first: 50, sortKey: UPDATED_AT, reverse: true) {
-          nodes {
-            id
-            title
-            handle
-            status
-            configure3dConfig: metafield(namespace: "configure3d", key: "config") {
-              id
+    const cached = await getOrLoadServerCache(
+      `shopify:studio-products:${session.shop}`,
+      async () => {
+        const response = await admin.graphql(
+          `#graphql
+            query Configure3DProducts {
+              shop { name currencyCode }
+              products(first: 50, sortKey: UPDATED_AT, reverse: true) {
+                nodes {
+                  id
+                  title
+                  handle
+                  status
+                  configure3dConfig: metafield(namespace: "configure3d", key: "config") {
+                    id
+                  }
+                }
+              }
             }
-          }
-        }
-      }
-    `,
+          `,
+        );
+        const payload = (await response.json()) as any;
+        const currency = payload.data?.shop?.currencyCode ?? "USD";
+        const products: ProductRow[] = (payload.data?.products?.nodes ?? [])
+          .filter(
+            (product: any) =>
+              product.handle !== "configure3d-pricing-component",
+          )
+          .map((product: any) => ({
+            id: product.id,
+            title: product.title,
+            handle: product.handle,
+            status: product.status,
+            configured: Boolean(product.configure3dConfig?.id),
+          }));
+        return { currency, products };
+      },
+      8_000,
+    );
+
+    const { currency, products } = cached.value;
+    const configuredCount = products.filter(
+      (product) => product.configured,
+    ).length;
+    const shopifyMs = performance.now() - shopifyStartedAt;
+    const totalMs = performance.now() - startedAt;
+    return data(
+      {
+        currency,
+        products,
+        configuredCount,
+        loadError: null as string | null,
+      },
+      {
+        headers: {
+          "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyMs.toFixed(1)};desc="${cached.status}", loader;dur=${totalMs.toFixed(1)}`,
+          "X-Configure3D-Cache": cached.status,
+        },
+      },
     );
   } catch (caught) {
     console.error("Configure3D product loader failed", caught);
@@ -163,42 +215,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       },
     );
   }
-  const payload = (await response.json()) as any;
-  const currency = payload.data?.shop?.currencyCode ?? "USD";
-  const products: ProductRow[] = (payload.data?.products?.nodes ?? [])
-    .filter(
-      (product: any) => product.handle !== "configure3d-pricing-component",
-    )
-    .map((product: any) => ({
-      id: product.id,
-      title: product.title,
-      handle: product.handle,
-      status: product.status,
-      configured: Boolean(product.configure3dConfig?.id),
-    }));
-
-  const configuredCount = products.filter(
-    (product) => product.configured,
-  ).length;
-  const shopifyMs = performance.now() - shopifyStartedAt;
-  const totalMs = performance.now() - startedAt;
-  return data(
-    {
-      currency,
-      products,
-      configuredCount,
-      loadError: null as string | null,
-    },
-    {
-      headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
-      },
-    },
-  );
 };
 
 function glbUrl(product: SelectedProduct | undefined) {
   return product?.model?.url ?? product?.modelUrl ?? null;
+}
+
+function productDetailCacheKey(productId: string) {
+  return `studio:product-detail:${productId}`;
 }
 
 function mergeDetected(current: MeshRule[], detected: MeshRule[]) {
@@ -235,6 +259,7 @@ export default function Index() {
 
   useEffect(() => {
     const preload = () => {
+      clearExpiredClientCache();
       void import("../components/ThreePreview");
     };
     const idleWindow = window as Window & {
@@ -314,10 +339,30 @@ export default function Index() {
     setFeatures(DEFAULT_FEATURES);
     setMessage("Loading product configuration…");
 
-    apiPost({ intent: "product-detail", productId: selectedSummary.id })
-      .then((payload) => {
+    getStaleWhileRevalidateClientCache<ProductDetail>(
+      productDetailCacheKey(selectedSummary.id),
+      async () => {
+        const payload = await apiPost({
+          intent: "product-detail",
+          productId: selectedSummary.id,
+        });
+        return payload.product as ProductDetail;
+      },
+      {
+        ttlMs: 45_000,
+        staleMs: 5 * 60_000,
+        onRefresh: (detail) => {
+          if (cancelled) return;
+          setDetailCache((current) => ({
+            ...current,
+            [selectedSummary.id]: detail,
+          }));
+          applyDetail(detail);
+        },
+      },
+    )
+      .then((detail) => {
         if (cancelled) return;
-        const detail = payload.product as ProductDetail;
         setDetailCache((current) => ({
           ...current,
           [selectedSummary.id]: detail,
@@ -578,6 +623,34 @@ export default function Index() {
             : null,
         ),
       });
+      const persistedDetail: ProductDetail = {
+        id: selected.id,
+        variantId: selected.variantId,
+        variantPrice: selected.variantPrice,
+        config,
+        modelUrl: nextModelUrl,
+        model: selected.model
+          ? {
+              ...selected.model,
+              id: nextModelId,
+              url: nextModelUrl,
+              fileStatus: "READY",
+              originalFileSize: modelBytes ?? selected.model.originalFileSize,
+            }
+          : {
+              id: nextModelId,
+              fileStatus: "READY",
+              alt: localFile?.name ?? null,
+              url: nextModelUrl,
+              mimeType: "model/gltf-binary",
+              originalFileSize: modelBytes,
+            },
+      };
+      setClientCache(productDetailCacheKey(selected.id), persistedDetail);
+      setDetailCache((current) => ({
+        ...current,
+        [selected.id]: persistedDetail,
+      }));
       setMessage(
         "Published. The product now owns its Configure3D model and rules.",
       );
@@ -1003,30 +1076,27 @@ export default function Index() {
             </div>
             <div className="c3d-preview-frame c3d-preview-frame-console">
               {detailLoading ? (
-                <div className="c3d-preview-loading">
-                  <s-paragraph>Loading product configuration…</s-paragraph>
-                </div>
+                <StageSkeleton />
               ) : selected ? (
-                <Suspense
-                  fallback={
-                    <div className="c3d-preview-loading">
-                      <s-paragraph>Loading 3D engine…</s-paragraph>
-                    </div>
-                  }
+                <SectionErrorBoundary
+                  resetKey={`${selected.id}:${localFile?.name ?? glbUrl(selected) ?? "empty"}`}
+                  title="3D Studio renderer failed"
                 >
-                  <ThreePreview
-                    sourceUrl={localFile ? null : glbUrl(selected)}
-                    localFile={localFile}
-                    rules={rules}
-                    onMeshesDetected={handleDetected}
-                    onStats={setModelStats}
-                    enableExplode={features.explode}
-                    showDimensions={features.dimensions}
-                    dimensionUnit={features.dimensionUnit}
-                    dimensionScale={features.dimensionScale}
-                    defaultCamera={features.defaultCamera}
-                  />
-                </Suspense>
+                  <Suspense fallback={<StageSkeleton />}>
+                    <ThreePreview
+                      sourceUrl={localFile ? null : glbUrl(selected)}
+                      localFile={localFile}
+                      rules={rules}
+                      onMeshesDetected={handleDetected}
+                      onStats={setModelStats}
+                      enableExplode={features.explode}
+                      showDimensions={features.dimensions}
+                      dimensionUnit={features.dimensionUnit}
+                      dimensionScale={features.dimensionScale}
+                      defaultCamera={features.defaultCamera}
+                    />
+                  </Suspense>
+                </SectionErrorBoundary>
               ) : (
                 <div className="c3d-preview-loading">
                   <s-paragraph>

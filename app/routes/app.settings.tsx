@@ -1,56 +1,78 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { data, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
+import prisma from "../db.server";
+import { getOrLoadServerCache } from "../lib/server-cache";
 import "../settings-dashboard.css";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const startedAt = performance.now();
   const { admin, session } = await authenticate.admin(request);
-  const response = await admin.graphql(
-    `#graphql
-      query Configure3DSettings {
-        shop {
-          name
-          myshopifyDomain
-          currencyCode
-          primaryDomain { url }
-        }
-        products(first: 100) {
-          nodes {
-            id
-            handle
-            config: metafield(namespace: "configure3d", key: "config") { id }
-          }
-        }
-      }
-    `,
-  );
-  const payload = (await response.json()) as any;
-  const products = (payload.data?.products?.nodes ?? []).filter(
-    (product: any) => product.handle !== "configure3d-pricing-component",
-  );
-  const configuredCount = products.filter(
-    (product: any) => product.config?.id,
-  ).length;
+  const shopifyStartedAt = performance.now();
+  const [shopifyResult, configuredCount] = await Promise.all([
+    getOrLoadServerCache(
+      `shopify:settings:${session.shop}`,
+      async () => {
+        const response = await admin.graphql(
+          `#graphql
+            query Configure3DSettings {
+              shop {
+                name
+                myshopifyDomain
+                currencyCode
+                primaryDomain { url }
+              }
+              products(first: 100) {
+                nodes { handle }
+              }
+            }
+          `,
+        );
+        const payload = (await response.json()) as any;
+        const products = (payload.data?.products?.nodes ?? []).filter(
+          (product: any) => product.handle !== "configure3d-pricing-component",
+        );
+        return {
+          shop: payload.data?.shop ?? null,
+          totalProducts: products.length,
+        };
+      },
+      30_000,
+    ),
+    prisma.configuratorProduct.count({ where: { shop: session.shop } }),
+  ]);
   const origin = new URL(request.url).origin;
+  const totalMs = performance.now() - startedAt;
 
-  return {
-    shop: payload.data?.shop ?? null,
-    sessionShop: session.shop,
-    totalProducts: products.length,
-    configuredCount,
-    urls: {
-      privacy: `${origin}/privacy`,
-      terms: `${origin}/terms`,
-      support: `${origin}/support`,
-      health: `${origin}/health`,
+  return data(
+    {
+      shop: shopifyResult.value.shop,
+      sessionShop: session.shop,
+      totalProducts: shopifyResult.value.totalProducts,
+      configuredCount,
+      urls: {
+        privacy: `${origin}/privacy`,
+        terms: `${origin}/terms`,
+        support: `${origin}/support`,
+        health: `${origin}/health`,
+      },
     },
-  };
+    {
+      headers: {
+        "Server-Timing": `shopify;dur=${(performance.now() - shopifyStartedAt).toFixed(1)};desc="${shopifyResult.status}", loader;dur=${totalMs.toFixed(1)}`,
+        "X-Configure3D-Cache": shopifyResult.status,
+      },
+    },
+  );
 };
 
 export default function Settings() {
   const data = useLoaderData<typeof loader>();
   const configuredRate = data.totalProducts
-    ? Math.round((data.configuredCount / data.totalProducts) * 100)
+    ? Math.min(
+        100,
+        Math.round((data.configuredCount / data.totalProducts) * 100),
+      )
     : 0;
 
   return (

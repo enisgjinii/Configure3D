@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { data, Form, useActionData, useLoaderData } from "react-router";
+import { data, Form, Link, useActionData, useLoaderData } from "react-router";
 import "../product-workspace.css";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
@@ -492,15 +492,16 @@ function nav(productId: string, active: Section) {
         <div className="c3d-admin-nav-group" key={group.label}>
           <div className="c3d-admin-nav-label">{group.label}</div>
           {group.items.map((key) => (
-            <a
+            <Link
               key={key}
-              href={`/app/products/${productId}?section=${key}`}
+              to={`/app/products/${productId}?section=${key}`}
+              prefetch="intent"
               className={`c3d-admin-nav-item${active === key ? " is-active" : ""}`}
               aria-current={active === key ? "page" : undefined}
             >
               <span>{labels.get(key as Section)}</span>
               {active === key && <span className="c3d-admin-nav-marker" />}
-            </a>
+            </Link>
           ))}
         </div>
       ))}

@@ -48,12 +48,25 @@ export default defineConfig({
       allow: ["app", "node_modules"],
     },
   },
-  plugins: [
-    reactRouter(),
-    tsconfigPaths(),
-  ],
+  plugins: [reactRouter(), tsconfigPaths()],
   build: {
     assetsInlineLimit: 0,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/node_modules/three/")) {
+            if (id.includes("/controls/")) return "three-controls";
+            if (id.includes("/loaders/") || id.includes("meshopt_decoder"))
+              return "three-loaders";
+            if (id.includes("/environments/")) return "three-environment";
+            return "three-core";
+          }
+          if (id.includes("/packages/core/src/model-analysis"))
+            return "configure3d-model-analysis";
+          return undefined;
+        },
+      },
+    },
   },
   optimizeDeps: {
     include: ["@shopify/app-bridge-react"],

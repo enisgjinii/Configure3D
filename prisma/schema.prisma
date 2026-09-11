@@ -72,6 +72,7 @@ model ConfigurationVersion {
 
   @@unique([configuratorProductId, versionNumber])
   @@index([configuratorProductId, stage])
+  @@index([configuratorProductId, stage, versionNumber(sort: Desc)], map: "cfgver_product_stage_version_idx")
 }
 
 model ModelAsset {
@@ -90,6 +91,7 @@ model ModelAsset {
   updatedAt             DateTime            @updatedAt
 
   @@index([configuratorProductId, createdAt])
+  @@index([configuratorProductId, updatedAt(sort: Desc)], map: "modelasset_product_updated_idx")
 }
 
 model MaterialPreset {
@@ -106,6 +108,7 @@ model MaterialPreset {
 
   @@unique([shop, name, category])
   @@index([shop, category])
+  @@index([shop, category, name], map: "material_shop_category_name_idx")
 }
 
 model SavedConfiguration {

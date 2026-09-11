@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -64,9 +64,10 @@ export default function Configurations() {
           {data.configurations.length ? (
             <div className="c3d-resource-list">
               {data.configurations.map((item) => (
-                <a
+                <Link
                   className="c3d-resource-row c3d-config-row"
-                  href={`/app/products/${item.configuratorProduct.id}`}
+                  to={`/app/products/${item.configuratorProduct.id}`}
+                  prefetch="intent"
                   key={item.id}
                 >
                   <span className="c3d-resource-row-main">
@@ -92,7 +93,7 @@ export default function Configurations() {
                     </span>
                   </span>
                   <span className="c3d-resource-arrow">→</span>
-                </a>
+                </Link>
               ))}
             </div>
           ) : (

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { data, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 
 function numberFromReport(report: unknown, key: string) {
   if (!report || typeof report !== "object") return null;
@@ -98,12 +99,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const totalMs = performance.now() - startedAt;
 
   const recommendations = [
-    ...(shopify.ms > 500
+    ...(shopify.ms > PERFORMANCE_BUDGETS.shopifyApiMs
       ? [
           "Shopify Admin API round-trip is above 500 ms. Keep route loaders lightweight and avoid duplicate Shopify queries.",
         ]
       : []),
-    ...(db.ms > 250
+    ...(db.ms > PERFORMANCE_BUDGETS.databaseMs
       ? [
           "Database aggregate probe is above 250 ms. Review indexes and keep list routes on narrow selects.",
         ]
@@ -113,37 +114,44 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           `${heavyModels} model${heavyModels === 1 ? "" : "s"} exceed the preferred storefront payload/geometry budget.`,
         ]
       : []),
-    ...(largestBytes > 5 * 1024 * 1024
+    ...(largestBytes > PERFORMANCE_BUDGETS.modelIdealBytes
       ? [
           "At least one source model is above the ideal 5 MB mobile target. Generate an optimized derivative before runtime delivery.",
         ]
       : []),
   ];
 
-  return {
-    server: {
-      totalMs,
-      authMs,
-      dbMs: db.ms,
-      shopifyMs: shopify.ms,
+  return data(
+    {
+      server: {
+        totalMs,
+        authMs,
+        dbMs: db.ms,
+        shopifyMs: shopify.ms,
+      },
+      store: {
+        name: shopify.shopName,
+        products: db.products,
+        materials: db.materials,
+        savedConfigurations: db.savedConfigurations,
+      },
+      models: {
+        count: db.models.length,
+        ready: readyModels,
+        heavy: heavyModels,
+        knownBytes,
+        originalBytes,
+        largestBytes,
+        maxTriangles,
+      },
+      recommendations,
     },
-    store: {
-      name: shopify.shopName,
-      products: db.products,
-      materials: db.materials,
-      savedConfigurations: db.savedConfigurations,
+    {
+      headers: {
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopify.ms.toFixed(1)}, db;dur=${db.ms.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+      },
     },
-    models: {
-      count: db.models.length,
-      ready: readyModels,
-      heavy: heavyModels,
-      knownBytes,
-      originalBytes,
-      largestBytes,
-      maxTriangles,
-    },
-    recommendations,
-  };
+  );
 };
 
 type BrowserMetrics = {
@@ -153,6 +161,10 @@ type BrowserMetrics = {
   decodedBytes: number;
   threePreviewMs: number | null;
   threePreviewBytes: number | null;
+  spaLastMs: number | null;
+  spaAverageMs: number | null;
+  spaP95Ms: number | null;
+  spaSamples: number;
 };
 
 export default function PerformancePage() {
@@ -172,9 +184,43 @@ export default function PerformancePage() {
     });
     const navigation = performance.getEntriesByType("navigation")[0] as
       PerformanceNavigationTiming | undefined;
-    const threePreview = appResources.find((entry) =>
-      entry.name.includes("ThreePreview"),
+    const threeResources = appResources.filter((entry) =>
+      [
+        "ThreePreview",
+        "three-core",
+        "three-controls",
+        "three-loaders",
+        "three-environment",
+        "configure3d-model-analysis",
+      ].some((token) => entry.name.includes(token)),
     );
+    const threeEngineDuration = threeResources.length
+      ? Math.max(...threeResources.map((entry) => entry.duration))
+      : null;
+    const threeEngineBytes = threeResources.length
+      ? threeResources.reduce(
+          (sum, entry) => sum + (entry.transferSize || 0),
+          0,
+        )
+      : null;
+    let routeDurations: number[] = [];
+    try {
+      const stored = JSON.parse(
+        sessionStorage.getItem("configure3d:route-timings") ?? "[]",
+      ) as Array<{ duration?: number }>;
+      routeDurations = stored
+        .map((entry) => Number(entry.duration))
+        .filter((value) => Number.isFinite(value) && value >= 0);
+    } catch {
+      routeDurations = [];
+    }
+    const sortedRoutes = [...routeDurations].sort((a, b) => a - b);
+    const p95Index = sortedRoutes.length
+      ? Math.min(
+          sortedRoutes.length - 1,
+          Math.ceil(sortedRoutes.length * 0.95) - 1,
+        )
+      : -1;
     setBrowser({
       navigationMs: navigation
         ? navigation.loadEventEnd || navigation.duration
@@ -188,17 +234,80 @@ export default function PerformancePage() {
         (sum, entry) => sum + (entry.decodedBodySize || 0),
         0,
       ),
-      threePreviewMs: threePreview?.duration ?? null,
-      threePreviewBytes: threePreview?.transferSize ?? null,
+      threePreviewMs: threeEngineDuration,
+      threePreviewBytes: threeEngineBytes,
+      spaLastMs: routeDurations.at(-1) ?? null,
+      spaAverageMs: routeDurations.length
+        ? routeDurations.reduce((sum, value) => sum + value, 0) /
+          routeDurations.length
+        : null,
+      spaP95Ms: p95Index >= 0 ? sortedRoutes[p95Index] : null,
+      spaSamples: routeDurations.length,
     });
   }, []);
 
   const serverTone =
-    data.server.totalMs < 500
+    data.server.totalMs < PERFORMANCE_BUDGETS.serverLoaderMs
       ? "is-success"
-      : data.server.totalMs < 1000
+      : data.server.totalMs < PERFORMANCE_BUDGETS.serverLoaderMs * 2
         ? "is-warning"
         : "is-danger";
+
+  const budgetRows = [
+    {
+      label: "Server loader",
+      value: data.server.totalMs,
+      budget: PERFORMANCE_BUDGETS.serverLoaderMs,
+      display: ms(data.server.totalMs),
+      target: `≤ ${PERFORMANCE_BUDGETS.serverLoaderMs} ms`,
+    },
+    {
+      label: "Shopify Admin API",
+      value: data.server.shopifyMs,
+      budget: PERFORMANCE_BUDGETS.shopifyApiMs,
+      display: ms(data.server.shopifyMs),
+      target: `≤ ${PERFORMANCE_BUDGETS.shopifyApiMs} ms`,
+    },
+    {
+      label: "Database",
+      value: data.server.dbMs,
+      budget: PERFORMANCE_BUDGETS.databaseMs,
+      display: ms(data.server.dbMs),
+      target: `≤ ${PERFORMANCE_BUDGETS.databaseMs} ms`,
+    },
+    {
+      label: "SPA navigation p95",
+      value: browser?.spaP95Ms ?? null,
+      budget: PERFORMANCE_BUDGETS.spaNavigationMs,
+      display: browser?.spaP95Ms ? ms(browser.spaP95Ms) : "Collecting",
+      target: `≤ ${PERFORMANCE_BUDGETS.spaNavigationMs} ms`,
+    },
+    {
+      label: "3D engine transfer",
+      value: browser?.threePreviewBytes ?? null,
+      budget: PERFORMANCE_BUDGETS.threeChunkTransferBytes,
+      display: browser?.threePreviewBytes
+        ? bytes(browser.threePreviewBytes)
+        : "Not loaded",
+      target: `≤ ${bytes(PERFORMANCE_BUDGETS.threeChunkTransferBytes)}`,
+    },
+    {
+      label: "Largest model",
+      value: data.models.largestBytes,
+      budget: PERFORMANCE_BUDGETS.modelIdealBytes,
+      display: bytes(data.models.largestBytes),
+      target: `≤ ${bytes(PERFORMANCE_BUDGETS.modelIdealBytes)} ideal`,
+    },
+    {
+      label: "Peak geometry",
+      value: data.models.maxTriangles,
+      budget: PERFORMANCE_BUDGETS.modelIdealTriangles,
+      display: data.models.maxTriangles
+        ? `${Math.round(data.models.maxTriangles / 1000)}k tris`
+        : "No report",
+      target: `≤ ${Math.round(PERFORMANCE_BUDGETS.modelIdealTriangles / 1000)}k tris`,
+    },
+  ];
 
   return (
     <s-page heading="Performance" inlineSize="large">
@@ -267,6 +376,24 @@ export default function PerformancePage() {
               <small>Full document navigation timing</small>
             </div>
             <div>
+              <span>SPA navigation p95</span>
+              <strong>
+                {browser?.spaP95Ms ? ms(browser.spaP95Ms) : "Collecting"}
+              </strong>
+              <small>
+                {browser?.spaSamples ?? 0} in-app navigation samples
+              </small>
+            </div>
+            <div>
+              <span>SPA navigation avg</span>
+              <strong>
+                {browser?.spaAverageMs
+                  ? ms(browser.spaAverageMs)
+                  : "Collecting"}
+              </strong>
+              <small>Recent embedded-app route transitions</small>
+            </div>
+            <div>
               <span>App resources</span>
               <strong>{browser?.resourceCount ?? "—"}</strong>
               <small>Same-origin resources observed</small>
@@ -282,22 +409,22 @@ export default function PerformancePage() {
               <small>Decoded resource body size</small>
             </div>
             <div>
-              <span>3D chunk load</span>
+              <span>3D engine load</span>
               <strong>
                 {browser?.threePreviewMs
                   ? ms(browser.threePreviewMs)
                   : "Not loaded"}
               </strong>
-              <small>Lazy ThreePreview bundle duration</small>
+              <small>Slowest lazy 3D engine chunk duration</small>
             </div>
             <div>
-              <span>3D chunk transfer</span>
+              <span>3D engine transfer</span>
               <strong>
                 {browser?.threePreviewBytes
                   ? bytes(browser.threePreviewBytes)
                   : "Not loaded"}
               </strong>
-              <small>Network transfer for viewer code</small>
+              <small>Total transfer across lazy 3D engine chunks</small>
             </div>
           </div>
         </section>
@@ -348,6 +475,46 @@ export default function PerformancePage() {
               <strong>{data.models.heavy}</strong>
               <small>&gt;15 MB or &gt;500k triangles</small>
             </div>
+          </div>
+        </section>
+
+        <section className="c3d-resource-card">
+          <div className="c3d-resource-card-head">
+            <div>
+              <div className="c3d-resource-eyebrow">Budgets</div>
+              <h3>Performance budget matrix</h3>
+              <p>
+                Hard targets for keeping the embedded Shopify experience
+                responsive.
+              </p>
+            </div>
+          </div>
+          <div className="c3d-budget-table">
+            {budgetRows.map((row) => {
+              const known = row.value !== null;
+              const passing = row.value !== null && row.value <= row.budget;
+              return (
+                <div className="c3d-budget-row" key={row.label}>
+                  <span
+                    className={`c3d-admin-status-dot ${!known ? "is-neutral" : passing ? "is-good" : "is-warning"}`}
+                  />
+                  <span className="c3d-budget-copy">
+                    <strong>{row.label}</strong>
+                    <small>{row.target}</small>
+                  </span>
+                  <span className="c3d-budget-value">{row.display}</span>
+                  <span
+                    className={`c3d-resource-pill ${!known ? "" : passing ? "is-success" : "is-warning"}`}
+                  >
+                    {!known
+                      ? "Pending"
+                      : passing
+                        ? "Within budget"
+                        : "Over budget"}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
 

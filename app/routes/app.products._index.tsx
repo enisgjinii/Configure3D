@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -124,9 +124,10 @@ export default function ProductsIndex() {
           {data.products.length ? (
             <div className="c3d-resource-list">
               {data.products.map((product) => (
-                <a
+                <Link
                   className="c3d-resource-row"
-                  href={`/app/products/${product.id}`}
+                  to={`/app/products/${product.id}`}
+                  prefetch="intent"
                   key={product.id}
                 >
                   <span className="c3d-resource-row-main">
@@ -160,7 +161,7 @@ export default function ProductsIndex() {
                     </span>
                   </span>
                   <span className="c3d-resource-arrow">→</span>
-                </a>
+                </Link>
               ))}
             </div>
           ) : (

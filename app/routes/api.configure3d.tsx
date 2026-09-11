@@ -5,6 +5,10 @@ import {
   syncStudioModelAnalysis,
 } from "../domain/product-graph/sync-model-analysis.server";
 import { authenticate } from "../shopify.server";
+import {
+  getOrLoadServerCache,
+  invalidateServerCache,
+} from "../lib/server-cache";
 
 function text(form: FormData, key: string) {
   return String(form.get(key) ?? "").trim();
@@ -22,53 +26,66 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "product-detail") {
     const productId = text(form, "productId");
     if (!productId) return jsonError("Missing product ID.");
+    const startedAt = performance.now();
 
-    const response = await admin.graphql(
-      `#graphql
-        query Configure3DProductDetail($id: ID!) {
-          node(id: $id) {
-            ... on Product {
-              id
-              variants(first: 1) { nodes { id price } }
-              configure3dConfig: metafield(namespace: "configure3d", key: "config") {
-                jsonValue
-              }
-              configure3dModel: metafield(namespace: "configure3d", key: "model") {
-                reference {
-                  ... on GenericFile {
-                    id
-                    fileStatus
-                    alt
-                    url
-                    mimeType
-                    originalFileSize
+    const cached = await getOrLoadServerCache(
+      `shopify:product-detail:${session.shop}:${productId}`,
+      async () => {
+        const response = await admin.graphql(
+          `#graphql
+            query Configure3DProductDetail($id: ID!) {
+              node(id: $id) {
+                ... on Product {
+                  id
+                  variants(first: 1) { nodes { id price } }
+                  configure3dConfig: metafield(namespace: "configure3d", key: "config") {
+                    jsonValue
+                  }
+                  configure3dModel: metafield(namespace: "configure3d", key: "model") {
+                    reference {
+                      ... on GenericFile {
+                        id
+                        fileStatus
+                        alt
+                        url
+                        mimeType
+                        originalFileSize
+                      }
+                    }
+                  }
+                  configure3dModelUrl: metafield(namespace: "configure3d", key: "model_url") {
+                    value
                   }
                 }
               }
-              configure3dModelUrl: metafield(namespace: "configure3d", key: "model_url") {
-                value
-              }
             }
-          }
-        }
-      `,
-      { variables: { id: productId } },
-    );
-    const payload = await response.json();
-    const product = payload.data?.node;
-    if (!product?.id) return jsonError("Shopify product not found.", 404);
-
-    return Response.json({
-      ok: true,
-      product: {
-        id: product.id,
-        variantId: product.variants?.nodes?.[0]?.id ?? null,
-        variantPrice: Number(product.variants?.nodes?.[0]?.price ?? 0),
-        config: product.configure3dConfig?.jsonValue ?? null,
-        model: product.configure3dModel?.reference ?? null,
-        modelUrl: product.configure3dModelUrl?.value ?? null,
+          `,
+          { variables: { id: productId } },
+        );
+        const payload = await response.json();
+        const product = payload.data?.node;
+        if (!product?.id) throw new Error("Shopify product not found.");
+        return {
+          id: product.id,
+          variantId: product.variants?.nodes?.[0]?.id ?? null,
+          variantPrice: Number(product.variants?.nodes?.[0]?.price ?? 0),
+          config: product.configure3dConfig?.jsonValue ?? null,
+          model: product.configure3dModel?.reference ?? null,
+          modelUrl: product.configure3dModelUrl?.value ?? null,
+        };
       },
-    });
+      20_000,
+    );
+
+    return Response.json(
+      { ok: true, product: cached.value, cache: cached.status },
+      {
+        headers: {
+          "Server-Timing": `shopify-detail;dur=${(performance.now() - startedAt).toFixed(1)};desc="${cached.status}"`,
+          "X-Configure3D-Cache": cached.status,
+        },
+      },
+    );
   }
 
   if (intent === "ensure-pricing") {
@@ -471,6 +488,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       legacyConfig,
       modelReport,
     });
+    invalidateServerCache(`shopify:studio-products:${session.shop}`);
+    invalidateServerCache(`shopify:settings:${session.shop}`);
+    invalidateServerCache(
+      `shopify:product-detail:${session.shop}:${productId}`,
+    );
     return Response.json({
       ok: true,
       metafields: result?.metafields ?? [],

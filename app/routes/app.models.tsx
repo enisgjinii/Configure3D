@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -100,9 +100,10 @@ export default function Models() {
           {data.assets.length ? (
             <div className="c3d-resource-list">
               {data.assets.map((asset) => (
-                <a
+                <Link
                   className="c3d-resource-row"
-                  href={`/app/products/${asset.configuratorProduct.id}?section=3d`}
+                  to={`/app/products/${asset.configuratorProduct.id}?section=3d`}
+                  prefetch="intent"
                   key={asset.id}
                 >
                   <span className="c3d-resource-row-main">
@@ -122,7 +123,7 @@ export default function Models() {
                     <span>{asset.isOriginal ? "Original" : "Derived"}</span>
                   </span>
                   <span className="c3d-resource-arrow">→</span>
-                </a>
+                </Link>
               ))}
             </div>
           ) : (
