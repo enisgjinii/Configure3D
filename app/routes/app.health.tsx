@@ -9,25 +9,33 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const products = await prisma.configuratorProduct.findMany({
-    where: { shop: session.shop },
-    orderBy: { updatedAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      activeVersionId: true,
-      versions: {
-        where: { stage: "DRAFT" },
-        orderBy: { versionNumber: "desc" },
-        take: 1,
-        select: { versionNumber: true, graph: true },
-      },
-      activeVersion: { select: { versionNumber: true, graph: true } },
-    },
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "health",
+    () =>
+      prisma.configuratorProduct.findMany({
+        where: { shop: session.shop },
+        orderBy: { updatedAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          activeVersionId: true,
+          versions: {
+            where: { stage: "DRAFT" },
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+            select: { versionNumber: true, graph: true },
+          },
+          activeVersion: { select: { versionNumber: true, graph: true } },
+        },
+      }),
+    10_000,
+  );
+  const products = cached.value;
 
   const health = products.map((product) => {
     const source = product.versions[0] ?? product.activeVersion;

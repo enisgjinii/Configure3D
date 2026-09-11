@@ -4,24 +4,32 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const assets = await prisma.modelAsset.findMany({
-    where: { configuratorProduct: { shop: session.shop } },
-    orderBy: { updatedAt: "desc" },
-    take: 150,
-    select: {
-      id: true,
-      originalFilename: true,
-      sourceUrl: true,
-      sizeBytes: true,
-      status: true,
-      isOriginal: true,
-      updatedAt: true,
-      configuratorProduct: { select: { id: true, title: true } },
-    },
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "models",
+    () =>
+      prisma.modelAsset.findMany({
+        where: { configuratorProduct: { shop: session.shop } },
+        orderBy: { updatedAt: "desc" },
+        take: 150,
+        select: {
+          id: true,
+          originalFilename: true,
+          sourceUrl: true,
+          sizeBytes: true,
+          status: true,
+          isOriginal: true,
+          updatedAt: true,
+          configuratorProduct: { select: { id: true, title: true } },
+        },
+      }),
+    20_000,
+  );
+  const assets = cached.value;
   return {
     assets: assets.map((asset) => ({
       ...asset,

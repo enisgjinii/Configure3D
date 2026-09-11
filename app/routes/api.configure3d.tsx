@@ -5,6 +5,7 @@ import {
   syncStudioModelAnalysis,
 } from "../domain/product-graph/sync-model-analysis.server";
 import { authenticate } from "../shopify.server";
+import { invalidateAdminRouteData } from "../lib/admin-route-cache.server";
 import {
   checkConfiguratorProductLimit,
   getBillingState,
@@ -512,6 +513,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     invalidateServerCache(
       `shopify:product-detail:${session.shop}:${productId}`,
     );
+    invalidateAdminRouteData(session.shop);
     return Response.json({
       ok: true,
       metafields: result?.metafields ?? [],

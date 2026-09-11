@@ -8,21 +8,32 @@ import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
 import { HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import {
+  invalidateAdminRouteData,
+  loadAdminRouteData,
+} from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const [quotes, products] = await Promise.all([
-    prisma.quoteRequest.findMany({
-      where: { shop: session.shop },
-      orderBy: { updatedAt: "desc" },
-      take: 100,
-    }),
-    prisma.configuratorProduct.findMany({
-      where: { shop: session.shop },
-      orderBy: { title: "asc" },
-      select: { id: true, title: true },
-    }),
-  ]);
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "quotes",
+    () =>
+      Promise.all([
+        prisma.quoteRequest.findMany({
+          where: { shop: session.shop },
+          orderBy: { updatedAt: "desc" },
+          take: 100,
+        }),
+        prisma.configuratorProduct.findMany({
+          where: { shop: session.shop },
+          orderBy: { title: "asc" },
+          select: { id: true, title: true },
+        }),
+      ]),
+    8_000,
+  );
+  const [quotes, products] = cached.value;
   return {
     quotes: quotes.map((q) => ({
       ...q,
@@ -87,6 +98,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     },
   });
+  invalidateAdminRouteData(session.shop);
   return Response.json({
     ok: true,
     message: `Quote ${quote.publicId} created.`,

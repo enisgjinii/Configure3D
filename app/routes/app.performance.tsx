@@ -6,6 +6,7 @@ import { authenticate } from "../shopify.server";
 import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 function numberFromReport(report: unknown, key: string) {
   if (!report || typeof report !== "object") return null;
@@ -29,51 +30,66 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const authMs = performance.now() - authStartedAt;
 
-  const dbPromise = (async () => {
-    const started = performance.now();
-    const [products, models, savedConfigurations, materials] =
-      await Promise.all([
-        prisma.configuratorProduct.count({ where: { shop: session.shop } }),
-        prisma.modelAsset.findMany({
-          where: { configuratorProduct: { shop: session.shop } },
-          select: {
-            sizeBytes: true,
-            status: true,
-            report: true,
-            isOriginal: true,
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 250,
-        }),
-        prisma.savedConfiguration.count({ where: { shop: session.shop } }),
-        prisma.materialPreset.count({ where: { shop: session.shop } }),
-      ]);
-    return {
-      ms: performance.now() - started,
-      products,
-      models,
-      savedConfigurations,
-      materials,
-    };
-  })();
+  const dbPromise = loadAdminRouteData(
+    session.shop,
+    "performance-db-probe",
+    async () => {
+      const started = performance.now();
+      const [products, models, savedConfigurations, materials] =
+        await Promise.all([
+          prisma.configuratorProduct.count({ where: { shop: session.shop } }),
+          prisma.modelAsset.findMany({
+            where: { configuratorProduct: { shop: session.shop } },
+            select: {
+              sizeBytes: true,
+              status: true,
+              report: true,
+              isOriginal: true,
+            },
+            orderBy: { updatedAt: "desc" },
+            take: 250,
+          }),
+          prisma.savedConfiguration.count({ where: { shop: session.shop } }),
+          prisma.materialPreset.count({ where: { shop: session.shop } }),
+        ]);
+      return {
+        ms: performance.now() - started,
+        products,
+        models,
+        savedConfigurations,
+        materials,
+      };
+    },
+    10_000,
+  );
 
-  const shopifyPromise = (async () => {
-    const started = performance.now();
-    const response = await admin.graphql(
-      `#graphql
-        query Configure3DPerformanceProbe {
-          shop { id name currencyCode }
-        }
-      `,
-    );
-    const payload = await response.json();
-    return {
-      ms: performance.now() - started,
-      shopName: payload.data?.shop?.name ?? session.shop,
-    };
-  })();
+  const shopifyPromise = loadAdminRouteData(
+    session.shop,
+    "performance-shopify-probe",
+    async () => {
+      const started = performance.now();
+      const response = await admin.graphql(
+        `#graphql
+          query Configure3DPerformanceProbe {
+            shop { id name currencyCode }
+          }
+        `,
+      );
+      const payload = await response.json();
+      return {
+        ms: performance.now() - started,
+        shopName: payload.data?.shop?.name ?? session.shop,
+      };
+    },
+    10_000,
+  );
 
-  const [db, shopify] = await Promise.all([dbPromise, shopifyPromise]);
+  const [dbCached, shopifyCached] = await Promise.all([
+    dbPromise,
+    shopifyPromise,
+  ]);
+  const db = dbCached.value;
+  const shopify = shopifyCached.value;
   const knownBytes = db.models.reduce(
     (sum, model) => sum + (model.sizeBytes ?? 0),
     0,
@@ -130,6 +146,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         authMs,
         dbMs: db.ms,
         shopifyMs: shopify.ms,
+        dbCache: dbCached.status,
+        shopifyCache: shopifyCached.status,
       },
       store: {
         name: shopify.shopName,
@@ -150,7 +168,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     },
     {
       headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopify.ms.toFixed(1)}, db;dur=${db.ms.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopify.ms.toFixed(1)};desc="${shopifyCached.status}", db;dur=${db.ms.toFixed(1)};desc="${dbCached.status}", loader;dur=${totalMs.toFixed(1)}`,
       },
     },
   );
@@ -163,6 +181,7 @@ type BrowserMetrics = {
   decodedBytes: number;
   threePreviewMs: number | null;
   threePreviewBytes: number | null;
+  threeEngineObserved: boolean;
   spaLastMs: number | null;
   spaAverageMs: number | null;
   spaP95Ms: number | null;
@@ -208,11 +227,15 @@ export default function PerformancePage() {
     let routeDurations: number[] = [];
     try {
       const stored = JSON.parse(
-        sessionStorage.getItem("configure3d:route-timings") ?? "[]",
+        sessionStorage.getItem("configure3d:route-timings:v2") ?? "[]",
       ) as Array<{ duration?: number }>;
+      const cutoff = Date.now() - 15 * 60_000;
       routeDurations = stored
+        .filter((entry: any) => Number(entry.at ?? 0) >= cutoff)
         .map((entry) => Number(entry.duration))
-        .filter((value) => Number.isFinite(value) && value >= 0);
+        .filter(
+          (value) => Number.isFinite(value) && value >= 0 && value <= 10_000,
+        );
     } catch {
       routeDurations = [];
     }
@@ -238,6 +261,7 @@ export default function PerformancePage() {
       ),
       threePreviewMs: threeEngineDuration,
       threePreviewBytes: threeEngineBytes,
+      threeEngineObserved: threeResources.length > 0,
       spaLastMs: routeDurations.at(-1) ?? null,
       spaAverageMs: routeDurations.length
         ? routeDurations.reduce((sum, value) => sum + value, 0) /
@@ -286,30 +310,58 @@ export default function PerformancePage() {
     },
     {
       label: "3D engine transfer",
-      value: browser?.threePreviewBytes ?? null,
+      value: browser?.threeEngineObserved
+        ? (browser.threePreviewBytes ?? 0)
+        : null,
       budget: PERFORMANCE_BUDGETS.threeChunkTransferBytes,
-      display: browser?.threePreviewBytes
-        ? bytes(browser.threePreviewBytes)
-        : "Not loaded",
+      display: !browser?.threeEngineObserved
+        ? "Not measured"
+        : browser.threePreviewBytes === 0
+          ? "Cached"
+          : bytes(browser.threePreviewBytes ?? 0),
       target: `≤ ${bytes(PERFORMANCE_BUDGETS.threeChunkTransferBytes)}`,
     },
     {
       label: "Largest model",
-      value: data.models.largestBytes,
+      value: data.models.largestBytes > 0 ? data.models.largestBytes : null,
       budget: PERFORMANCE_BUDGETS.modelIdealBytes,
-      display: bytes(data.models.largestBytes),
+      display:
+        data.models.largestBytes > 0
+          ? bytes(data.models.largestBytes)
+          : "Not measured",
       target: `≤ ${bytes(PERFORMANCE_BUDGETS.modelIdealBytes)} ideal`,
     },
     {
       label: "Peak geometry",
-      value: data.models.maxTriangles,
+      value: data.models.maxTriangles > 0 ? data.models.maxTriangles : null,
       budget: PERFORMANCE_BUDGETS.modelIdealTriangles,
       display: data.models.maxTriangles
         ? `${Math.round(data.models.maxTriangles / 1000)}k tris`
-        : "No report",
+        : "Not measured",
       target: `≤ ${Math.round(PERFORMANCE_BUDGETS.modelIdealTriangles / 1000)}k tris`,
     },
   ];
+
+  const scoredRows = budgetRows.filter((row) => row.value !== null);
+  const performanceScore = scoredRows.length
+    ? Math.round(
+        scoredRows.reduce((sum, row) => {
+          const ratio = Number(row.value) / row.budget;
+          const score =
+            ratio <= 1 ? 100 : ratio <= 1.5 ? 75 : ratio <= 2 ? 50 : 25;
+          return sum + score;
+        }, 0) / scoredRows.length,
+      )
+    : null;
+  const bottlenecks = budgetRows
+    .filter((row) => row.value !== null)
+    .map((row) => ({ ...row, ratio: Number(row.value) / row.budget }))
+    .sort((a, b) => b.ratio - a.ratio);
+  const primaryBottleneck = bottlenecks[0] ?? null;
+  const bottleneckHealthy = !primaryBottleneck || primaryBottleneck.ratio <= 1;
+  const diagnosis = bottleneckHealthy
+    ? "Measured signals are currently within their target budgets."
+    : `${primaryBottleneck.label} is ${primaryBottleneck.ratio.toFixed(1)}× its target budget and is the first place to optimize.`;
 
   return (
     <s-page heading="Performance" inlineSize="large">
@@ -335,6 +387,87 @@ export default function PerformancePage() {
             <span className="c3d-resource-pill is-info">{data.store.name}</span>
           </div>
         </header>
+
+        <section className="c3d-performance-summary">
+          <div className="c3d-performance-score">
+            <span>Performance score</span>
+            <strong>{performanceScore ?? "—"}</strong>
+            <small>{scoredRows.length} measured budgets</small>
+          </div>
+          <div className="c3d-performance-diagnosis">
+            <span>Primary diagnosis</span>
+            <strong>
+              {bottleneckHealthy
+                ? "No measured bottleneck"
+                : primaryBottleneck?.label}
+            </strong>
+            <p>{diagnosis}</p>
+          </div>
+          <div className="c3d-performance-cache-state">
+            <span>Probe cache</span>
+            <strong>
+              {data.server.shopifyCache} / {data.server.dbCache}
+            </strong>
+            <small>Shopify / database</small>
+          </div>
+        </section>
+
+        <details className="c3d-performance-explain">
+          <summary>
+            <span>
+              <strong>Why is this slow?</strong>
+              <small>
+                Break down the current route and navigation signals.
+              </small>
+            </span>
+            <span>Inspect ↘</span>
+          </summary>
+          <div className="c3d-performance-explain-grid">
+            <div>
+              <span>Authentication</span>
+              <strong>{ms(data.server.authMs)}</strong>
+              <p>
+                Shopify embedded-session validation. Security stays enabled on
+                every protected data request; we optimize work after auth rather
+                than bypassing it.
+              </p>
+            </div>
+            <div>
+              <span>Shopify API</span>
+              <strong>
+                {ms(data.server.shopifyMs)} · {data.server.shopifyCache}
+              </strong>
+              <p>
+                Admin GraphQL network time. Short-lived probe caching prevents
+                repeated requests while preserving a recent measured value.
+              </p>
+            </div>
+            <div>
+              <span>Database</span>
+              <strong>
+                {ms(data.server.dbMs)} · {data.server.dbCache}
+              </strong>
+              <p>
+                Prisma/Postgres probe time. Product, model, health, material,
+                quote, production, and workspace data now use bounded per-shop
+                caches with mutation invalidation.
+              </p>
+            </div>
+            <div>
+              <span>SPA navigation</span>
+              <strong>
+                {browser?.spaP95Ms
+                  ? ms(browser.spaP95Ms)
+                  : "Collecting fresh samples"}
+              </strong>
+              <p>
+                Only fresh GET route transitions are measured now. Form
+                submissions, publish actions, stale samples, and full page
+                reloads are excluded from p95.
+              </p>
+            </div>
+          </div>
+        </details>
 
         <div className="c3d-resource-kpis">
           <div className="c3d-resource-kpi">
@@ -434,9 +567,11 @@ export default function PerformancePage() {
                 3D engine transfer
               </HelpLabel>
               <strong>
-                {browser?.threePreviewBytes
-                  ? bytes(browser.threePreviewBytes)
-                  : "Not loaded"}
+                {!browser?.threeEngineObserved
+                  ? "Not measured"
+                  : browser.threePreviewBytes === 0
+                    ? "Cached"
+                    : bytes(browser.threePreviewBytes ?? 0)}
               </strong>
               <small>Total transfer across lazy 3D engine chunks</small>
             </div>
@@ -462,19 +597,31 @@ export default function PerformancePage() {
             </div>
             <div>
               <span>Known payload</span>
-              <strong>{bytes(data.models.knownBytes)}</strong>
+              <strong>
+                {data.models.knownBytes > 0
+                  ? bytes(data.models.knownBytes)
+                  : "Not measured"}
+              </strong>
               <small>Across persisted asset records</small>
             </div>
             <div>
               <span>Original payload</span>
-              <strong>{bytes(data.models.originalBytes)}</strong>
+              <strong>
+                {data.models.originalBytes > 0
+                  ? bytes(data.models.originalBytes)
+                  : "Not measured"}
+              </strong>
               <small>Preserved source files</small>
             </div>
             <div>
               <HelpLabel help="Largest persisted 3D source payload. Configure3D recommends keeping customer-delivered models below the ideal 5 MB mobile target.">
                 Largest model
               </HelpLabel>
-              <strong>{bytes(data.models.largestBytes)}</strong>
+              <strong>
+                {data.models.largestBytes > 0
+                  ? bytes(data.models.largestBytes)
+                  : "Not measured"}
+              </strong>
               <small>Ideal runtime target &lt; 5 MB</small>
             </div>
             <div>
@@ -482,7 +629,7 @@ export default function PerformancePage() {
               <strong>
                 {data.models.maxTriangles
                   ? `${Math.round(data.models.maxTriangles / 1000)}k`
-                  : "—"}
+                  : "Not measured"}
               </strong>
               <small>Triangles in largest analyzed scene</small>
             </div>
@@ -525,7 +672,7 @@ export default function PerformancePage() {
                     className={`c3d-resource-pill ${!known ? "" : passing ? "is-success" : "is-warning"}`}
                   >
                     {!known
-                      ? "Pending"
+                      ? "Not measured"
                       : passing
                         ? "Within budget"
                         : "Over budget"}

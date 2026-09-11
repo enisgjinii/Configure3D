@@ -2,24 +2,32 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const configurations = await prisma.savedConfiguration.findMany({
-    where: { shop: session.shop },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-    select: {
-      id: true,
-      publicId: true,
-      createdAt: true,
-      updatedAt: true,
-      expiresAt: true,
-      pricing: true,
-      configuratorProduct: { select: { id: true, title: true } },
-      version: { select: { versionNumber: true, stage: true } },
-    },
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "configurations",
+    () =>
+      prisma.savedConfiguration.findMany({
+        where: { shop: session.shop },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          publicId: true,
+          createdAt: true,
+          updatedAt: true,
+          expiresAt: true,
+          pricing: true,
+          configuratorProduct: { select: { id: true, title: true } },
+          version: { select: { versionNumber: true, stage: true } },
+        },
+      }),
+    12_000,
+  );
+  const configurations = cached.value;
   return {
     configurations: configurations.map((item) => ({
       ...item,

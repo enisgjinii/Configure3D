@@ -4,14 +4,25 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import {
+  invalidateAdminRouteData,
+  loadAdminRouteData,
+} from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const materials = await prisma.materialPreset.findMany({
-    where: { shop: session.shop },
-    orderBy: [{ category: "asc" }, { name: "asc" }],
-    take: 300,
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "materials",
+    () =>
+      prisma.materialPreset.findMany({
+        where: { shop: session.shop },
+        orderBy: [{ category: "asc" }, { name: "asc" }],
+        take: 300,
+      }),
+    20_000,
+  );
+  const materials = cached.value;
   return {
     materials: materials.map((material) => ({
       id: material.id,
@@ -62,6 +73,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       after: { name, category, swatch },
     },
   });
+  invalidateAdminRouteData(session.shop);
   return Response.json({ ok: true, message: `${name} saved.` });
 };
 

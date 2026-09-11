@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 function label(action: string) {
   return action.replaceAll("_", " ").replaceAll(".", " · ");
@@ -9,11 +10,18 @@ function label(action: string) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const logs = await prisma.auditLog.findMany({
-    where: { shop: session.shop },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "activity",
+    () =>
+      prisma.auditLog.findMany({
+        where: { shop: session.shop },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+    8_000,
+  );
+  const logs = cached.value;
   return {
     logs: logs.map((log) => ({
       id: log.id,

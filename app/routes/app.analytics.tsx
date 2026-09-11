@@ -6,6 +6,7 @@ import { ensureMerchantAccount } from "../saas/merchant.server";
 import { planFromKey } from "../saas/plans";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -13,41 +14,56 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const plan = planFromKey(account.planKey);
   const retentionDays = plan?.analyticsDays ?? 30;
   const retentionCutoff = new Date(Date.now() - retentionDays * 86400000);
-  await prisma.runtimeEvent.deleteMany({
-    where: { shop: session.shop, createdAt: { lt: retentionCutoff } },
-  });
+  await loadAdminRouteData(
+    session.shop,
+    "analytics-retention-cleanup",
+    async () => {
+      await prisma.runtimeEvent.deleteMany({
+        where: { shop: session.shop, createdAt: { lt: retentionCutoff } },
+      });
+      return true;
+    },
+    60 * 60_000,
+  );
   const since = new Date(Date.now() - Math.min(retentionDays, 30) * 86400000);
-  const [groups, sessions, products, recent] = await Promise.all([
-    prisma.runtimeEvent.groupBy({
-      by: ["eventType"],
-      where: { shop: session.shop, createdAt: { gte: since } },
-      _count: { _all: true },
-    }),
-    prisma.runtimeEvent.findMany({
-      where: {
-        shop: session.shop,
-        createdAt: { gte: since },
-        sessionId: { not: null },
-      },
-      distinct: ["sessionId"],
-      select: { sessionId: true },
-    }),
-    prisma.configuratorProduct.findMany({
-      where: { shop: session.shop },
-      select: { id: true, title: true, shopifyProductId: true },
-    }),
-    prisma.runtimeEvent.findMany({
-      where: { shop: session.shop, createdAt: { gte: since } },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-      select: {
-        eventType: true,
-        shopifyProductId: true,
-        createdAt: true,
-        metadata: true,
-      },
-    }),
-  ]);
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "analytics",
+    () =>
+      Promise.all([
+        prisma.runtimeEvent.groupBy({
+          by: ["eventType"],
+          where: { shop: session.shop, createdAt: { gte: since } },
+          _count: { _all: true },
+        }),
+        prisma.runtimeEvent.findMany({
+          where: {
+            shop: session.shop,
+            createdAt: { gte: since },
+            sessionId: { not: null },
+          },
+          distinct: ["sessionId"],
+          select: { sessionId: true },
+        }),
+        prisma.configuratorProduct.findMany({
+          where: { shop: session.shop },
+          select: { id: true, title: true, shopifyProductId: true },
+        }),
+        prisma.runtimeEvent.findMany({
+          where: { shop: session.shop, createdAt: { gte: since } },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+          select: {
+            eventType: true,
+            shopifyProductId: true,
+            createdAt: true,
+            metadata: true,
+          },
+        }),
+      ]),
+    5_000,
+  );
+  const [groups, sessions, products, recent] = cached.value;
   const counts = Object.fromEntries(
     groups.map((g) => [g.eventType, g._count._all]),
   );

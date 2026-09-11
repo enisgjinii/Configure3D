@@ -5,7 +5,6 @@ import {
   Outlet,
   PrefetchPageLinks,
   useLoaderData,
-  useLocation,
   useNavigation,
   useRouteError,
 } from "react-router";
@@ -40,10 +39,10 @@ export const shouldRevalidate = () => false;
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const location = useLocation();
   const navigating = navigation.state !== "idle";
   const navigationStartedAt = useRef<number | null>(null);
-  const [prefetchPage, setPrefetchPage] = useState<string | null>(null);
+  const navigationTargetRef = useRef<string | null>(null);
+  const [prefetchPages, setPrefetchPages] = useState<string[]>([]);
   const [showPending, setShowPending] = useState(false);
 
   useEffect(() => {
@@ -56,44 +55,60 @@ export default function App() {
   }, [navigating]);
 
   useEffect(() => {
-    if (navigating && navigationStartedAt.current === null) {
+    const isGetNavigation =
+      navigation.state === "loading" &&
+      !navigation.formMethod &&
+      navigation.location;
+    if (isGetNavigation && navigationStartedAt.current === null) {
       navigationStartedAt.current = performance.now();
+      navigationTargetRef.current = `${navigation.location!.pathname}${navigation.location!.search}`;
       return;
     }
     if (!navigating && navigationStartedAt.current !== null) {
-      const duration = performance.now() - navigationStartedAt.current;
+      const startedAt = navigationStartedAt.current;
+      const target = navigationTargetRef.current;
       navigationStartedAt.current = null;
-      try {
-        const key = "configure3d:route-timings";
-        const existing = JSON.parse(
-          sessionStorage.getItem(key) ?? "[]",
-        ) as Array<{
-          path: string;
-          duration: number;
-          at: number;
-        }>;
-        const next = [
-          ...existing,
-          {
-            path: `${location.pathname}${location.search}`,
-            duration,
-            at: Date.now(),
-          },
-        ].slice(-30);
-        sessionStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        // Navigation metrics are best-effort and never block the app.
-      }
+      navigationTargetRef.current = null;
+      window.requestAnimationFrame(() => {
+        const duration = performance.now() - startedAt;
+        if (!target || duration > 10_000) return;
+        try {
+          const key = "configure3d:route-timings:v2";
+          const now = Date.now();
+          const existing = (
+            JSON.parse(sessionStorage.getItem(key) ?? "[]") as Array<{
+              path: string;
+              duration: number;
+              at: number;
+            }>
+          ).filter((entry) => now - entry.at < 15 * 60_000);
+          const next = [...existing, { path: target, duration, at: now }].slice(
+            -20,
+          );
+          sessionStorage.setItem(key, JSON.stringify(next));
+        } catch {
+          // Navigation metrics are best-effort and never block the app.
+        }
+      });
     }
-  }, [location.pathname, location.search, navigating]);
+  }, [
+    navigation.formMethod,
+    navigation.location,
+    navigation.state,
+    navigating,
+  ]);
 
   useEffect(() => {
     const prefetchFromEvent = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const link = target.closest("s-link");
+      const link = target.closest("s-link, a[href]");
       const href = link?.getAttribute("href");
-      if (href?.startsWith("/app")) setPrefetchPage(href);
+      if (href?.startsWith("/app")) {
+        setPrefetchPages((current) =>
+          current.includes(href) ? current : [...current, href].slice(-6),
+        );
+      }
     };
     document.addEventListener("pointerover", prefetchFromEvent, {
       passive: true,
@@ -114,7 +129,9 @@ export default function App() {
           </s-link>
         ))}
       </s-app-nav>
-      {prefetchPage && <PrefetchPageLinks page={prefetchPage} />}
+      {prefetchPages.map((page) => (
+        <PrefetchPageLinks key={page} page={page} />
+      ))}
       <div
         className={`c3d-route-progress${navigating ? " is-active" : ""}`}
         aria-hidden="true"

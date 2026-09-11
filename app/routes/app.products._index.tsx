@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 function qaScore(report: unknown) {
   if (!report || typeof report !== "object") return null;
@@ -11,33 +12,40 @@ function qaScore(report: unknown) {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const products = await prisma.configuratorProduct.findMany({
-    where: { shop: session.shop },
-    orderBy: { updatedAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      shopifyHandle: true,
-      activeVersionId: true,
-      updatedAt: true,
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        take: 1,
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "products",
+    () =>
+      prisma.configuratorProduct.findMany({
+        where: { shop: session.shop },
+        orderBy: { updatedAt: "desc" },
         select: {
-          versionNumber: true,
-          stage: true,
-          qaReport: true,
+          id: true,
+          title: true,
+          shopifyHandle: true,
+          activeVersionId: true,
+          updatedAt: true,
+          versions: {
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+            select: {
+              versionNumber: true,
+              stage: true,
+              qaReport: true,
+            },
+          },
+          _count: {
+            select: {
+              versions: true,
+              modelAssets: true,
+              savedConfigs: true,
+            },
+          },
         },
-      },
-      _count: {
-        select: {
-          versions: true,
-          modelAssets: true,
-          savedConfigs: true,
-        },
-      },
-    },
-  });
+      }),
+    15_000,
+  );
+  const products = cached.value;
 
   return {
     products: products.map((product) => ({

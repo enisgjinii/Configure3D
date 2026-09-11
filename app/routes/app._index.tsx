@@ -138,16 +138,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const authStartedAt = performance.now();
   const { admin, session } = await authenticate.admin(request);
   const authMs = performance.now() - authStartedAt;
-  const [existingAccount, existingProducts] = await Promise.all([
-    prisma.merchantAccount.findUnique({
+  const existingAccount = await prisma.merchantAccount.findUnique({
+    where: { shop: session.shop },
+    select: { shop: true },
+  });
+  if (!existingAccount) {
+    const existingProducts = await prisma.configuratorProduct.count({
       where: { shop: session.shop },
-      select: { shop: true },
-    }),
-    prisma.configuratorProduct.count({ where: { shop: session.shop } }),
-  ]);
-  await ensureMerchantAccount({ shop: session.shop });
-  if (!existingAccount && existingProducts === 0)
-    throw redirect("/app/onboarding");
+    });
+    await ensureMerchantAccount({ shop: session.shop });
+    if (existingProducts === 0) throw redirect("/app/onboarding");
+  }
   const shopifyStartedAt = performance.now();
 
   try {

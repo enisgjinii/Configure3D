@@ -5,6 +5,10 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
 import {
+  invalidateAdminRouteData,
+  loadAdminRouteData,
+} from "../lib/admin-route-cache.server";
+import {
   compileCommerceSnapshot,
   graphToLegacyConfig,
   productGraphSchema,
@@ -171,7 +175,13 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const id = params.id;
   if (!id) throw new Response("Missing product ID", { status: 400 });
   const workspaceStartedAt = performance.now();
-  const { product, draft, graph } = await loadWorkspace(id, session.shop);
+  const workspaceCached = await loadAdminRouteData(
+    session.shop,
+    `workspace:${id}`,
+    () => loadWorkspace(id, session.shop),
+    12_000,
+  );
+  const { product, draft, graph } = workspaceCached.value;
   const workspaceMs = performance.now() - workspaceStartedAt;
   const url = new URL(request.url);
   const requested = url.searchParams.get("section") as Section | null;
@@ -181,25 +191,37 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const extrasStartedAt = performance.now();
   const [materials, versions] = await Promise.all([
     section === "materials"
-      ? prisma.materialPreset.findMany({
-          where: { shop: session.shop },
-          orderBy: [{ category: "asc" }, { name: "asc" }],
-          take: 200,
-        })
+      ? loadAdminRouteData(
+          session.shop,
+          "workspace-materials",
+          () =>
+            prisma.materialPreset.findMany({
+              where: { shop: session.shop },
+              orderBy: [{ category: "asc" }, { name: "asc" }],
+              take: 200,
+            }),
+          20_000,
+        ).then((result) => result.value)
       : Promise.resolve([]),
     section === "settings"
-      ? prisma.configurationVersion.findMany({
-          where: { configuratorProductId: id },
-          orderBy: { versionNumber: "desc" },
-          take: 30,
-          select: {
-            id: true,
-            versionNumber: true,
-            stage: true,
-            publishedAt: true,
-            changeSummary: true,
-          },
-        })
+      ? loadAdminRouteData(
+          session.shop,
+          `workspace-versions:${id}`,
+          () =>
+            prisma.configurationVersion.findMany({
+              where: { configuratorProductId: id },
+              orderBy: { versionNumber: "desc" },
+              take: 30,
+              select: {
+                id: true,
+                versionNumber: true,
+                stage: true,
+                publishedAt: true,
+                changeSummary: true,
+              },
+            }),
+          10_000,
+        ).then((result) => result.value)
       : Promise.resolve([]),
   ]);
   const extrasMs = performance.now() - extrasStartedAt;
@@ -241,7 +263,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     },
     {
       headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, workspace;dur=${workspaceMs.toFixed(1)}, extras;dur=${extrasMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, workspace;dur=${workspaceMs.toFixed(1)};desc="${workspaceCached.status}", extras;dur=${extrasMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
       },
     },
   );
@@ -419,6 +441,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
           definition: { baseColor: swatch, roughness: 0.45, metalness: 0 },
         },
       });
+      invalidateAdminRouteData(session.shop);
       return Response.json({ ok: true, message: "Material saved." });
     } else if (intent === "publish") {
       const access = await getBillingState({ billing, shop: session.shop });
@@ -448,6 +471,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         shop: session.shop,
         actor: actor(session),
       });
+      invalidateAdminRouteData(session.shop);
       return Response.json({
         ok: result.ok,
         message: result.ok
@@ -463,6 +487,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         shop: session.shop,
         actor: actor(session),
       });
+      invalidateAdminRouteData(session.shop);
       return Response.json({
         ok: true,
         message: "A new draft was restored from that version.",
@@ -487,6 +512,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       actor: actor(session),
       summary: intent.replaceAll("-", " "),
     });
+    invalidateAdminRouteData(session.shop);
     return Response.json({ ok: true, message: "Draft saved.", qa: saved.qa });
   } catch (caught) {
     const error =

@@ -6,26 +6,34 @@ import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
 import { HelpLabel, HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const url = new URL(request.url);
   const downloadId = url.searchParams.get("download");
-  const products = await prisma.configuratorProduct.findMany({
-    where: { shop: session.shop },
-    orderBy: { updatedAt: "desc" },
-    select: {
-      id: true,
-      title: true,
-      activeVersionId: true,
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        take: 1,
-        select: { graph: true, versionNumber: true },
-      },
-      activeVersion: { select: { graph: true, versionNumber: true } },
-    },
-  });
+  const cached = await loadAdminRouteData(
+    session.shop,
+    "production",
+    () =>
+      prisma.configuratorProduct.findMany({
+        where: { shop: session.shop },
+        orderBy: { updatedAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          activeVersionId: true,
+          versions: {
+            orderBy: { versionNumber: "desc" },
+            take: 1,
+            select: { graph: true, versionNumber: true },
+          },
+          activeVersion: { select: { graph: true, versionNumber: true } },
+        },
+      }),
+    12_000,
+  );
+  const products = cached.value;
   if (downloadId) {
     const product = products.find((item) => item.id === downloadId);
     if (!product) throw new Response("Product not found", { status: 404 });
