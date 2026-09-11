@@ -1,0 +1,161 @@
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { Form, useActionData, useLoaderData } from "react-router";
+import prisma from "../db.server";
+import { authenticate } from "../shopify.server";
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const materials = await prisma.materialPreset.findMany({
+    where: { shop: session.shop },
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+    take: 300,
+  });
+  return {
+    materials: materials.map((material) => ({
+      id: material.id,
+      name: material.name,
+      category: material.category,
+      kind: material.kind,
+      swatch: material.swatch,
+      updatedAt: material.updatedAt.toISOString(),
+    })),
+    categoryCount: new Set(materials.map((material) => material.category)).size,
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const form = await request.formData();
+  const name = String(form.get("name") ?? "").trim();
+  const category = String(form.get("category") ?? "Custom").trim() || "Custom";
+  const swatch = String(form.get("swatch") ?? "#808080").trim() || "#808080";
+  if (!name)
+    return Response.json(
+      { ok: false, error: "Material name is required." },
+      { status: 400 },
+    );
+
+  const material = await prisma.materialPreset.upsert({
+    where: { shop_name_category: { shop: session.shop, name, category } },
+    create: {
+      shop: session.shop,
+      name,
+      category,
+      kind: "PBR",
+      swatch,
+      definition: { baseColor: swatch, roughness: 0.45, metalness: 0 },
+    },
+    update: {
+      swatch,
+      definition: { baseColor: swatch, roughness: 0.45, metalness: 0 },
+    },
+  });
+  await prisma.auditLog.create({
+    data: {
+      shop: session.shop,
+      actor: session.shop,
+      action: "material.saved",
+      entityType: "MaterialPreset",
+      entityId: material.id,
+      after: { name, category, swatch },
+    },
+  });
+  return Response.json({ ok: true, message: `${name} saved.` });
+};
+
+export default function Materials() {
+  const data = useLoaderData<typeof loader>();
+  const actionData = useActionData<typeof action>() as
+    { ok: boolean; message?: string; error?: string } | undefined;
+  return (
+    <s-page heading="Materials" inlineSize="large">
+      <div className="c3d-resource-page">
+        <header className="c3d-resource-head">
+          <div>
+            <div className="c3d-resource-eyebrow">Reusable library</div>
+            <h2>Material library</h2>
+            <p>
+              Create finishes once and reuse them across configurable products.
+            </p>
+          </div>
+          <div className="c3d-resource-head-actions">
+            <span className="c3d-resource-pill">
+              {data.categoryCount} categories
+            </span>
+            <span className="c3d-resource-pill is-info">
+              {data.materials.length} materials
+            </span>
+          </div>
+        </header>
+        {actionData && (
+          <s-banner tone={actionData.ok ? "success" : "critical"}>
+            <s-paragraph>
+              {actionData.ok ? actionData.message : actionData.error}
+            </s-paragraph>
+          </s-banner>
+        )}
+        <section className="c3d-resource-card">
+          <div className="c3d-resource-card-head">
+            <div>
+              <div className="c3d-resource-eyebrow">Create</div>
+              <h3>Add material</h3>
+              <p>
+                Start with a PBR base color; texture maps and richer definitions
+                remain stored in the material model.
+              </p>
+            </div>
+          </div>
+          <Form method="post" className="c3d-material-form">
+            <s-text-field
+              name="name"
+              label="Material name"
+              placeholder="Anthracite RAL 7016"
+            />
+            <s-text-field name="category" label="Category" value="Custom" />
+            <s-color-field name="swatch" label="Swatch" value="#808080" />
+            <s-button type="submit" variant="primary">
+              Save material
+            </s-button>
+          </Form>
+        </section>
+        <section className="c3d-resource-card">
+          <div className="c3d-resource-card-head">
+            <div>
+              <div className="c3d-resource-eyebrow">Library</div>
+              <h3>Available materials</h3>
+              <p>Shared presets available to product workspaces.</p>
+            </div>
+          </div>
+          {data.materials.length ? (
+            <div className="c3d-material-grid">
+              {data.materials.map((material) => (
+                <div className="c3d-material-card" key={material.id}>
+                  <div className="c3d-material-card-head">
+                    <span
+                      className="c3d-material-swatch"
+                      style={{ background: material.swatch ?? "#d9dadd" }}
+                    />
+                    <span className="c3d-material-card-copy">
+                      <strong>{material.name}</strong>
+                      <small>
+                        {material.category} · {material.kind}
+                      </small>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="c3d-resource-empty">
+              <strong>No reusable materials yet</strong>
+              <span>
+                Create the first material above. It will be available to product
+                workspaces.
+              </span>
+            </div>
+          )}
+        </section>
+      </div>
+    </s-page>
+  );
+}
