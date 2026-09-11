@@ -18,7 +18,7 @@ type ProductRow = {
   model: {
     id: string;
     fileStatus: string;
-    filename: string;
+    alt: string | null;
     url: string | null;
     mimeType: string | null;
     originalFileSize: number | null;
@@ -32,6 +32,7 @@ type Configure3DConfig = {
   basePrice: number;
   currency: string;
   meshes: MeshRule[];
+  modelFilename?: string | null;
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -55,7 +56,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                 ... on GenericFile {
                   id
                   fileStatus
-                  filename
+                  alt
                   url
                   mimeType
                   originalFileSize
@@ -213,6 +214,7 @@ export default function Index() {
         productName: selected.title,
         basePrice: Number(basePrice || 0),
         currency,
+        modelFilename: localFile?.name ?? selected.config?.modelFilename ?? null,
         meshes: rules.map((rule) => ({
           name: rule.name,
           visible: Boolean(rule.visible),
@@ -323,7 +325,7 @@ export default function Index() {
                 }} />
               </label>
               <div className="c3d-model-meta">
-                <span>{localFile?.name ?? selected?.model?.filename ?? (glbUrl(selected) ? "Shopify GLB" : "No model")}</span>
+                <span>{localFile?.name ?? selected?.config?.modelFilename ?? (glbUrl(selected) ? "Shopify GLB" : "No model")}</span>
                 <span>{rules.length} meshes</span>
               </div>
             </div>

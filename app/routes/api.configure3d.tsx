@@ -234,7 +234,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               fileStatus
               alt
               ... on GenericFile {
-                filename
+                alt
                 url
                 mimeType
                 originalFileSize
@@ -278,7 +278,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             ... on GenericFile {
               id
               fileStatus
-              filename
+              alt
               url
               mimeType
               originalFileSize
