@@ -114,7 +114,7 @@ export default function Demo() {
           details in the repository.
         </span>
       </footer>
-      <script async src="/runtime/configure3d-runtime.v1.4.0.js" />
+      <script async src="/runtime/configure3d-runtime.v1.4.1.js" />
     </main>
   );
 }

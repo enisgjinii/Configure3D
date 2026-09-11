@@ -1,5 +1,5 @@
 (() => {
-  const RUNTIME_SRC = "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.0.js";
+  const RUNTIME_SRC = "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.1.js";
   const roots = [...document.querySelectorAll("[data-configure3d-root]")];
   if (!roots.length) return;
 
