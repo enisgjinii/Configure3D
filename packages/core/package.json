@@ -11,7 +11,8 @@
     "./pricing": "./src/pricing.ts",
     "./commerce": "./src/commerce.ts",
     "./qa": "./src/qa.ts",
-    "./schema": "./src/schema.ts"
+    "./schema": "./src/schema.ts",
+    "./model-analysis": "./src/model-analysis.ts"
   },
   "dependencies": {
     "zod": "^4.1.5"

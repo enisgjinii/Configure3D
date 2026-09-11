@@ -68,6 +68,88 @@ const component: z.ZodType<any> = z.lazy(() =>
   }),
 );
 
+const modelSceneNode: z.ZodType<any> = z.lazy(() =>
+  z.object({
+    name: z.string(),
+    type: z.string(),
+    meshRef: z.string().optional(),
+    children: z.array(modelSceneNode),
+  }),
+);
+
+const modelSuggestion = z.object({
+  id: z.string().min(1),
+  kind: z.enum(["component", "material_slot", "option", "optimization"]),
+  title: z.string().min(1),
+  detail: z.string().min(1),
+  confidence: z.enum(["high", "medium", "low"]),
+  meshRefs: z.array(z.string()).optional(),
+  materialNames: z.array(z.string()).optional(),
+});
+
+export const modelReportSchema = z.object({
+  fileSizeBytes: z.number().nonnegative().optional(),
+  meshes: z.number().int().nonnegative(),
+  materials: z.number().int().nonnegative(),
+  triangles: z.number().nonnegative(),
+  vertices: z.number().int().nonnegative().optional(),
+  textures: z.number().int().nonnegative().optional(),
+  animations: z.number().int().nonnegative(),
+  animationNames: z.array(z.string()).optional(),
+  cameraCount: z.number().int().nonnegative().optional(),
+  dimensions: z
+    .object({
+      width: z.number().nonnegative(),
+      height: z.number().nonnegative(),
+      depth: z.number().nonnegative(),
+      unit: z.string().optional(),
+    })
+    .optional(),
+  drawCalls: z.number().int().nonnegative().optional(),
+  textureMemoryBytes: z.number().nonnegative().optional(),
+  maxTextureSize: z.number().int().nonnegative().optional(),
+  hasUv: z.boolean().optional(),
+  scene: z.array(modelSceneNode).optional(),
+  meshDetails: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        vertices: z.number().int().nonnegative(),
+        triangles: z.number().nonnegative(),
+        materialNames: z.array(z.string()),
+        hasUv: z.boolean(),
+        visible: z.boolean(),
+      }),
+    )
+    .optional(),
+  materialDetails: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        meshRefs: z.array(z.string()),
+        color: z.string().nullable().optional(),
+        roughness: z.number().nullable().optional(),
+        metalness: z.number().nullable().optional(),
+        textureNames: z.array(z.string()).optional(),
+      }),
+    )
+    .optional(),
+  textureDetails: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        width: z.number().int().nonnegative().optional(),
+        height: z.number().int().nonnegative().optional(),
+        estimatedBytes: z.number().nonnegative().optional(),
+        roles: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  duplicateMaterialGroups: z.array(z.array(z.string())).optional(),
+  warnings: z.array(z.string()).optional(),
+  suggestions: z.array(modelSuggestion).optional(),
+});
+
 export const productGraphSchema = z.object({
   schemaVersion: z.literal(1),
   product: z.object({
@@ -80,7 +162,7 @@ export const productGraphSchema = z.object({
   model: z.object({
     sourceUrl: z.string().nullable().optional(),
     originalFilename: z.string().nullable().optional(),
-    report: z.unknown().nullable().optional(),
+    report: modelReportSchema.nullable().optional(),
   }),
   components: z.array(component),
   materialSlots: z.array(

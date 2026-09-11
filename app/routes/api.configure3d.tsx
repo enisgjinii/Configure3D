@@ -1,4 +1,9 @@
 import type { ActionFunctionArgs } from "react-router";
+import { legacyConfigToGraph } from "../domain/product-graph";
+import {
+  parseModelReport,
+  syncStudioModelAnalysis,
+} from "../domain/product-graph/sync-model-analysis.server";
 import { authenticate } from "../shopify.server";
 
 function text(form: FormData, key: string) {
@@ -10,7 +15,7 @@ function jsonError(message: string, status = 400, details?: unknown) {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = text(form, "intent");
 
@@ -295,6 +300,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "save-config") {
     const productId = text(form, "productId");
+    const productHandle = text(form, "productHandle") || null;
     const configValue = text(form, "config");
     const modelId = text(form, "modelId");
     const modelUrl = text(form, "modelUrl");
@@ -302,10 +308,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonError("Product, GLB URL and configuration are required.");
     }
 
+    let legacyConfig: Parameters<typeof legacyConfigToGraph>[0]["config"];
     try {
-      JSON.parse(configValue);
+      legacyConfig = JSON.parse(configValue) as Parameters<typeof legacyConfigToGraph>[0]["config"];
     } catch {
       return jsonError("Configuration JSON is invalid.");
+    }
+
+    let modelReport: ReturnType<typeof parseModelReport> = null;
+    const modelReportValue = text(form, "modelReport");
+    try {
+      modelReport = parseModelReport(modelReportValue);
+    } catch (error) {
+      return jsonError(
+        "Model analysis report is invalid.",
+        400,
+        error instanceof Error ? error.message : undefined,
+      );
     }
 
     const metafields: Array<Record<string, string>> = [
@@ -350,7 +369,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (result?.userErrors?.length) {
       return jsonError("Shopify could not save this configuration.", 400, result.userErrors);
     }
-    return Response.json({ ok: true, metafields: result?.metafields ?? [] });
+    const configured = await syncStudioModelAnalysis({
+      shop: session.shop,
+      productId,
+      productTitle: legacyConfig?.productName ?? "Shopify product",
+      productHandle,
+      currency: legacyConfig?.currency ?? "USD",
+      modelId: modelId || null,
+      modelUrl,
+      modelFilename: legacyConfig?.modelFilename ?? null,
+      legacyConfig,
+      modelReport,
+    });
+    return Response.json({
+      ok: true,
+      metafields: result?.metafields ?? [],
+      configuratorProductId: configured.id,
+      modelReportPersisted: Boolean(modelReport),
+    });
   }
 
   return jsonError("Unknown Configure3D action.");

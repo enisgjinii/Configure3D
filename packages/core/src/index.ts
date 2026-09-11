@@ -4,3 +4,4 @@ export * from "./rules";
 export * from "./pricing";
 export * from "./qa";
 export * from "./commerce";
+export * from "./model-analysis";

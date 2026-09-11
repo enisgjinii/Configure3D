@@ -67,6 +67,9 @@ export async function getOrCreateConfiguratorProduct(input: {
         versionNumber: 1,
         stage: "DRAFT",
         graph: json(input.initialGraph),
+        modelReport: input.initialGraph.model.report
+          ? json(input.initialGraph.model.report)
+          : undefined,
         qaReport: json(qa),
         createdBy: input.actor ?? null,
         changeSummary: "Initial product graph",
@@ -142,6 +145,7 @@ export async function saveDraftGraph(input: {
           versionNumber: (latest?.versionNumber ?? 0) + 1,
           stage: "DRAFT",
           graph: json(parsed),
+          modelReport: parsed.model.report ? json(parsed.model.report) : undefined,
           qaReport: json(qa),
           createdBy: input.actor ?? null,
           changeSummary: input.summary ?? "New draft",
@@ -153,6 +157,7 @@ export async function saveDraftGraph(input: {
         where: { id: draft.id },
         data: {
           graph: json(parsed),
+          modelReport: parsed.model.report ? json(parsed.model.report) : undefined,
           qaReport: json(qa),
           changeSummary: input.summary ?? "Draft updated",
         },

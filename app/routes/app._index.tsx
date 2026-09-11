@@ -482,9 +482,18 @@ export default function Index() {
       await apiPost({
         intent: "save-config",
         productId: selected.id,
+        productHandle: selected.handle,
         modelId: nextModelId,
         modelUrl: nextModelUrl,
         config: JSON.stringify(config),
+        modelReport: JSON.stringify(
+          modelStats
+            ? {
+                ...modelStats,
+                ...(modelBytes ? { fileSizeBytes: modelBytes } : {}),
+              }
+            : null,
+        ),
       });
       setMessage(
         "Published. The product now owns its Configure3D model and rules.",
@@ -742,9 +751,9 @@ export default function Index() {
                       {modelStats.triangles.toLocaleString()} triangles
                     </s-badge>
                     <s-badge>{modelStats.materials} materials</s-badge>
-                    {modelStats.animations.length > 0 && (
+                    {modelStats.animations > 0 && (
                       <s-badge>
-                        {modelStats.animations.length} animations
+                        {modelStats.animations} animations
                       </s-badge>
                     )}
                     {modelStats.dimensions && (

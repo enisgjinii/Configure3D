@@ -4,6 +4,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { withDeterministicModelInsights } from "@configure3d/core/model-analysis";
+import type { ModelReport, ModelSceneNode } from "@configure3d/core/types";
 
 export type FinishPreset = "original" | "matte" | "gloss" | "metal" | "glass";
 
@@ -16,14 +18,7 @@ export type MeshRule = {
   requires?: string | null;
 };
 
-export type ModelStats = {
-  meshes: number;
-  triangles: number;
-  materials: number;
-  animations: string[];
-  cameras: number;
-  dimensions: { width: number; height: number; depth: number } | null;
-};
+export type ModelStats = ModelReport;
 
 type Props = {
   sourceUrl?: string | null;
@@ -61,6 +56,22 @@ function cloneMeshMaterials(root: THREE.Object3D) {
       mesh.material = mesh.material.clone();
     }
   });
+}
+
+function sceneNode(object: THREE.Object3D): ModelSceneNode {
+  const mesh = object as THREE.Mesh;
+  return {
+    name: object.name?.trim() || object.type,
+    type: object.type,
+    ...(mesh.isMesh ? { meshRef: mesh.name } : {}),
+    children: object.children.map(sceneNode),
+  };
+}
+
+function materialTextures(material: THREE.Material) {
+  return Object.entries(material)
+    .filter(([, value]) => Boolean((value as THREE.Texture | undefined)?.isTexture))
+    .map(([role, value]) => [role, value as THREE.Texture] as const);
 }
 
 function setMeshColor(mesh: THREE.Mesh, color: string) {
@@ -171,9 +182,7 @@ export function ThreePreview({
     meshes: 0,
     triangles: 0,
     materials: 0,
-    animations: [],
-    cameras: 0,
-    dimensions: null,
+    animations: 0,
   });
   const [variants, setVariants] = useState<string[]>([]);
   const [activeVariant, setActiveVariant] = useState(-1);
@@ -292,9 +301,7 @@ export function ThreePreview({
       meshes: 0,
       triangles: 0,
       materials: 0,
-      animations: [],
-      cameras: 0,
-      dimensions: null,
+      animations: 0,
     });
 
     const scene = new THREE.Scene();
@@ -400,13 +407,48 @@ export function ThreePreview({
       cameras: THREE.Camera[] = [],
     ) => {
       if (disposed) return;
-      cloneMeshMaterials(model);
       root.add(model);
       const detected: MeshRule[] = [];
       const used = new Set<string>();
       const materialSet = new Set<THREE.Material>();
+      const materialMeshes = new Map<THREE.Material, Set<string>>();
+      const materialNames = new Map<THREE.Material, string>();
+      const usedMaterialNames = new Set<string>();
+      const textureSet = new Set<THREE.Texture>();
+      const textureRoles = new Map<THREE.Texture, Set<string>>();
+      const textureNames = new Map<THREE.Texture, string>();
+      const meshDetails: NonNullable<ModelReport["meshDetails"]> = [];
       let index = 0;
+      let materialIndex = 0;
+      let textureIndex = 0;
+
+      const getMaterialName = (material: THREE.Material) => {
+        const existing = materialNames.get(material);
+        if (existing) return existing;
+        materialIndex += 1;
+        const base = material.name?.trim() || `Material_${materialIndex}`;
+        let name = base;
+        let suffix = 2;
+        while (usedMaterialNames.has(name)) name = `${base}_${suffix++}`;
+        usedMaterialNames.add(name);
+        materialNames.set(material, name);
+        return name;
+      };
+
+      const getTextureName = (texture: THREE.Texture) => {
+        const existing = textureNames.get(texture);
+        if (existing) return existing;
+        textureIndex += 1;
+        const name = texture.name?.trim() || `Texture_${textureIndex}`;
+        textureNames.set(texture, name);
+        return name;
+      };
       let triangles = 0;
+      let vertices = 0;
+      let drawCalls = 0;
+      let maxTextureSize = 0;
+      let textureMemoryBytes = 0;
+      let allMeshesHaveUv = true;
       model.traverse((object) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -425,15 +467,53 @@ export function ThreePreview({
           requires: null,
         });
         const geometry = mesh.geometry as THREE.BufferGeometry;
-        triangles += geometry.index
+        const meshVertices = geometry.attributes.position?.count ?? 0;
+        const meshTriangles = geometry.index
           ? geometry.index.count / 3
-          : (geometry.attributes.position?.count ?? 0) / 3;
-        (Array.isArray(mesh.material)
+          : meshVertices / 3;
+        const meshHasUv = Boolean(geometry.attributes.uv);
+        const materials = (Array.isArray(mesh.material)
           ? mesh.material
           : [mesh.material]
-        ).forEach((material) => material && materialSet.add(material));
+        ).filter(Boolean) as THREE.Material[];
+        const meshMaterialNames = materials.map(getMaterialName);
+        vertices += meshVertices;
+        triangles += meshTriangles;
+        allMeshesHaveUv = allMeshesHaveUv && meshHasUv;
+        drawCalls += Math.max(1, geometry.groups.length || materials.length);
+        for (const material of materials) {
+          materialSet.add(material);
+          const refs = materialMeshes.get(material) ?? new Set<string>();
+          refs.add(name);
+          materialMeshes.set(material, refs);
+          for (const [role, texture] of materialTextures(material)) {
+            const roles = textureRoles.get(texture) ?? new Set<string>();
+            roles.add(role);
+            textureRoles.set(texture, roles);
+            if (!textureSet.has(texture)) {
+              textureSet.add(texture);
+              const image = texture.image as { width?: number; height?: number } | undefined;
+              const width = Number(image?.width ?? 0);
+              const height = Number(image?.height ?? 0);
+              maxTextureSize = Math.max(maxTextureSize, width, height);
+              if (width && height)
+                textureMemoryBytes += Math.round(width * height * 4 * (4 / 3));
+            }
+          }
+        }
+        meshDetails.push({
+          name,
+          vertices: meshVertices,
+          triangles: Math.round(meshTriangles),
+          materialNames: meshMaterialNames,
+          hasUv: meshHasUv,
+          visible: mesh.visible,
+        });
       });
 
+      // Analyze the original glTF material graph before cloning materials for
+      // interactive per-mesh editing. This preserves accurate shared-material counts.
+      cloneMeshMaterials(model);
       model.updateMatrixWorld(true);
       const modelBox = new THREE.Box3().setFromObject(model);
       const modelCenter = modelBox.getCenter(new THREE.Vector3());
@@ -475,21 +555,90 @@ export function ThreePreview({
         actionsRef.current = [];
       }
 
-      const nextStats: ModelStats = {
+      const materialDetails = [...materialSet].map((material) => {
+        const standard = material as THREE.MeshStandardMaterial;
+        return {
+          name: getMaterialName(material),
+          meshRefs: [...(materialMeshes.get(material) ?? [])],
+          color: standard.color ? `#${standard.color.getHexString()}` : null,
+          roughness:
+            typeof standard.roughness === "number" ? standard.roughness : null,
+          metalness:
+            typeof standard.metalness === "number" ? standard.metalness : null,
+          textureNames: materialTextures(material).map(([, texture]) =>
+            getTextureName(texture),
+          ),
+        };
+      });
+      const textureDetails = [...textureSet].map((texture) => {
+        const image = texture.image as { width?: number; height?: number } | undefined;
+        const width = Number(image?.width ?? 0) || undefined;
+        const height = Number(image?.height ?? 0) || undefined;
+        return {
+          name: getTextureName(texture),
+          ...(width ? { width } : {}),
+          ...(height ? { height } : {}),
+          ...(width && height
+            ? { estimatedBytes: Math.round(width * height * 4 * (4 / 3)) }
+            : {}),
+          roles: [...(textureRoles.get(texture) ?? [])].sort(),
+        };
+      });
+      const duplicateSignatures = new Map<string, string[]>();
+      [...materialSet].forEach((material) => {
+        const standard = material as THREE.MeshStandardMaterial;
+        const signature = JSON.stringify({
+          type: material.type,
+          color: standard.color?.getHexString() ?? null,
+          roughness:
+            typeof standard.roughness === "number" ? standard.roughness : null,
+          metalness:
+            typeof standard.metalness === "number" ? standard.metalness : null,
+          opacity: material.opacity,
+          transparent: material.transparent,
+          textures: materialTextures(material)
+            .map(([role, texture]) => [
+              role,
+              texture.source?.uuid ?? texture.uuid,
+            ])
+            .sort(([a], [b]) => a.localeCompare(b)),
+        });
+        const names = duplicateSignatures.get(signature) ?? [];
+        names.push(getMaterialName(material));
+        duplicateSignatures.set(signature, names);
+      });
+
+      const nextStats: ModelStats = withDeterministicModelInsights({
+        ...(localFile ? { fileSizeBytes: localFile.size } : {}),
         meshes: detected.length,
         triangles: Math.round(triangles),
         materials: materialSet.size,
-        animations: gltfAnimations.map(
+        vertices,
+        textures: textureSet.size,
+        animations: gltfAnimations.length,
+        animationNames: gltfAnimations.map(
           (clip, animationIndex) =>
             clip.name || `Animation ${animationIndex + 1}`,
         ),
-        cameras: cameras.length,
+        cameraCount: cameras.length,
         dimensions: {
           width: modelSize.x,
           height: modelSize.y,
           depth: modelSize.z,
+          unit: "m",
         },
-      };
+        drawCalls,
+        textureMemoryBytes,
+        maxTextureSize,
+        hasUv: detected.length ? allMeshesHaveUv : false,
+        scene: [sceneNode(model)],
+        meshDetails,
+        materialDetails,
+        textureDetails,
+        duplicateMaterialGroups: [...duplicateSignatures.values()].filter(
+          (names) => names.length > 1,
+        ),
+      });
       setStats(nextStats);
       onStatsRef.current?.(nextStats);
       fit();
@@ -795,7 +944,7 @@ export function ThreePreview({
           <span>{stats.meshes} meshes</span>
           <span>{stats.triangles.toLocaleString()} tris</span>
           <span>{stats.materials} materials</span>
-          {stats.cameras > 0 && <span>{stats.cameras} cameras</span>}
+          {(stats.cameraCount ?? 0) > 0 && <span>{stats.cameraCount} cameras</span>}
           {showDimensions && stats.dimensions && (
             <span>
               {(stats.dimensions.width * dimensionScale).toFixed(1)} ×{" "}

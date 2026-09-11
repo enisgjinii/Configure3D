@@ -566,44 +566,172 @@ export default function ProductWorkspace() {
       )}
 
       {data.section === "3d" && (
-        <s-section heading="Model health">
-          {graph.model.sourceUrl ? (
-            <s-grid gridTemplateColumns="repeat(4,minmax(0,1fr))" gap="base">
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Meshes</s-text>
-                <s-heading>{graph.model.report?.meshes ?? "—"}</s-heading>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Triangles</s-text>
-                <s-heading>
-                  {graph.model.report?.triangles?.toLocaleString() ?? "—"}
-                </s-heading>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Materials</s-text>
-                <s-heading>{graph.model.report?.materials ?? "—"}</s-heading>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Animations</s-text>
-                <s-heading>{graph.model.report?.animations ?? "—"}</s-heading>
-              </s-box>
-            </s-grid>
-          ) : (
-            <s-banner tone="info">
-              <s-paragraph>
-                No model is linked to the product graph yet. Use the existing 3D
-                Studio to upload a GLB, then the workspace can analyze and
-                organize it.
-              </s-paragraph>
-              <s-button
-                href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
-                variant="primary"
-              >
-                Open 3D Studio
-              </s-button>
-            </s-banner>
+        <>
+          <s-section heading="Model health">
+            {graph.model.sourceUrl ? (
+              graph.model.report ? (
+                <s-grid gap="base">
+                  <s-grid
+                    gridTemplateColumns="repeat(4,minmax(0,1fr))"
+                    gap="base"
+                  >
+                    {[
+                      ["Meshes", graph.model.report.meshes.toLocaleString()],
+                      ["Triangles", graph.model.report.triangles.toLocaleString()],
+                      [
+                        "Vertices",
+                        graph.model.report.vertices?.toLocaleString() ?? "—",
+                      ],
+                      ["Materials", graph.model.report.materials.toLocaleString()],
+                      [
+                        "Textures",
+                        graph.model.report.textures?.toLocaleString() ?? "—",
+                      ],
+                      [
+                        "Draw calls",
+                        graph.model.report.drawCalls?.toLocaleString() ?? "—",
+                      ],
+                      ["Animations", graph.model.report.animations.toLocaleString()],
+                      [
+                        "Largest texture",
+                        graph.model.report.maxTextureSize
+                          ? `${graph.model.report.maxTextureSize}px`
+                          : "—",
+                      ],
+                    ].map(([label, value]) => (
+                      <s-box
+                        key={label}
+                        padding="base"
+                        background="subdued"
+                        borderRadius="base"
+                      >
+                        <s-text color="subdued">{label}</s-text>
+                        <s-heading>{value}</s-heading>
+                      </s-box>
+                    ))}
+                  </s-grid>
+
+                  <s-grid
+                    gridTemplateColumns="repeat(3,minmax(0,1fr))"
+                    gap="base"
+                  >
+                    <s-box padding="base" border="base" borderRadius="base">
+                      <s-text color="subdued">File size</s-text>
+                      <s-text type="strong">
+                        {graph.model.report.fileSizeBytes
+                          ? `${(graph.model.report.fileSizeBytes / 1024 / 1024).toFixed(2)} MB`
+                          : "—"}
+                      </s-text>
+                    </s-box>
+                    <s-box padding="base" border="base" borderRadius="base">
+                      <s-text color="subdued">UV coverage</s-text>
+                      <s-text type="strong">
+                        {graph.model.report.hasUv === undefined
+                          ? "—"
+                          : graph.model.report.hasUv
+                            ? "UVs detected"
+                            : "Missing UVs"}
+                      </s-text>
+                    </s-box>
+                    <s-box padding="base" border="base" borderRadius="base">
+                      <s-text color="subdued">Dimensions</s-text>
+                      <s-text type="strong">
+                        {graph.model.report.dimensions
+                          ? `${graph.model.report.dimensions.width.toFixed(2)} × ${graph.model.report.dimensions.height.toFixed(2)} × ${graph.model.report.dimensions.depth.toFixed(2)} ${graph.model.report.dimensions.unit ?? "m"}`
+                          : "—"}
+                      </s-text>
+                    </s-box>
+                  </s-grid>
+
+                  {(graph.model.report.warnings?.length ?? 0) > 0 && (
+                    <s-grid gap="small-200">
+                      {graph.model.report.warnings?.map((warning) => (
+                        <s-banner key={warning} tone="warning">
+                          <s-paragraph>{warning}</s-paragraph>
+                        </s-banner>
+                      ))}
+                    </s-grid>
+                  )}
+                </s-grid>
+              ) : (
+                <s-banner tone="info">
+                  <s-paragraph>
+                    This model is linked, but it has not been analyzed yet. Open
+                    3D Studio and publish once to persist its model-health report.
+                  </s-paragraph>
+                  <s-button
+                    href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
+                    variant="primary"
+                  >
+                    Analyze in 3D Studio
+                  </s-button>
+                </s-banner>
+              )
+            ) : (
+              <s-banner tone="info">
+                <s-paragraph>
+                  No model is linked to the product graph yet. Use 3D Studio to
+                  upload a GLB, analyze it, and persist the report to this draft.
+                </s-paragraph>
+                <s-button
+                  href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
+                  variant="primary"
+                >
+                  Open 3D Studio
+                </s-button>
+              </s-banner>
+            )}
+          </s-section>
+
+          {graph.model.report && (
+            <s-section heading="Analysis suggestions">
+              <s-stack gap="base">
+                <s-banner tone="info">
+                  <s-paragraph>
+                    Suggestions are deterministic and review-only. Nothing here
+                    mutates the draft until a merchant explicitly applies it.
+                  </s-paragraph>
+                </s-banner>
+                {graph.model.report.suggestions?.length ? (
+                  <s-grid gap="small-200">
+                    {graph.model.report.suggestions.slice(0, 20).map((item) => (
+                      <s-box
+                        key={item.id}
+                        padding="base"
+                        border="base"
+                        borderRadius="base"
+                      >
+                        <s-grid
+                          gridTemplateColumns="1fr auto auto"
+                          gap="base"
+                          alignItems="center"
+                        >
+                          <s-grid gap="small-100">
+                            <s-text type="strong">{item.title}</s-text>
+                            <s-text color="subdued">{item.detail}</s-text>
+                          </s-grid>
+                          <s-badge>{item.kind.replace("_", " ")}</s-badge>
+                          <s-badge
+                            tone={
+                              item.confidence === "high" ? "success" : "info"
+                            }
+                          >
+                            {item.confidence}
+                          </s-badge>
+                        </s-grid>
+                      </s-box>
+                    ))}
+                  </s-grid>
+                ) : (
+                  <s-paragraph>
+                    No structural or optimization suggestions were generated for
+                    this model.
+                  </s-paragraph>
+                )}
+              </s-stack>
+            </s-section>
           )}
-        </s-section>
+        </>
       )}
 
       {data.section === "materials" && (

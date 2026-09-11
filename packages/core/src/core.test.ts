@@ -5,6 +5,7 @@ import {
   evaluatePricing,
   evaluateRules,
   runQa,
+  withDeterministicModelInsights,
   type ConfigurationState,
   type ProductGraph,
 } from "./index";
@@ -129,5 +130,56 @@ describe("Configure3D core", () => {
       true,
     );
     expect(qa.score).toBeLessThan(100);
+  });
+
+  test("model analysis creates deterministic review suggestions", () => {
+    const report = withDeterministicModelInsights({
+      fileSizeBytes: 18 * 1024 * 1024,
+      meshes: 2,
+      materials: 2,
+      triangles: 650000,
+      vertices: 410000,
+      textures: 1,
+      animations: 0,
+      maxTextureSize: 8192,
+      hasUv: true,
+      meshDetails: [
+        {
+          name: "Frame",
+          vertices: 220000,
+          triangles: 350000,
+          materialNames: ["PowdercoatA"],
+          hasUv: true,
+          visible: true,
+        },
+        {
+          name: "Roof",
+          vertices: 190000,
+          triangles: 300000,
+          materialNames: ["PowdercoatB"],
+          hasUv: true,
+          visible: true,
+        },
+      ],
+      materialDetails: [
+        { name: "PowdercoatA", meshRefs: ["Frame"] },
+        { name: "PowdercoatB", meshRefs: ["Roof"] },
+      ],
+      duplicateMaterialGroups: [["PowdercoatA", "PowdercoatB"]],
+    });
+
+    expect(report.warnings).toContain("Model exceeds the 15 MB storefront target.");
+    expect(report.warnings).toContain("Scene exceeds 500k triangles.");
+    expect(
+      report.suggestions?.some(
+        (suggestion) =>
+          suggestion.kind === "component" && suggestion.meshRefs?.includes("Frame"),
+      ),
+    ).toBe(true);
+    expect(
+      report.suggestions?.some(
+        (suggestion) => suggestion.id === "merge-materials:PowdercoatA|PowdercoatB",
+      ),
+    ).toBe(true);
   });
 });

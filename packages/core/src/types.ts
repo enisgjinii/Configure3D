@@ -1,6 +1,49 @@
 export type Scalar = string | number | boolean | null;
 export type OptionValue = Scalar | Scalar[] | Record<string, Scalar>;
 
+export type ModelSceneNode = {
+  name: string;
+  type: string;
+  meshRef?: string;
+  children: ModelSceneNode[];
+};
+
+export type ModelMeshReport = {
+  name: string;
+  vertices: number;
+  triangles: number;
+  materialNames: string[];
+  hasUv: boolean;
+  visible: boolean;
+};
+
+export type ModelMaterialReport = {
+  name: string;
+  meshRefs: string[];
+  color?: string | null;
+  roughness?: number | null;
+  metalness?: number | null;
+  textureNames?: string[];
+};
+
+export type ModelTextureReport = {
+  name: string;
+  width?: number;
+  height?: number;
+  estimatedBytes?: number;
+  roles: string[];
+};
+
+export type ModelAnalysisSuggestion = {
+  id: string;
+  kind: "component" | "material_slot" | "option" | "optimization";
+  title: string;
+  detail: string;
+  confidence: "high" | "medium" | "low";
+  meshRefs?: string[];
+  materialNames?: string[];
+};
+
 export type ModelReport = {
   fileSizeBytes?: number;
   meshes: number;
@@ -9,12 +52,20 @@ export type ModelReport = {
   vertices?: number;
   textures?: number;
   animations: number;
+  animationNames?: string[];
+  cameraCount?: number;
   dimensions?: { width: number; height: number; depth: number; unit?: string };
   drawCalls?: number;
   textureMemoryBytes?: number;
   maxTextureSize?: number;
   hasUv?: boolean;
+  scene?: ModelSceneNode[];
+  meshDetails?: ModelMeshReport[];
+  materialDetails?: ModelMaterialReport[];
+  textureDetails?: ModelTextureReport[];
+  duplicateMaterialGroups?: string[][];
   warnings?: string[];
+  suggestions?: ModelAnalysisSuggestion[];
 };
 
 export type ComponentNode = {
