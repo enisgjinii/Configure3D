@@ -39,7 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const response = await admin.graphql(
     `#graphql
       query Configure3DProducts {
-        shop { currencyCode }
+        shop { name currencyCode }
         products(first: 50, sortKey: UPDATED_AT, reverse: true) {
           nodes {
             id
@@ -72,6 +72,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   );
   const payload = (await response.json()) as any;
   const currency = payload.data?.shop?.currencyCode ?? "USD";
+  const shopName = payload.data?.shop?.name ?? "Shopify store";
   const products: ProductRow[] = (payload.data?.products?.nodes ?? [])
     .filter((product: any) => product.handle !== "configure3d-pricing-component")
     .map((product: any) => ({
@@ -86,7 +87,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     modelUrl: product.configure3dModelUrl?.value ?? null,
   }));
 
-  return { currency, products };
+  const configuredCount = products.filter((product) => Boolean(product.config)).length;
+  return { currency, products, configuredCount, shopName };
 };
 
 function glbUrl(product: ProductRow | undefined) {
@@ -117,7 +119,7 @@ function sleep(ms: number) {
 }
 
 export default function Index() {
-  const { currency, products } = useLoaderData<typeof loader>();
+  const { currency, products, configuredCount, shopName } = useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
   const shopify = useAppBridge();
   const [selectedId, setSelectedId] = useState(products[0]?.id ?? "");
@@ -255,11 +257,25 @@ export default function Index() {
       <div className="c3d-admin">
         <div className="c3d-hero">
           <div>
-            <p className="c3d-eyebrow">3D COMMERCE ENGINE · V1</p>
+            <p className="c3d-eyebrow">3D COMMERCE ENGINE · V1.1</p>
             <h2>Turn a Shopify product into a live 3D configurator.</h2>
             <p>Choose a product, upload one GLB, map mesh visibility/colors and option prices, then publish the configuration to the storefront.</p>
           </div>
           <span className="c3d-status-pill">Shopify connected</span>
+        </div>
+
+        <div className="c3d-onboarding">
+          <div>
+            <p className="c3d-eyebrow">LAUNCH STATUS</p>
+            <h3>{configuredCount ? `${configuredCount} product${configuredCount === 1 ? "" : "s"} configured` : "Create your first 3D product"}</h3>
+            <p>{configuredCount ? `${shopName} is ready for more Configure3D products.` : "Pick a Shopify product, upload its GLB, publish the configuration, then add the Configure3D block in your product template."}</p>
+          </div>
+          <div className="c3d-onboarding-steps">
+            <span className={products.length ? "done" : ""}>1. Product</span>
+            <span className={configuredCount ? "done" : ""}>2. 3D config</span>
+            <span>3. Theme block</span>
+            <a href="/app/settings">Setup guide →</a>
+          </div>
         </div>
 
         <div className="c3d-grid">

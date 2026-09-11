@@ -45,3 +45,11 @@
 .c3d-empty { color:#777774; font-size:12px; padding:12px 0; }
 @media (max-width:1100px) { .c3d-grid { grid-template-columns:minmax(260px,330px) minmax(0,1fr); } .c3d-right { grid-column:1 / -1; } }
 @media (max-width:760px) { .c3d-grid { grid-template-columns:1fr; } .c3d-hero { flex-direction:column; } .c3d-admin-viewer,.c3d-admin-viewer canvas { min-height:420px; } }
+.c3d-onboarding { display:flex; justify-content:space-between; align-items:center; gap:18px; padding:16px 18px; border:1px solid #e1e1df; border-radius:16px; background:#fafaf8; }
+.c3d-onboarding h3 { margin:0 0 4px; font-size:16px; }
+.c3d-onboarding p:not(.c3d-eyebrow) { margin:0; color:#666662; font-size:12px; max-width:720px; }
+.c3d-onboarding-steps { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; }
+.c3d-onboarding-steps span,.c3d-onboarding-steps a { padding:7px 9px; border-radius:999px; border:1px solid #deded9; background:#fff; color:#666662; font-size:11px; text-decoration:none; white-space:nowrap; }
+.c3d-onboarding-steps span.done { border-color:#b9dfc7; background:#edf8f1; color:#16733a; }
+.c3d-onboarding-steps a { color:#171716; font-weight:700; }
+@media(max-width:760px){.c3d-onboarding{align-items:flex-start;flex-direction:column}.c3d-onboarding-steps{justify-content:flex-start}}

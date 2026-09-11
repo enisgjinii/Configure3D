@@ -17,3 +17,15 @@ api_version = "2026-07"
 
 [auth]
 redirect_urls = ["https://configure3d.vercel.app/auth/callback"]
+
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled"]
+uri = "/webhooks/app/uninstalled"
+
+[[webhooks.subscriptions]]
+topics = ["app/scopes_update"]
+uri = "/webhooks/app/scopes_update"
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "https://configure3d.vercel.app/webhooks/compliance"

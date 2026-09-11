@@ -1,0 +1,16 @@
+:root { color-scheme: light; }
+body { margin:0; background:#f5f5f2; color:#171716; font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.c3d-legal-shell { min-height:100vh; padding:64px 20px; box-sizing:border-box; }
+.c3d-legal-card { width:min(760px,100%); margin:0 auto; background:#fff; border:1px solid #e2e2df; border-radius:22px; padding:42px; box-sizing:border-box; box-shadow:0 18px 50px rgba(0,0,0,.04); }
+.c3d-legal-brand { color:#171716; font-size:18px; font-weight:800; text-decoration:none; }
+.c3d-legal-kicker { margin:34px 0 6px; font-size:11px; letter-spacing:.15em; font-weight:800; color:#6c6c68; }
+.c3d-legal-card h1 { margin:0; font-size:42px; line-height:1.05; letter-spacing:-.035em; }
+.c3d-legal-updated { color:#757572; margin:10px 0 34px; }
+.c3d-legal-card h2 { margin:30px 0 8px; font-size:18px; }
+.c3d-legal-card p,.c3d-legal-card li { color:#50504d; font-size:15px; line-height:1.75; }
+.c3d-legal-card a { color:#171716; }
+.c3d-legal-card code { background:#f2f2ef; border-radius:5px; padding:2px 5px; }
+.c3d-support-box { display:grid; gap:5px; margin:26px 0; padding:18px; border-radius:14px; background:#171716; color:#fff; }
+.c3d-support-box a { color:#fff; font-size:18px; font-weight:700; }
+.c3d-support-box span { color:#bdbdb8; font-size:13px; }
+@media(max-width:640px){ .c3d-legal-shell{padding:20px 12px}.c3d-legal-card{padding:26px 20px}.c3d-legal-card h1{font-size:34px} }
