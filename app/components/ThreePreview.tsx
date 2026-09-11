@@ -5,11 +5,15 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
+export type FinishPreset = "original" | "matte" | "gloss" | "metal" | "glass";
+
 export type MeshRule = {
   name: string;
   visible: boolean;
   color: string | null;
   price: number;
+  finish?: FinishPreset;
+  requires?: string | null;
 };
 
 export type ModelStats = {
@@ -18,6 +22,7 @@ export type ModelStats = {
   materials: number;
   animations: string[];
   cameras: number;
+  dimensions: { width: number; height: number; depth: number } | null;
 };
 
 type Props = {
@@ -26,13 +31,20 @@ type Props = {
   rules: MeshRule[];
   onMeshesDetected: (rules: MeshRule[]) => void;
   onStats?: (stats: ModelStats) => void;
+  enableExplode?: boolean;
+  showDimensions?: boolean;
+  dimensionUnit?: string;
+  dimensionScale?: number;
+  defaultCamera?: CameraPreset;
 };
 
 type BackgroundMode = "studio" | "light" | "dark";
 type CameraPreset = "iso" | "front" | "side" | "top";
 
 function meshColor(mesh: THREE.Mesh) {
-  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  const material = Array.isArray(mesh.material)
+    ? mesh.material[0]
+    : mesh.material;
   const candidate = material as THREE.MeshStandardMaterial | undefined;
   return candidate?.color ? `#${candidate.color.getHexString()}` : null;
 }
@@ -52,14 +64,77 @@ function cloneMeshMaterials(root: THREE.Object3D) {
 }
 
 function setMeshColor(mesh: THREE.Mesh, color: string) {
-  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  const materials = Array.isArray(mesh.material)
+    ? mesh.material
+    : [mesh.material];
   materials.forEach((material) => {
     const candidate = material as THREE.MeshStandardMaterial;
     if (candidate?.color) candidate.color.set(color);
   });
 }
 
-export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, onStats }: Props) {
+function applyFinishPreset(
+  mesh: THREE.Mesh,
+  preset: FinishPreset = "original",
+) {
+  const materials = Array.isArray(mesh.material)
+    ? mesh.material
+    : [mesh.material];
+  materials.forEach((material) => {
+    const candidate = material as THREE.MeshPhysicalMaterial;
+    if (!candidate) return;
+    if ((candidate.userData as any).configure3dBasePbr == null) {
+      (candidate.userData as any).configure3dBasePbr = {
+        roughness: candidate.roughness,
+        metalness: candidate.metalness,
+        transparent: candidate.transparent,
+        opacity: candidate.opacity,
+        transmission: "transmission" in candidate ? candidate.transmission : 0,
+        clearcoat: "clearcoat" in candidate ? candidate.clearcoat : 0,
+      };
+    }
+    const base = (candidate.userData as any).configure3dBasePbr;
+    candidate.transparent = base.transparent;
+    candidate.opacity = base.opacity;
+    candidate.roughness = base.roughness;
+    candidate.metalness = base.metalness;
+    if ("transmission" in candidate) candidate.transmission = base.transmission;
+    if ("clearcoat" in candidate) candidate.clearcoat = base.clearcoat;
+    if (preset === "matte") {
+      candidate.roughness = 0.88;
+      candidate.metalness = Math.min(candidate.metalness, 0.08);
+    }
+    if (preset === "gloss") {
+      candidate.roughness = 0.12;
+      if ("clearcoat" in candidate) candidate.clearcoat = 0.75;
+    }
+    if (preset === "metal") {
+      candidate.roughness = 0.22;
+      candidate.metalness = 0.92;
+    }
+    if (preset === "glass") {
+      candidate.roughness = 0.08;
+      candidate.metalness = 0;
+      candidate.transparent = true;
+      candidate.opacity = 0.58;
+      if ("transmission" in candidate) candidate.transmission = 0.72;
+    }
+    candidate.needsUpdate = true;
+  });
+}
+
+export function ThreePreview({
+  sourceUrl,
+  localFile,
+  rules,
+  onMeshesDetected,
+  onStats,
+  enableExplode = true,
+  showDimensions = true,
+  dimensionUnit = "u",
+  dimensionScale = 1,
+  defaultCamera = "iso",
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const meshesRef = useRef<Map<string, THREE.Mesh>>(new Map());
@@ -70,11 +145,19 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
   const controlsRef = useRef<OrbitControls | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const gridRef = useRef<THREE.GridHelper | null>(null);
-  const boundsRef = useRef<{ center: THREE.Vector3; radius: number } | null>(null);
+  const boundsRef = useRef<{ center: THREE.Vector3; radius: number } | null>(
+    null,
+  );
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const clockRef = useRef(new THREE.Clock());
   const actionsRef = useRef<THREE.AnimationAction[]>([]);
-  const variantApplyRef = useRef<((index: number) => Promise<void>) | null>(null);
+  const variantApplyRef = useRef<((index: number) => Promise<void>) | null>(
+    null,
+  );
+  const rootRef = useRef<THREE.Group | null>(null);
+  const explodeMetaRef = useRef<
+    Map<string, { original: THREE.Vector3; direction: THREE.Vector3 }>
+  >(new Map());
 
   const [autoRotate, setAutoRotate] = useState(false);
   const [gridVisible, setGridVisible] = useState(true);
@@ -84,9 +167,17 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
   const [activeAnimation, setActiveAnimation] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [stats, setStats] = useState<ModelStats>({ meshes: 0, triangles: 0, materials: 0, animations: [], cameras: 0 });
+  const [stats, setStats] = useState<ModelStats>({
+    meshes: 0,
+    triangles: 0,
+    materials: 0,
+    animations: [],
+    cameras: 0,
+    dimensions: null,
+  });
   const [variants, setVariants] = useState<string[]>([]);
   const [activeVariant, setActiveVariant] = useState(-1);
+  const [exploded, setExploded] = useState(false);
 
   onDetectedRef.current = onMeshesDetected;
   onStatsRef.current = onStats;
@@ -96,14 +187,19 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     const controls = controlsRef.current;
     const bounds = boundsRef.current;
     if (!camera || !controls || !bounds) return;
-    const distance = Math.max(bounds.radius, 0.5) / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2) * 1.12;
+    const distance =
+      (Math.max(bounds.radius, 0.5) /
+        Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) *
+      1.12;
     const directions: Record<CameraPreset, THREE.Vector3> = {
       iso: new THREE.Vector3(1, 0.72, 1),
       front: new THREE.Vector3(0, 0.08, 1),
       side: new THREE.Vector3(1, 0.08, 0),
       top: new THREE.Vector3(0.001, 1, 0.001),
     };
-    camera.position.copy(bounds.center).add(directions[preset].normalize().multiplyScalar(distance));
+    camera.position
+      .copy(bounds.center)
+      .add(directions[preset].normalize().multiplyScalar(distance));
     camera.near = Math.max(distance / 100, 0.01);
     camera.far = distance * 100;
     camera.updateProjectionMatrix();
@@ -152,7 +248,9 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
 
   useEffect(() => {
     if (controlsRef.current) {
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
       controlsRef.current.autoRotate = autoRotate && !reducedMotion;
     }
   }, [autoRotate]);
@@ -164,7 +262,13 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    scene.background = new THREE.Color(background === "dark" ? 0x111214 : background === "light" ? 0xffffff : 0xf3f4f2);
+    scene.background = new THREE.Color(
+      background === "dark"
+        ? 0x111214
+        : background === "light"
+          ? 0xffffff
+          : 0xf3f4f2,
+    );
   }, [background]);
 
   useEffect(() => {
@@ -184,10 +288,23 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     setVariants([]);
     setActiveVariant(-1);
     variantApplyRef.current = null;
-    setStats({ meshes: 0, triangles: 0, materials: 0, animations: [], cameras: 0 });
+    setStats({
+      meshes: 0,
+      triangles: 0,
+      materials: 0,
+      animations: [],
+      cameras: 0,
+      dimensions: null,
+    });
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(background === "dark" ? 0x111214 : background === "light" ? 0xffffff : 0xf3f4f2);
+    scene.background = new THREE.Color(
+      background === "dark"
+        ? 0x111214
+        : background === "light"
+          ? 0xffffff
+          : 0xf3f4f2,
+    );
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 1000);
@@ -195,14 +312,18 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     cameraRef.current = camera;
 
     const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const renderer = new THREE.WebGLRenderer({
       antialias: !coarsePointer,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarsePointer ? 1.25 : 1.6));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, coarsePointer ? 1.25 : 1.6),
+    );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -242,8 +363,11 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
     scene.add(grid);
 
     const root = new THREE.Group();
+    rootRef.current = root;
     scene.add(root);
     meshesRef.current = new Map();
+    explodeMetaRef.current = new Map();
+    setExploded(false);
 
     let objectUrl: string | null = null;
     let disposed = false;
@@ -254,17 +378,27 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
       const sphere = box.getBoundingSphere(new THREE.Sphere());
       const radius = Math.max(sphere.radius, 0.5);
       boundsRef.current = { center: sphere.center.clone(), radius };
-      const distance = (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) * 1.12;
-      camera.position.copy(sphere.center).add(new THREE.Vector3(1, 0.72, 1).normalize().multiplyScalar(distance));
+      const distance =
+        (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2)) * 1.12;
+      camera.position
+        .copy(sphere.center)
+        .add(
+          new THREE.Vector3(1, 0.72, 1).normalize().multiplyScalar(distance),
+        );
       camera.near = Math.max(distance / 100, 0.01);
       camera.far = distance * 100;
       camera.updateProjectionMatrix();
       controls.target.copy(sphere.center);
       controls.update();
       grid.position.y = box.min.y;
+      window.requestAnimationFrame(() => applyCameraPreset(defaultCamera));
     };
 
-    const registerModel = (model: THREE.Object3D, gltfAnimations: THREE.AnimationClip[] = [], cameras: THREE.Camera[] = []) => {
+    const registerModel = (
+      model: THREE.Object3D,
+      gltfAnimations: THREE.AnimationClip[] = [],
+      cameras: THREE.Camera[] = [],
+    ) => {
       if (disposed) return;
       cloneMeshMaterials(model);
       root.add(model);
@@ -282,10 +416,44 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         used.add(name);
         mesh.name = name;
         meshesRef.current.set(name, mesh);
-        detected.push({ name, visible: mesh.visible, color: meshColor(mesh), price: 0 });
+        detected.push({
+          name,
+          visible: mesh.visible,
+          color: meshColor(mesh),
+          price: 0,
+          finish: "original",
+          requires: null,
+        });
         const geometry = mesh.geometry as THREE.BufferGeometry;
-        triangles += geometry.index ? geometry.index.count / 3 : (geometry.attributes.position?.count ?? 0) / 3;
-        (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach((material) => material && materialSet.add(material));
+        triangles += geometry.index
+          ? geometry.index.count / 3
+          : (geometry.attributes.position?.count ?? 0) / 3;
+        (Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material]
+        ).forEach((material) => material && materialSet.add(material));
+      });
+
+      model.updateMatrixWorld(true);
+      const modelBox = new THREE.Box3().setFromObject(model);
+      const modelCenter = modelBox.getCenter(new THREE.Vector3());
+      const modelSize = modelBox.getSize(new THREE.Vector3());
+      meshesRef.current.forEach((mesh, name) => {
+        const meshCenter = new THREE.Box3()
+          .setFromObject(mesh)
+          .getCenter(new THREE.Vector3());
+        const directionWorld = meshCenter.sub(modelCenter);
+        if (directionWorld.lengthSq() < 1e-8) directionWorld.set(1, 0.25, 0);
+        directionWorld.normalize();
+        const parentQuaternion = new THREE.Quaternion();
+        mesh.parent?.getWorldQuaternion(parentQuaternion);
+        const directionLocal = directionWorld
+          .applyQuaternion(parentQuaternion.invert())
+          .normalize();
+        explodeMetaRef.current.set(name, {
+          original: mesh.position.clone(),
+          direction: directionLocal,
+        });
       });
 
       if (gltfAnimations.length) {
@@ -294,7 +462,12 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         const actions = gltfAnimations.map((clip) => mixer.clipAction(clip));
         actionsRef.current = actions;
         actions[0]?.play();
-        setAnimations(gltfAnimations.map((clip, animationIndex) => clip.name || `Animation ${animationIndex + 1}`));
+        setAnimations(
+          gltfAnimations.map(
+            (clip, animationIndex) =>
+              clip.name || `Animation ${animationIndex + 1}`,
+          ),
+        );
         setActiveAnimation(0);
         setAnimationPlaying(true);
       } else {
@@ -306,8 +479,16 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         meshes: detected.length,
         triangles: Math.round(triangles),
         materials: materialSet.size,
-        animations: gltfAnimations.map((clip, animationIndex) => clip.name || `Animation ${animationIndex + 1}`),
+        animations: gltfAnimations.map(
+          (clip, animationIndex) =>
+            clip.name || `Animation ${animationIndex + 1}`,
+        ),
         cameras: cameras.length,
+        dimensions: {
+          width: modelSize.x,
+          height: modelSize.y,
+          depth: modelSize.z,
+        },
       };
       setStats(nextStats);
       onStatsRef.current?.(nextStats);
@@ -316,58 +497,84 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
       setLoading(false);
     };
 
-    const source = localFile ? (objectUrl = URL.createObjectURL(localFile)) : sourceUrl || "";
+    const source = localFile
+      ? (objectUrl = URL.createObjectURL(localFile))
+      : sourceUrl || "";
 
     if (source) {
-      new GLTFLoader()
-        .setMeshoptDecoder(MeshoptDecoder)
-        .load(
-          source,
-          (gltf) => {
-            const variantExtension = (gltf.userData as any)?.gltfExtensions?.KHR_materials_variants;
-            const variantNames = Array.isArray(variantExtension?.variants)
-              ? variantExtension.variants.map((variant: any, variantIndex: number) => variant?.name || `Variant ${variantIndex + 1}`)
-              : [];
-            if (variantNames.length) {
-              setVariants(variantNames);
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
+        source,
+        (gltf) => {
+          const variantExtension = (gltf.userData as any)?.gltfExtensions
+            ?.KHR_materials_variants;
+          const variantNames = Array.isArray(variantExtension?.variants)
+            ? variantExtension.variants.map(
+                (variant: any, variantIndex: number) =>
+                  variant?.name || `Variant ${variantIndex + 1}`,
+              )
+            : [];
+          if (variantNames.length) {
+            setVariants(variantNames);
+            gltf.scene.traverse((object) => {
+              const mesh = object as THREE.Mesh;
+              if (mesh.isMesh)
+                (mesh.userData as any).configure3dOriginalMaterial =
+                  mesh.material;
+            });
+            variantApplyRef.current = async (variantIndex: number) => {
+              const pending: Promise<void>[] = [];
               gltf.scene.traverse((object) => {
                 const mesh = object as THREE.Mesh;
-                if (mesh.isMesh) (mesh.userData as any).configure3dOriginalMaterial = mesh.material;
-              });
-              variantApplyRef.current = async (variantIndex: number) => {
-                const pending: Promise<void>[] = [];
-                gltf.scene.traverse((object) => {
-                  const mesh = object as THREE.Mesh;
-                  if (!mesh.isMesh) return;
-                  const definition = (mesh.userData as any)?.gltfExtensions?.KHR_materials_variants;
-                  const mapping = definition?.mappings?.find((entry: any) => entry?.variants?.includes(variantIndex));
-                  if (mapping) {
-                    pending.push(Promise.resolve((gltf.parser as any).getDependency("material", mapping.material)).then((material: THREE.Material) => {
+                if (!mesh.isMesh) return;
+                const definition = (mesh.userData as any)?.gltfExtensions
+                  ?.KHR_materials_variants;
+                const mapping = definition?.mappings?.find((entry: any) =>
+                  entry?.variants?.includes(variantIndex),
+                );
+                if (mapping) {
+                  pending.push(
+                    Promise.resolve(
+                      (gltf.parser as any).getDependency(
+                        "material",
+                        mapping.material,
+                      ),
+                    ).then((material: THREE.Material) => {
                       mesh.material = material.clone();
-                    }));
-                  } else if ((mesh.userData as any).configure3dOriginalMaterial) {
-                    const original = (mesh.userData as any).configure3dOriginalMaterial;
-                    mesh.material = Array.isArray(original) ? original.map((material: THREE.Material) => material.clone()) : original.clone();
-                  }
-                });
-                await Promise.all(pending);
-              };
-            }
-            registerModel(gltf.scene, gltf.animations, gltf.cameras);
-          },
-          undefined,
-          (error) => {
-            console.error("Configure3D model load failed", error);
-            if (disposed) return;
-            setLoading(false);
-            setLoadError(true);
-            host.dataset.error = "true";
-          },
-        );
+                    }),
+                  );
+                } else if ((mesh.userData as any).configure3dOriginalMaterial) {
+                  const original = (mesh.userData as any)
+                    .configure3dOriginalMaterial;
+                  mesh.material = Array.isArray(original)
+                    ? original.map((material: THREE.Material) =>
+                        material.clone(),
+                      )
+                    : original.clone();
+                }
+              });
+              await Promise.all(pending);
+            };
+          }
+          registerModel(gltf.scene, gltf.animations, gltf.cameras);
+        },
+        undefined,
+        (error) => {
+          console.error("Configure3D model load failed", error);
+          if (disposed) return;
+          setLoading(false);
+          setLoadError(true);
+          host.dataset.error = "true";
+        },
+      );
     } else {
       const placeholder = new THREE.Mesh(
         new THREE.BoxGeometry(2.6, 1.5, 2),
-        new THREE.MeshPhysicalMaterial({ color: 0x34383d, roughness: 0.32, metalness: 0.28, clearcoat: 0.55 }),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x34383d,
+          roughness: 0.32,
+          metalness: 0.28,
+          clearcoat: 0.55,
+        }),
       );
       placeholder.name = "Product";
       registerModel(placeholder);
@@ -406,10 +613,13 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         window.cancelAnimationFrame(frame);
       }
     };
-    const visibilityObserver = new IntersectionObserver((entries) => {
-      inViewport = entries[0]?.isIntersecting ?? true;
-      syncLoop();
-    }, { rootMargin: "200px" });
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        inViewport = entries[0]?.isIntersecting ?? true;
+        syncLoop();
+      },
+      { rootMargin: "200px" },
+    );
     visibilityObserver.observe(host);
     const onVisibility = () => syncLoop();
     document.addEventListener("visibilitychange", onVisibility);
@@ -431,7 +641,9 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.geometry?.dispose();
-        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const materials = Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material];
         materials.forEach((material) => material?.dispose());
       });
       environment.dispose();
@@ -444,6 +656,8 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
       sceneRef.current = null;
       gridRef.current = null;
       boundsRef.current = null;
+      rootRef.current = null;
+      explodeMetaRef.current.clear();
       meshesRef.current.clear();
       host.innerHTML = "";
     };
@@ -455,16 +669,56 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
       if (!mesh) return;
       mesh.visible = rule.visible;
       if (rule.color) setMeshColor(mesh, rule.color);
+      applyFinishPreset(mesh, rule.finish ?? "original");
     });
   }, [rules]);
+
+  useEffect(() => {
+    const bounds = boundsRef.current;
+    const distance = Math.max(bounds?.radius ?? 1, 0.5) * 0.42;
+    explodeMetaRef.current.forEach((meta, name) => {
+      const mesh = meshesRef.current.get(name);
+      if (!mesh) return;
+      mesh.position.copy(meta.original);
+      if (exploded && enableExplode)
+        mesh.position.addScaledVector(meta.direction, distance);
+    });
+  }, [exploded, enableExplode, rules]);
 
   return (
     <div ref={shellRef} className="c3d-viewer-shell">
       <div className="c3d-viewer-toolbar" aria-label="3D studio controls">
         <s-stack direction="inline" gap="small-100" alignItems="center">
-          <s-button variant={autoRotate ? "primary" : "tertiary"} tone="neutral" onClick={() => setAutoRotate((value) => !value)}>Auto rotate</s-button>
-          <s-button variant={gridVisible ? "primary" : "tertiary"} tone="neutral" onClick={() => setGridVisible((value) => !value)}>Grid</s-button>
-          <s-select label="Background" value={background} onChange={(event: any) => setBackground(event.currentTarget.value as BackgroundMode)}>
+          <s-button
+            variant={autoRotate ? "primary" : "tertiary"}
+            tone="neutral"
+            onClick={() => setAutoRotate((value) => !value)}
+          >
+            Auto rotate
+          </s-button>
+          <s-button
+            variant={gridVisible ? "primary" : "tertiary"}
+            tone="neutral"
+            onClick={() => setGridVisible((value) => !value)}
+          >
+            Grid
+          </s-button>
+          {enableExplode && (
+            <s-button
+              variant={exploded ? "primary" : "tertiary"}
+              tone="neutral"
+              onClick={() => setExploded((value) => !value)}
+            >
+              Explode
+            </s-button>
+          )}
+          <s-select
+            label="Background"
+            value={background}
+            onChange={(event: any) =>
+              setBackground(event.currentTarget.value as BackgroundMode)
+            }
+          >
             <s-option value="studio">Studio</s-option>
             <s-option value="light">Light</s-option>
             <s-option value="dark">Dark</s-option>
@@ -472,40 +726,104 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
         </s-stack>
         <div className="c3d-camera-presets">
           <s-stack direction="inline" gap="small-100" alignItems="center">
-            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("front")}>Front</s-button>
-            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("side")}>Side</s-button>
-            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("top")}>Top</s-button>
-            <s-button variant="tertiary" tone="neutral" onClick={() => applyCameraPreset("iso")}>Iso</s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() => applyCameraPreset("front")}
+            >
+              Front
+            </s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() => applyCameraPreset("side")}
+            >
+              Side
+            </s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() => applyCameraPreset("top")}
+            >
+              Top
+            </s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() => applyCameraPreset("iso")}
+            >
+              Iso
+            </s-button>
           </s-stack>
         </div>
         <s-stack direction="inline" gap="small-100" alignItems="center">
-          <s-button variant="tertiary" tone="neutral" onClick={downloadSnapshot}>PNG</s-button>
-          <s-button variant="tertiary" tone="neutral" onClick={toggleFullscreen}>Fullscreen</s-button>
+          <s-button
+            variant="tertiary"
+            tone="neutral"
+            onClick={downloadSnapshot}
+          >
+            PNG
+          </s-button>
+          <s-button
+            variant="tertiary"
+            tone="neutral"
+            onClick={toggleFullscreen}
+          >
+            Fullscreen
+          </s-button>
         </s-stack>
       </div>
 
       <div className="c3d-viewer-stage">
-        <div ref={hostRef} className="c3d-admin-viewer" aria-label="3D product preview" />
-        {loading && <div className="c3d-viewer-overlay"><span className="c3d-spinner" />Loading 3D model…</div>}
-        {loadError && <div className="c3d-viewer-overlay error">This GLB could not be rendered.</div>}
+        <div
+          ref={hostRef}
+          className="c3d-admin-viewer"
+          aria-label="3D product preview"
+        />
+        {loading && (
+          <div className="c3d-viewer-overlay">
+            <span className="c3d-spinner" />
+            Loading 3D model…
+          </div>
+        )}
+        {loadError && (
+          <div className="c3d-viewer-overlay error">
+            This GLB could not be rendered.
+          </div>
+        )}
         <div className="c3d-viewer-stats">
           <span>{stats.meshes} meshes</span>
           <span>{stats.triangles.toLocaleString()} tris</span>
           <span>{stats.materials} materials</span>
           {stats.cameras > 0 && <span>{stats.cameras} cameras</span>}
+          {showDimensions && stats.dimensions && (
+            <span>
+              {stats.dimensions.width.toFixed(2)} ×{" "}
+              {stats.dimensions.height.toFixed(2)} ×{" "}
+              {stats.dimensions.depth.toFixed(2)}
+            </span>
+          )}
         </div>
       </div>
-
 
       {variants.length > 0 && (
         <div className="c3d-variant-bar">
           <s-grid gap="small-100">
             <s-text type="strong">Material variant</s-text>
-            <s-text color="subdued">{activeVariant >= 0 ? variants[activeVariant] : "Original"}</s-text>
+            <s-text color="subdued">
+              {activeVariant >= 0 ? variants[activeVariant] : "Original"}
+            </s-text>
           </s-grid>
           <s-stack direction="inline" gap="small-100">
             {variants.map((variant, index) => (
-              <s-button key={variant} variant={activeVariant === index ? "primary" : "tertiary"} tone="neutral" onClick={() => selectVariant(index)}>{variant}</s-button>
+              <s-button
+                key={variant}
+                variant={activeVariant === index ? "primary" : "tertiary"}
+                tone="neutral"
+                onClick={() => selectVariant(index)}
+              >
+                {variant}
+              </s-button>
             ))}
           </s-stack>
         </div>
@@ -517,9 +835,32 @@ export function ThreePreview({ sourceUrl, localFile, rules, onMeshesDetected, on
             <s-text color="subdued">{animations[activeAnimation]}</s-text>
           </s-grid>
           <s-stack direction="inline" gap="small-100">
-            <s-button variant="tertiary" tone="neutral" onClick={() => selectAnimation((activeAnimation - 1 + animations.length) % animations.length)}>Previous</s-button>
-            <s-button variant="secondary" onClick={() => setAnimationPlaying((value) => !value)}>{animationPlaying ? "Pause" : "Play"}</s-button>
-            <s-button variant="tertiary" tone="neutral" onClick={() => selectAnimation((activeAnimation + 1) % animations.length)}>Next</s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() =>
+                selectAnimation(
+                  (activeAnimation - 1 + animations.length) % animations.length,
+                )
+              }
+            >
+              Previous
+            </s-button>
+            <s-button
+              variant="secondary"
+              onClick={() => setAnimationPlaying((value) => !value)}
+            >
+              {animationPlaying ? "Pause" : "Play"}
+            </s-button>
+            <s-button
+              variant="tertiary"
+              tone="neutral"
+              onClick={() =>
+                selectAnimation((activeAnimation + 1) % animations.length)
+              }
+            >
+              Next
+            </s-button>
           </s-stack>
         </div>
       )}

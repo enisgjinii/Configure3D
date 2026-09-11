@@ -51,10 +51,18 @@ export default function Demo() {
   return (
     <main className="c3d-demo-page">
       <header className="c3d-demo-nav">
-        <Link to="/" className="c3d-demo-brand">Configure3D</Link>
+        <Link to="/" className="c3d-demo-brand">
+          Configure3D
+        </Link>
         <div>
           <a href="/support">Support</a>
-          <a href="https://github.com/enisgjinii/Configure3D" target="_blank" rel="noreferrer">GitHub</a>
+          <a
+            href="https://github.com/enisgjinii/Configure3D"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
         </div>
       </header>
 
@@ -62,12 +70,21 @@ export default function Demo() {
         <div>
           <p className="c3d-legal-kicker">LIVE ADVANCED RUNTIME</p>
           <h1>Try Configure3D without installing anything.</h1>
-          <p>Rotate the product, jump between camera presets, inspect parts, test animation/material variants, take a PNG snapshot, go fullscreen, and share the configuration.</p>
+          <p>
+            Rotate the product, jump between camera presets, inspect parts, test
+            animation/material variants, take a PNG snapshot, go fullscreen, and
+            share the configuration.
+          </p>
         </div>
         <div className="c3d-demo-selector">
           {Object.entries(demos).map(([demoKey, item]) => (
-            <Link key={demoKey} className={demoKey === key ? "active" : ""} to={`/demo?model=${demoKey}`}>
-              <strong>{item.name}</strong><span>{item.note}</span>
+            <Link
+              key={demoKey}
+              className={demoKey === key ? "active" : ""}
+              to={`/demo?model=${demoKey}`}
+            >
+              <strong>{item.name}</strong>
+              <span>{item.note}</span>
             </Link>
           ))}
         </div>
@@ -82,16 +99,22 @@ export default function Demo() {
           data-currency="USD"
           data-model-url={demo.file}
         >
-          <script type="application/json" dangerouslySetInnerHTML={{ __html: config }} />
+          <script
+            type="application/json"
+            dangerouslySetInnerHTML={{ __html: config }}
+          />
           <p>Loading Configure3D…</p>
         </div>
       </section>
 
       <footer className="c3d-demo-credits">
         <span>{demo.license}</span>
-        <span>Demo assets are included for testing and demonstration with license details in the repository.</span>
+        <span>
+          Demo assets are included for testing and demonstration with license
+          details in the repository.
+        </span>
       </footer>
-      <script async src="/runtime/configure3d-runtime.v1.3.0.js" />
+      <script async src="/runtime/configure3d-runtime.v1.4.0.js" />
     </main>
   );
 }

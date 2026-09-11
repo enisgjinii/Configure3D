@@ -46,3 +46,14 @@
 - [x] Versioned immutable runtime cache on the main production domain
 - [x] Optimized demo GLBs with Meshopt + WebP while preserving animations/material variants
 - [x] Merchant model performance score (file size / triangles / materials / animations)
+
+## V1.4 configurator engine
+- [x] Exploded view in admin and storefront
+- [x] Real-world dimension units and scale mapping (mm/cm/m/in)
+- [x] Merchant-selectable default camera
+- [x] Click-to-inspect mesh hotspots
+- [x] PBR finish presets: Original, Matte, Gloss, Metal, Glass
+- [x] Dependency rules between configurable parts
+- [x] Dependency-aware live price and cart surcharge calculations
+- [x] Undo / redo for merchant part configuration
+- [x] V1.4 versioned storefront runtime
