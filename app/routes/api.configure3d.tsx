@@ -6,6 +6,10 @@ import {
 } from "../domain/product-graph/sync-model-analysis.server";
 import { authenticate } from "../shopify.server";
 import {
+  checkConfiguratorProductLimit,
+  getBillingState,
+} from "../saas/merchant.server";
+import {
   getOrLoadServerCache,
   invalidateServerCache,
 } from "../lib/server-cache";
@@ -19,7 +23,7 @@ function jsonError(message: string, status = 400, details?: unknown) {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, billing } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = text(form, "intent");
 
@@ -408,6 +412,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!productId || !configValue || !modelUrl) {
       return jsonError("Product, GLB URL and configuration are required.");
     }
+
+    const access = await getBillingState({ billing, shop: session.shop });
+    if (!access.active || !access.planKey) {
+      return jsonError(
+        "Choose a Configure3D plan and approve the Shopify subscription before publishing.",
+        402,
+      );
+    }
+    const limit = await checkConfiguratorProductLimit({
+      shop: session.shop,
+      planKey: access.planKey,
+      shopifyProductId: productId,
+    });
+    if (!limit.allowed)
+      return jsonError(limit.message ?? "Plan limit reached.", 402);
 
     let legacyConfig: Parameters<typeof legacyConfigToGraph>[0]["config"];
     try {

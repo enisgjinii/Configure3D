@@ -14,14 +14,19 @@ import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import "../admin-resource.css";
 
 const NAV_ITEMS = [
+  ["/app/onboarding", "Get Started"],
   ["/app", "Studio"],
   ["/app/products", "Products"],
   ["/app/models", "Models"],
   ["/app/materials", "Materials"],
   ["/app/configurations", "Configurations"],
+  ["/app/analytics", "Analytics"],
+  ["/app/quotes", "Quotes"],
+  ["/app/production", "Production"],
   ["/app/activity", "Activity"],
   ["/app/health", "Health"],
   ["/app/performance", "Performance"],
+  ["/app/billing", "Billing"],
   ["/app/settings", "Settings"],
 ] as const;
 

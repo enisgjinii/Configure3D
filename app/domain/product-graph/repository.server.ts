@@ -145,7 +145,9 @@ export async function saveDraftGraph(input: {
           versionNumber: (latest?.versionNumber ?? 0) + 1,
           stage: "DRAFT",
           graph: json(parsed),
-          modelReport: parsed.model.report ? json(parsed.model.report) : undefined,
+          modelReport: parsed.model.report
+            ? json(parsed.model.report)
+            : undefined,
           qaReport: json(qa),
           createdBy: input.actor ?? null,
           changeSummary: input.summary ?? "New draft",
@@ -157,7 +159,9 @@ export async function saveDraftGraph(input: {
         where: { id: draft.id },
         data: {
           graph: json(parsed),
-          modelReport: parsed.model.report ? json(parsed.model.report) : undefined,
+          modelReport: parsed.model.report
+            ? json(parsed.model.report)
+            : undefined,
           qaReport: json(qa),
           changeSummary: input.summary ?? "Draft updated",
         },
@@ -198,6 +202,26 @@ export async function publishDraft(input: {
     const qa = runQa(graph);
     if (!qa.valid)
       return { ok: false as const, qa, production: null, nextDraft: draft };
+
+    await tx.merchantBackup.create({
+      data: {
+        shop: input.shop,
+        configuratorProductId: product.id,
+        reason: "pre-publish",
+        snapshot: draft.graph as Prisma.InputJsonValue,
+      },
+    });
+    const staleBackups = await tx.merchantBackup.findMany({
+      where: { shop: input.shop, configuratorProductId: product.id },
+      orderBy: { createdAt: "desc" },
+      skip: 50,
+      select: { id: true },
+    });
+    if (staleBackups.length) {
+      await tx.merchantBackup.deleteMany({
+        where: { id: { in: staleBackups.map((item) => item.id) } },
+      });
+    }
 
     const production = await tx.configurationVersion.update({
       where: { id: draft.id },
@@ -258,6 +282,14 @@ export async function rollbackToVersion(input: {
       },
     });
     if (!source) throw new Response("Version not found", { status: 404 });
+    await tx.merchantBackup.create({
+      data: {
+        shop: input.shop,
+        configuratorProductId: input.productId,
+        reason: `pre-rollback-from-v${source.versionNumber}`,
+        snapshot: source.graph as Prisma.InputJsonValue,
+      },
+    });
     const latest = await tx.configurationVersion.findFirst({
       where: { configuratorProductId: input.productId },
       orderBy: { versionNumber: "desc" },

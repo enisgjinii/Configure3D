@@ -34,6 +34,20 @@ export default function Privacy() {
           shipping addresses, payment details, or order histories. Storefront
           configuration selections may be attached to a cart line so Shopify can
           preserve the selected configuration through cart and checkout.
+          Configure3D also records anonymous product-level usage events such as
+          configurator loads, first interaction, share actions, model
+          performance, and configured add-to-cart events. These events use an
+          anonymous browser-session identifier and do not include customer
+          names, emails, addresses, or payment information.
+        </p>
+
+        <h2>Quote contact data</h2>
+        <p>
+          If a merchant uses the Quotes workspace, they may manually enter a
+          customer or company label and contact email. Configure3D stores that
+          information only to provide the merchant’s quote workflow and redacts
+          matching quote contact data when a valid Shopify customer-redaction
+          request is received.
         </p>
 
         <h2>Storage and subprocessors</h2>
@@ -47,9 +61,13 @@ export default function Privacy() {
         <h2>Retention and deletion</h2>
         <p>
           App session records are deleted when Shopify notifies Configure3D that
-          the app has been uninstalled. Merchant configuration data stored on
-          Shopify products remains under the merchant’s Shopify account and can
-          be removed by the merchant or by contacting support.
+          the app has been uninstalled. Configure3D retains merchant workspace
+          data only as needed for service recovery and Shopify compliance. When
+          Shopify sends the required shop-redaction webhook, Configure3D deletes
+          the shop’s workspace data, analytics events, quotes, backups, material
+          presets, audit history, and remaining sessions from the application
+          database. Merchant metafields/files stored in Shopify remain
+          controlled by the merchant’s store.
         </p>
 
         <h2>Security</h2>

@@ -115,7 +115,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.0.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.1.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -164,6 +164,8 @@ function mount(host: HTMLElement) {
   if (host.dataset.configure3dMounted === "1") return;
   host.dataset.configure3dMounted = "1";
   const variantId = Number(host.dataset.variantId || 0);
+  const shopDomain = host.dataset.shopDomain || "";
+  const shopifyProductId = host.dataset.shopifyProductId || "";
   const modelUrl = host.dataset.modelUrl || "";
   const title = host.dataset.productTitle || "Product";
   const productPrice = Number(host.dataset.productPrice || 0) / 100;
@@ -181,6 +183,39 @@ function mount(host: HTMLElement) {
     ? Number(config.basePrice)
     : productPrice;
   const storageKey = `configure3d:${variantId || title}`;
+  const telemetrySessionKey = "configure3d:analytics-session";
+  let telemetrySessionId = "";
+  try {
+    telemetrySessionId = sessionStorage.getItem(telemetrySessionKey) || "";
+    if (!telemetrySessionId) {
+      telemetrySessionId =
+        crypto.randomUUID?.() ??
+        `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem(telemetrySessionKey, telemetrySessionId);
+    }
+  } catch {
+    telemetrySessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+  const sentTelemetry = new Set<string>();
+  const telemetry = (eventType: string, metadata?: Record<string, unknown>) => {
+    if (!shopDomain || !shopifyProductId || sentTelemetry.has(eventType))
+      return;
+    sentTelemetry.add(eventType);
+    void fetch("https://configure3d.vercel.app/api/runtime-events", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({
+        shop: shopDomain,
+        productId: shopifyProductId,
+        eventType,
+        sessionId: telemetrySessionId,
+        metadata,
+      }),
+      keepalive: true,
+      mode: "cors",
+      credentials: "omit",
+    }).catch(() => {});
+  };
   const features = {
     explode: config.features?.explode !== false,
     dimensions: config.features?.dimensions !== false,
@@ -189,6 +224,8 @@ function mount(host: HTMLElement) {
     dimensionScale: Number(config.features?.dimensionScale ?? 1) || 1,
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
+
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.1" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -310,7 +347,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.0",
+    version: "1.5.1",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -805,6 +842,13 @@ function mount(host: HTMLElement) {
           perfSnapshot.firstRenderMs = performance.now() - mountedAt;
           performance.mark?.("configure3d:first-render");
           publishRuntimePerformance(host, perfSnapshot);
+          telemetry("model_loaded", {
+            modelLoadMs: perfSnapshot.modelLoadMs,
+            firstRenderMs: perfSnapshot.firstRenderMs,
+            modelBytes: perfSnapshot.modelBytes,
+            triangles: perfSnapshot.triangles,
+            profile: perfSnapshot.profile,
+          });
         });
       },
       (event) => {
@@ -825,6 +869,7 @@ function mount(host: HTMLElement) {
       () => {
         loading.innerHTML = "Could not load the 3D model.";
         loading.classList.add("c3d-error");
+        telemetry("runtime_error", { stage: "model_load" });
         buildOptions();
       },
     );
@@ -898,6 +943,7 @@ function mount(host: HTMLElement) {
   };
 
   renderer.domElement.addEventListener("pointerup", (event) => {
+    telemetry("first_interaction");
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
@@ -914,14 +960,16 @@ function mount(host: HTMLElement) {
     const url = new URL(location.href);
     url.searchParams.set("c3d", safeBase64Encode(payload));
     try {
-      if (navigator.share)
+      if (navigator.share) {
         await navigator.share({
           title: `${title} configuration`,
           url: url.toString(),
         });
-      else {
+        telemetry("configuration_shared");
+      } else {
         await navigator.clipboard.writeText(url.toString());
         status.textContent = "Shareable configuration link copied.";
+        telemetry("configuration_shared");
       }
     } catch {
       try {
@@ -977,6 +1025,7 @@ function mount(host: HTMLElement) {
       });
       if (!response.ok) throw new Error("Cart request failed");
       status.textContent = "Configuration added to cart.";
+      telemetry("add_to_cart", { total: basePrice + extra, currency });
     } catch {
       status.textContent = "Could not add this configuration to cart.";
       status.classList.add("c3d-error");

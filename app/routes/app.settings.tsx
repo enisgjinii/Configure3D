@@ -3,11 +3,12 @@ import { data, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
 import { getOrLoadServerCache } from "../lib/server-cache";
+import { getBillingState } from "../saas/merchant.server";
 import "../settings-dashboard.css";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const startedAt = performance.now();
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, billing } = await authenticate.admin(request);
   const shopifyStartedAt = performance.now();
   const [shopifyResult, configuredCount] = await Promise.all([
     getOrLoadServerCache(
@@ -41,6 +42,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ),
     prisma.configuratorProduct.count({ where: { shop: session.shop } }),
   ]);
+  const billingState = await getBillingState({ billing, shop: session.shop });
   const origin = new URL(request.url).origin;
   const totalMs = performance.now() - startedAt;
 
@@ -50,11 +52,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       sessionShop: session.shop,
       totalProducts: shopifyResult.value.totalProducts,
       configuredCount,
+      billing: {
+        active: billingState.active,
+        plan: billingState.plan?.name ?? null,
+        price: billingState.plan?.monthlyUsd ?? null,
+        isTest: billingState.isTest,
+      },
       urls: {
         privacy: `${origin}/privacy`,
         terms: `${origin}/terms`,
         support: `${origin}/support`,
         health: `${origin}/health`,
+        billing: `${origin}/app/billing`,
+        onboarding: `${origin}/app/onboarding`,
+        export: `${origin}/app/export`,
       },
     },
     {
@@ -298,13 +309,28 @@ export default function Settings() {
                 <span className="c3d-settings-eyebrow">Plan</span>
                 <h3>Billing</h3>
                 <p>
-                  Trials and plan changes will use Shopify App Pricing and
-                  approval inside Shopify.
+                  Subscriptions, trials, upgrades, and cancellation are handled
+                  securely by Shopify.
                 </p>
               </div>
-              <span className="c3d-settings-pill is-info">
-                Development store · no charge
+              <span
+                className={`c3d-settings-pill ${data.billing.active ? "is-success" : "is-info"}`}
+              >
+                {data.billing.active
+                  ? `${data.billing.plan} · $${data.billing.price}/month`
+                  : "Plan required"}
               </span>
+            </div>
+            <div className="c3d-settings-card-actions">
+              <s-button href="/app/billing" variant="primary">
+                Manage billing
+              </s-button>
+              <s-button href="/app/onboarding" variant="tertiary">
+                Open onboarding
+              </s-button>
+              <s-button href="/app/export" target="_blank" variant="tertiary">
+                Export account data
+              </s-button>
             </div>
           </section>
 
@@ -325,6 +351,9 @@ export default function Settings() {
                 ["Terms of service", data.urls.terms],
                 ["Support", data.urls.support],
                 ["Service health", data.urls.health],
+                ["Billing & plans", data.urls.billing],
+                ["Onboarding", data.urls.onboarding],
+                ["Account data export", data.urls.export],
                 ["Public live demo", "https://configure3d.vercel.app/demo"],
               ].map(([label, href]) => (
                 <a href={href} target="_blank" rel="noreferrer" key={label}>

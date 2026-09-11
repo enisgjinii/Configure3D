@@ -3,6 +3,7 @@ import { data, Form, Link, useActionData, useLoaderData } from "react-router";
 import "../product-workspace.css";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { getBillingState } from "../saas/merchant.server";
 import {
   compileCommerceSnapshot,
   graphToLegacyConfig,
@@ -305,7 +306,7 @@ async function writeShopifyProductionMetafields(
 }
 
 export const action = async ({ request, params }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, session, billing } = await authenticate.admin(request);
   const id = params.id;
   if (!id)
     return Response.json(
@@ -420,6 +421,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       });
       return Response.json({ ok: true, message: "Material saved." });
     } else if (intent === "publish") {
+      const access = await getBillingState({ billing, shop: session.shop });
+      if (!access.active) {
+        return Response.json(
+          {
+            ok: false,
+            error: "Choose and approve a Configure3D plan before publishing.",
+          },
+          { status: 402 },
+        );
+      }
       const qa = runQa(graph);
       if (!qa.valid)
         return Response.json(

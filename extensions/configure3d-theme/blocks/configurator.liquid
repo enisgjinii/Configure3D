@@ -5,6 +5,8 @@
   {% if c3d_config and c3d_model_url != blank %}
     <div
       data-configure3d-root
+      data-shop-domain="{{ shop.permanent_domain }}"
+      data-shopify-product-id="gid://shopify/Product/{{ product.id }}"
       data-variant-id="{{ product.selected_or_first_available_variant.id }}"
       data-product-title="{{ product.title | escape }}"
       data-product-price="{{ product.selected_or_first_available_variant.price }}"

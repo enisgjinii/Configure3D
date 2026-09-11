@@ -28,10 +28,11 @@ export default function Terms() {
 
         <h2>Pricing and billing</h2>
         <p>
-          If paid plans are offered, billing is handled through Shopify’s app
-          billing system and is subject to the plan, trial, upgrade, downgrade,
-          cancellation, and refund terms displayed by Shopify when you select a
-          plan.
+          Configure3D offers recurring Starter, Growth, and Scale plans through
+          Shopify’s app billing system. Plans include a 7-day trial and catalog
+          limits shown in the app before approval. Upgrades, downgrades,
+          cancellation, prorating, and charge approval are handled through
+          Shopify billing.
         </p>
 
         <h2>Availability</h2>

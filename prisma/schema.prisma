@@ -143,3 +143,69 @@ model AuditLog {
   @@index([shop, createdAt])
   @@index([entityType, entityId, createdAt])
 }
+
+model MerchantAccount {
+  shop                  String    @id
+  status                String    @default("ACTIVE")
+  onboardingStep        Int       @default(0)
+  onboardingCompletedAt DateTime?
+  themeConfirmedAt      DateTime?
+  installedAt           DateTime  @default(now())
+  uninstalledAt         DateTime?
+  planKey               String?
+  contactEmail          String?
+  lastSeenAt            DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([status, updatedAt])
+}
+
+model RuntimeEvent {
+  id                    String   @id @default(cuid())
+  shop                  String
+  configuratorProductId String?
+  shopifyProductId      String?
+  eventType             String
+  sessionId             String?
+  metadata              Json?
+  createdAt             DateTime @default(now())
+
+  @@index([shop, createdAt])
+  @@index([shop, eventType, createdAt])
+  @@index([configuratorProductId, createdAt])
+}
+
+model MerchantBackup {
+  id                    String   @id @default(cuid())
+  shop                  String
+  configuratorProductId String?
+  reason                String
+  snapshot              Json
+  createdAt             DateTime @default(now())
+
+  @@index([shop, createdAt])
+  @@index([configuratorProductId, createdAt])
+}
+
+model QuoteRequest {
+  id                    String   @id @default(cuid())
+  shop                  String
+  configuratorProductId String
+  publicId              String   @unique
+  status                String   @default("DRAFT")
+  customerLabel         String?
+  customerEmail         String?
+  currency              String
+  subtotal              Float    @default(0)
+  total                 Float    @default(0)
+  configuration         Json
+  bom                    Json?
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([shop, createdAt])
+  @@index([configuratorProductId, createdAt])
+  @@index([shop, status, updatedAt])
+}
