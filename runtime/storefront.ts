@@ -76,6 +76,7 @@ function mount(host: HTMLElement) {
   const animationBar = host.querySelector<HTMLElement>('[data-animation]')!;
   const animationName = host.querySelector<HTMLElement>('[data-animation-name]')!;
   const animationToggle = host.querySelector<HTMLButtonElement>('[data-animation-toggle]')!;
+  if (!variantId) { addButton.textContent = 'Demo mode · no checkout'; addButton.disabled = true; }
 
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf5f5f3);
   const camera = new THREE.PerspectiveCamera(38, 1, .01, 1000);

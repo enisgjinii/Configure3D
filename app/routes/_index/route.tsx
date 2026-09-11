@@ -20,6 +20,7 @@ export default function Home() {
         <div className={styles.nav}>
           <a className={styles.brand} href="/">Configure3D</a>
           <div className={styles.links}>
+            <a href="/demo">Live demo</a>
             <a href="/support">Support</a>
             <a href="/privacy">Privacy</a>
           </div>
@@ -65,7 +66,8 @@ export default function Home() {
 
       <footer className={styles.footer}>
         <span>Configure3D</span>
-        <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a></div>
+        <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/demo">Live demo</a>
+            <a href="/support">Support</a></div>
       </footer>
     </main>
   );

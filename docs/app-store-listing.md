@@ -29,10 +29,21 @@ The first release focuses on a clean GLB-to-storefront workflow rather than a co
 - Theme App Extension product block
 - Configuration-aware Shopify cart pricing
 - Responsive 3D storefront experience
+- Advanced camera presets (front / side / top / isometric)
+- Auto-rotate and fullscreen product viewing
+- PNG product snapshots
+- Animation playback for animated glTF assets
+- Native `KHR_materials_variants` support where present
+- Click a 3D part to focus its configuration option
+- Shareable configuration links and local autosave
+- PBR environment lighting for realistic materials
 
 ## Suggested categories
 Primary: Store design / Product display
 Secondary: Product options / Custom products
+
+## Live demo
+Live demo: https://configure3d.vercel.app/demo
 
 ## Support
 Support email: configurexk@gmail.com

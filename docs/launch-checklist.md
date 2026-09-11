@@ -10,6 +10,8 @@
 - [x] Multi-currency pricing conversion
 - [x] CI on main
 - [x] Public health endpoint
+- [x] Public live demo page with four licensed glTF samples
+- [x] Advanced storefront runtime (camera presets, animation, variants, sharing, snapshots)
 - [x] Privacy page
 - [x] Terms page
 - [x] Support page
