@@ -40,11 +40,82 @@ type SelectionState = {
   requires: string | null;
 };
 
+type RuntimePerformanceSnapshot = {
+  version: string;
+  mountedAt: number;
+  modelUrl: string;
+  profile: "constrained" | "balanced" | "high";
+  targetFps: number;
+  pixelRatio: number;
+  modelBytes: number | null;
+  modelLoadMs: number | null;
+  firstRenderMs: number | null;
+  meshes: number;
+  triangles: number;
+  materials: number;
+  webglContextLost: number;
+};
+
+function runtimeDeviceProfile() {
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory =
+    (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  const slowNetwork =
+    connection?.saveData === true ||
+    connection?.effectiveType === "slow-2g" ||
+    connection?.effectiveType === "2g";
+  if (coarse || cores <= 4 || memory <= 4 || slowNetwork) {
+    return {
+      profile: "constrained" as const,
+      maxDpr: 1.1,
+      fps: 30,
+      shadows: false,
+      antialias: false,
+    };
+  }
+  if (cores <= 8 || memory <= 8) {
+    return {
+      profile: "balanced" as const,
+      maxDpr: 1.35,
+      fps: 45,
+      shadows: true,
+      antialias: true,
+    };
+  }
+  return {
+    profile: "high" as const,
+    maxDpr: 1.6,
+    fps: 60,
+    shadows: true,
+    antialias: true,
+  };
+}
+
+function publishRuntimePerformance(
+  host: HTMLElement,
+  snapshot: RuntimePerformanceSnapshot,
+) {
+  host.dataset.configure3dPerformance = JSON.stringify(snapshot);
+  (window as any).Configure3DPerformance ??= {};
+  (window as any).Configure3DPerformance[
+    host.dataset.variantId || snapshot.modelUrl || "default"
+  ] = snapshot;
+  window.dispatchEvent(
+    new CustomEvent("configure3d:performance", { detail: snapshot }),
+  );
+}
+
 const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.2.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.0.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -169,23 +240,35 @@ function mount(host: HTMLElement) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf5f5f3);
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 1000);
-  const coarsePointer = matchMedia("(pointer: coarse)").matches;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const runtimeProfile = runtimeDeviceProfile();
   const renderer = new THREE.WebGLRenderer({
-    antialias: !coarsePointer,
+    antialias: runtimeProfile.antialias,
     alpha: false,
     powerPreference: "high-performance",
     preserveDrawingBuffer: false,
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, coarsePointer ? 1.2 : 1.6));
+  const effectivePixelRatio = Math.min(devicePixelRatio, runtimeProfile.maxDpr);
+  renderer.setPixelRatio(effectivePixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = !coarsePointer;
+  renderer.shadowMap.enabled = runtimeProfile.shadows;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = environment;
   view.insertBefore(renderer.domElement, loading);
+  renderer.domElement.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    perfSnapshot.webglContextLost += 1;
+    publishRuntimePerformance(host, perfSnapshot);
+    loading.style.display = "flex";
+    loading.innerHTML = "3D graphics paused. Restoring…";
+  });
+  renderer.domElement.addEventListener("webglcontextrestored", () => {
+    loading.style.display = "none";
+    renderer.render(scene, camera);
+  });
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
@@ -225,6 +308,24 @@ function mount(host: HTMLElement) {
   let exploded = false;
   let hotspotMesh: THREE.Mesh | null = null;
   const clock = new THREE.Clock();
+  const mountedAt = performance.now();
+  const perfSnapshot: RuntimePerformanceSnapshot = {
+    version: "1.5.0",
+    mountedAt,
+    modelUrl,
+    profile: runtimeProfile.profile,
+    targetFps: runtimeProfile.fps,
+    pixelRatio: effectivePixelRatio,
+    modelBytes: null,
+    modelLoadMs: null,
+    firstRenderMs: null,
+    meshes: 0,
+    triangles: 0,
+    materials: 0,
+    webglContextLost: 0,
+  };
+
+  publishRuntimePerformance(host, perfSnapshot);
 
   const queryState = new URLSearchParams(location.search).get("c3d");
   const sharedState = queryState ? safeBase64Decode(queryState) : null;
@@ -577,6 +678,10 @@ function mount(host: HTMLElement) {
       );
     });
     statsEl.innerHTML = `<span>${loadedMeshes.length} meshes</span><span>${Math.round(tris).toLocaleString()} tris</span><span>${materials.size} materials</span>${clips.length ? `<span>${clips.length} animations</span>` : ""}`;
+    perfSnapshot.meshes = loadedMeshes.length;
+    perfSnapshot.triangles = Math.round(tris);
+    perfSnapshot.materials = materials.size;
+    publishRuntimePerformance(host, perfSnapshot);
   }
   function setupAnimations(
     model: THREE.Object3D,
@@ -609,9 +714,13 @@ function mount(host: HTMLElement) {
   }
 
   if (modelUrl) {
+    const modelLoadStartedAt = performance.now();
+    performance.mark?.("configure3d:model-load-start");
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
       modelUrl,
       (gltf) => {
+        perfSnapshot.modelLoadMs = performance.now() - modelLoadStartedAt;
+        performance.mark?.("configure3d:model-loaded");
         root.add(gltf.scene);
         loadedMeshes = [];
         meshMap.clear();
@@ -691,8 +800,28 @@ function mount(host: HTMLElement) {
         buildOptions();
         updateStats();
         loading.style.display = "none";
+        requestAnimationFrame(() => {
+          renderer.render(scene, camera);
+          perfSnapshot.firstRenderMs = performance.now() - mountedAt;
+          performance.mark?.("configure3d:first-render");
+          publishRuntimePerformance(host, perfSnapshot);
+        });
       },
-      undefined,
+      (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          perfSnapshot.modelBytes = event.total;
+          const percent = Math.min(
+            99,
+            Math.round((event.loaded / event.total) * 100),
+          );
+          loading.innerHTML = `<span class="c3d-spinner"></span>Loading 3D… ${percent}%`;
+        } else if (event.loaded > 0) {
+          perfSnapshot.modelBytes = Math.max(
+            perfSnapshot.modelBytes ?? 0,
+            event.loaded,
+          );
+        }
+      },
       () => {
         loading.innerHTML = "Could not load the 3D model.";
         loading.classList.add("c3d-error");
@@ -869,12 +998,19 @@ function mount(host: HTMLElement) {
   let running = false;
   let inViewport = true;
   let disposed = false;
-  const tick = () => {
+  let lastFrameAt = 0;
+  const frameInterval = 1000 / runtimeProfile.fps;
+  const tick = (now: number) => {
     if (!running || disposed) return;
     if (!host.isConnected) {
       running = false;
       return;
     }
+    if (lastFrameAt && now - lastFrameAt < frameInterval) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    lastFrameAt = now;
     const delta = Math.min(clock.getDelta(), 0.05);
     animationRuntime.mixer?.update(delta);
     controls.update();
@@ -897,6 +1033,7 @@ function mount(host: HTMLElement) {
     const shouldRun = inViewport && !document.hidden && !disposed;
     if (shouldRun && !running) {
       running = true;
+      lastFrameAt = 0;
       clock.start();
       frame = requestAnimationFrame(tick);
     } else if (!shouldRun && running) {

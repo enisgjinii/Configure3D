@@ -12,6 +12,7 @@ import { data, useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { getOrLoadServerCache } from "../lib/server-cache";
 import type {
   FinishPreset,
@@ -526,6 +527,19 @@ export default function Index() {
     setBusy(true);
     setError(false);
     try {
+      if (modelBytes && modelBytes > PERFORMANCE_BUDGETS.modelMaximumBytes) {
+        throw new Error(
+          `Model is ${(modelBytes / 1024 / 1024).toFixed(1)} MB. Optimize it below ${Math.round(PERFORMANCE_BUDGETS.modelMaximumBytes / 1024 / 1024)} MB before publishing.`,
+        );
+      }
+      if (
+        modelStats &&
+        modelStats.triangles > PERFORMANCE_BUDGETS.modelMaximumTriangles
+      ) {
+        throw new Error(
+          `Model has ${modelStats.triangles.toLocaleString()} triangles. Optimize it below ${PERFORMANCE_BUDGETS.modelMaximumTriangles.toLocaleString()} triangles before publishing.`,
+        );
+      }
       setMessage("Checking Configure3D cart pricing…");
       await apiPost({ intent: "ensure-pricing" });
 
