@@ -7,6 +7,7 @@ import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
+import { getSessionStorageDiagnostics } from "../lib/fast-prisma-session-storage.server";
 
 function numberFromReport(report: unknown, key: string) {
   if (!report || typeof report !== "object") return null;
@@ -29,6 +30,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const authStartedAt = performance.now();
   const { admin, session } = await authenticate.admin(request);
   const authMs = performance.now() - authStartedAt;
+  const sessionStorage = getSessionStorageDiagnostics();
 
   const dbPromise = loadAdminRouteData(
     session.shop,
@@ -148,6 +150,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         shopifyMs: shopify.ms,
         dbCache: dbCached.status,
         shopifyCache: shopifyCached.status,
+        sessionStorage,
       },
       store: {
         name: shopify.shopName,
@@ -427,9 +430,11 @@ export default function PerformancePage() {
               <span>Authentication</span>
               <strong>{ms(data.server.authMs)}</strong>
               <p>
-                Shopify embedded-session validation. Security stays enabled on
-                every protected data request; we optimize work after auth rather
-                than bypassing it.
+                Shopify embedded-session validation. Session storage:{" "}
+                {data.server.sessionStorage.durationMs.toFixed(1)} ms ·{" "}
+                {data.server.sessionStorage.cache}. If auth is high while
+                session storage is low, Shopify token exchange/session
+                validation is the remaining path.
               </p>
             </div>
             <div>
