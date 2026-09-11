@@ -1,5 +1,6 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData } from "react-router";
+import "../product-workspace.css";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
@@ -31,6 +32,89 @@ const SECTIONS = [
   ["health", "Health"],
   ["settings", "Settings"],
 ] as const;
+
+const SECTION_GROUPS = [
+  {
+    label: "Configure",
+    items: ["overview", "builder", "3d", "components", "materials", "options"],
+  },
+  {
+    label: "Logic & commerce",
+    items: ["rules", "pricing", "commerce"],
+  },
+  {
+    label: "Operations",
+    items: ["production", "analytics", "health", "settings"],
+  },
+] as const;
+
+const SECTION_DETAILS: Record<Section, { title: string; description: string }> =
+  {
+    overview: {
+      title: "Overview",
+      description:
+        "Configuration health, product status, and the next work that matters.",
+    },
+    builder: {
+      title: "Builder",
+      description:
+        "Move through the product setup workflow from model to publish.",
+    },
+    "3d": {
+      title: "3D model",
+      description:
+        "Inspect geometry, materials, textures, and performance signals.",
+    },
+    materials: {
+      title: "Materials",
+      description:
+        "Manage reusable finishes and map material slots to the model.",
+    },
+    components: {
+      title: "Components",
+      description:
+        "Organize meshes into the product structure customers configure.",
+    },
+    options: {
+      title: "Options",
+      description:
+        "Define the controls and choices exposed in the storefront experience.",
+    },
+    rules: {
+      title: "Rules",
+      description:
+        "Control compatibility, visibility, requirements, and conditional behavior.",
+    },
+    pricing: {
+      title: "Pricing",
+      description: "Manage base pricing and safe dynamic pricing expressions.",
+    },
+    commerce: {
+      title: "Commerce",
+      description:
+        "Map the product graph to Shopify variants, markets, and B2B behavior.",
+    },
+    production: {
+      title: "Production",
+      description:
+        "Prepare BOM rules and manufacturing metadata for configured orders.",
+    },
+    analytics: {
+      title: "Analytics",
+      description:
+        "Understand configurator engagement and conversion across the funnel.",
+    },
+    health: {
+      title: "Health",
+      description:
+        "Review publish blockers, warnings, and configuration integrity.",
+    },
+    settings: {
+      title: "Settings",
+      description:
+        "Tune the storefront experience and manage configuration versions.",
+    },
+  };
 
 type Section = (typeof SECTIONS)[number][0];
 
@@ -340,21 +424,26 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
 };
 
 function nav(productId: string, active: Section) {
+  const labels = new Map(SECTIONS);
   return (
-    <s-scroll-box overflow="auto" paddingBlock="small-200">
-      <s-stack direction="inline" gap="small-100">
-        {SECTIONS.map(([key, label]) => (
-          <s-button
-            key={key}
-            href={`/app/products/${productId}?section=${key}`}
-            variant={active === key ? "primary" : "tertiary"}
-            tone="neutral"
-          >
-            {label}
-          </s-button>
-        ))}
-      </s-stack>
-    </s-scroll-box>
+    <nav className="c3d-admin-nav" aria-label="Product workspace">
+      {SECTION_GROUPS.map((group) => (
+        <div className="c3d-admin-nav-group" key={group.label}>
+          <div className="c3d-admin-nav-label">{group.label}</div>
+          {group.items.map((key) => (
+            <a
+              key={key}
+              href={`/app/products/${productId}?section=${key}`}
+              className={`c3d-admin-nav-item${active === key ? " is-active" : ""}`}
+              aria-current={active === key ? "page" : undefined}
+            >
+              <span>{labels.get(key as Section)}</span>
+              {active === key && <span className="c3d-admin-nav-marker" />}
+            </a>
+          ))}
+        </div>
+      ))}
+    </nav>
   );
 }
 
@@ -382,6 +471,38 @@ export default function ProductWorkspace() {
   const components = flattenComponents(graph.components);
   const basePrice =
     graph.pricing.base.type === "literal" ? graph.pricing.base.value : 0;
+  const sectionMeta = SECTION_DETAILS[data.section];
+  const readiness = [
+    {
+      label: "3D model",
+      ready: Boolean(graph.model.sourceUrl),
+      href: `/app/products/${data.product.id}?section=3d`,
+    },
+    {
+      label: "Components",
+      ready: components.length > 0,
+      href: `/app/products/${data.product.id}?section=components`,
+    },
+    {
+      label: "Options",
+      ready: graph.attributes.length > 0,
+      href: `/app/products/${data.product.id}?section=options`,
+    },
+    {
+      label: "Pricing",
+      ready: basePrice > 0 || graph.pricing.rules.length > 0,
+      href: `/app/products/${data.product.id}?section=pricing`,
+    },
+    {
+      label: "QA",
+      ready: data.qa.valid,
+      href: `/app/products/${data.product.id}?section=health`,
+    },
+  ];
+  const readinessComplete = readiness.filter((item) => item.ready).length;
+  const readinessPercent = Math.round(
+    (readinessComplete / readiness.length) * 100,
+  );
 
   return (
     <s-page heading={data.product.title}>
@@ -432,828 +553,1043 @@ export default function ProductWorkspace() {
         </s-section>
       )}
 
-      <s-section>
-        <s-grid gridTemplateColumns="1fr auto" gap="base" alignItems="center">
-          <s-stack direction="inline" gap="small-100" alignItems="center">
-            <s-badge tone={data.qa.valid ? "success" : "warning"}>
-              {data.qa.score}/100 health
-            </s-badge>
-            <s-badge>{countComponents(graph.components)} components</s-badge>
-            <s-badge>{graph.attributes.length} options</s-badge>
-            <s-badge>{graph.rules.length} rules</s-badge>
-          </s-stack>
-          <s-text color="subdued">
-            Saved {new Date(data.draft.updatedAt).toLocaleString()}
-          </s-text>
-        </s-grid>
-        {nav(data.product.id, data.section)}
-      </s-section>
+      <div className="c3d-admin-shell">
+        <aside className="c3d-admin-sidebar">
+          <div className="c3d-admin-sidebar-head">
+            <div className="c3d-admin-eyebrow">Product configurator</div>
+            <div className="c3d-admin-product-name">{data.product.title}</div>
+            <div className="c3d-admin-product-meta">
+              Draft v{data.draft.versionNumber}
+              <span>·</span>
+              {data.product.activeVersionId ? "Live" : "Unpublished"}
+            </div>
+          </div>
+          {nav(data.product.id, data.section)}
+          <div className="c3d-admin-sidebar-foot">
+            <div className="c3d-admin-health-row">
+              <span
+                className={`c3d-admin-status-dot ${data.qa.valid ? "is-good" : "is-warning"}`}
+              />
+              <span>Health {data.qa.score}/100</span>
+            </div>
+            <div className="c3d-admin-saved">
+              Saved {new Date(data.draft.updatedAt).toLocaleString()}
+            </div>
+          </div>
+        </aside>
 
-      {data.section === "overview" && (
-        <>
-          <s-section heading="Product overview">
-            <s-grid gridTemplateColumns="repeat(4, minmax(0,1fr))" gap="base">
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-grid gap="small-100">
-                  <s-text color="subdued">Lifecycle</s-text>
-                  <s-heading>Draft v{data.draft.versionNumber}</s-heading>
-                  <s-badge
-                    tone={data.product.activeVersionId ? "success" : "info"}
-                  >
+        <main className="c3d-admin-main">
+          <div className="c3d-admin-pagehead">
+            <div>
+              <div className="c3d-admin-eyebrow">Product workspace</div>
+              <h2>{sectionMeta.title}</h2>
+              <p>{sectionMeta.description}</p>
+            </div>
+            <div className="c3d-admin-pagehead-status">
+              <span
+                className={`c3d-admin-pill ${data.qa.valid ? "is-success" : "is-warning"}`}
+              >
+                {data.qa.valid ? "Publishable" : "Needs attention"}
+              </span>
+              <span className="c3d-admin-pill">
+                {countComponents(graph.components)} components
+              </span>
+              <span className="c3d-admin-pill">
+                {graph.attributes.length} options
+              </span>
+              <span className="c3d-admin-pill">{graph.rules.length} rules</span>
+            </div>
+          </div>
+
+          {data.section === "overview" && (
+            <div className="c3d-dashboard-stack">
+              <div className="c3d-kpi-grid">
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Lifecycle</div>
+                  <div className="c3d-kpi-value">
+                    Draft v{data.draft.versionNumber}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    <span
+                      className={`c3d-admin-status-dot ${data.product.activeVersionId ? "is-good" : "is-neutral"}`}
+                    />
                     {data.product.activeVersionId
-                      ? "Production live"
-                      : "Not published"}
-                  </s-badge>
-                </s-grid>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-grid gap="small-100">
-                  <s-text color="subdued">Model</s-text>
-                  <s-heading>
+                      ? "Production is live"
+                      : "Not published yet"}
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">3D model</div>
+                  <div className="c3d-kpi-value">
                     {graph.model.report?.meshes ?? graph.components.length}{" "}
                     parts
-                  </s-heading>
-                  <s-text color="subdued">
-                    {graph.model.originalFilename ?? "No filename"}
-                  </s-text>
-                </s-grid>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-grid gap="small-100">
-                  <s-text color="subdued">Pricing</s-text>
-                  <s-heading>
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    {graph.model.originalFilename ?? "No model attached"}
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Base price</div>
+                  <div className="c3d-kpi-value">
                     {new Intl.NumberFormat(undefined, {
                       style: "currency",
                       currency: graph.pricing.currency,
                     }).format(basePrice)}
-                  </s-heading>
-                  <s-text color="subdued">
-                    {graph.pricing.rules.length} pricing rules
-                  </s-text>
-                </s-grid>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-grid gap="small-100">
-                  <s-text color="subdued">QA</s-text>
-                  <s-heading>{data.qa.score}/100</s-heading>
-                  <s-text color="subdued">
-                    {data.qa.issues.length} findings
-                  </s-text>
-                </s-grid>
-              </s-box>
-            </s-grid>
-          </s-section>
-          <s-section heading="Product identity">
-            <Form method="post">
-              <input type="hidden" name="intent" value="update-overview" />
-              <s-grid
-                gridTemplateColumns="1fr 240px auto"
-                gap="base"
-                alignItems="end"
-              >
-                <s-text-field
-                  name="name"
-                  label="Workspace name"
-                  value={graph.product.name}
-                />
-                <s-select
-                  name="unitSystem"
-                  label="Unit system"
-                  value={graph.product.unitSystem}
-                >
-                  <s-option value="metric">Metric</s-option>
-                  <s-option value="imperial">Imperial</s-option>
-                </s-select>
-                <s-button type="submit" variant="primary">
-                  Save
-                </s-button>
-              </s-grid>
-            </Form>
-          </s-section>
-        </>
-      )}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    {graph.pricing.rules.length} dynamic pricing rules
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Configuration health</div>
+                  <div className="c3d-kpi-value">{data.qa.score}/100</div>
+                  <div className="c3d-kpi-meta">
+                    <span
+                      className={`c3d-admin-status-dot ${data.qa.valid ? "is-good" : "is-warning"}`}
+                    />
+                    {data.qa.issues.length
+                      ? `${data.qa.issues.length} findings`
+                      : "No blockers detected"}
+                  </div>
+                </div>
+              </div>
 
-      {data.section === "builder" && (
-        <s-section heading="Builder">
-          <s-grid gridTemplateColumns="repeat(3,minmax(0,1fr))" gap="base">
-            {[
-              ["1", "Model", "Import and inspect GLB/GLTF"],
-              ["2", "Components", "Group meshes into product structure"],
-              ["3", "Materials", "Assign reusable PBR materials"],
-              ["4", "Options", "Expose customer choices"],
-              [
-                "5",
-                "Rules + pricing",
-                "Encode compatibility and commercial logic",
-              ],
-              ["6", "QA + publish", "Validate and release safely"],
-            ].map(([step, title, detail]) => (
-              <s-box
-                key={step}
-                padding="base"
-                border="base"
-                borderRadius="base"
-              >
-                <s-grid gap="small-100">
-                  <s-badge>{step}</s-badge>
-                  <s-text type="strong">{title}</s-text>
-                  <s-text color="subdued">{detail}</s-text>
-                </s-grid>
-              </s-box>
-            ))}
-          </s-grid>
-        </s-section>
-      )}
-
-      {data.section === "3d" && (
-        <>
-          <s-section heading="Model health">
-            {graph.model.sourceUrl ? (
-              graph.model.report ? (
-                <s-grid gap="base">
-                  <s-grid
-                    gridTemplateColumns="repeat(4,minmax(0,1fr))"
-                    gap="base"
-                  >
-                    {[
-                      ["Meshes", graph.model.report.meshes.toLocaleString()],
-                      ["Triangles", graph.model.report.triangles.toLocaleString()],
-                      [
-                        "Vertices",
-                        graph.model.report.vertices?.toLocaleString() ?? "—",
-                      ],
-                      ["Materials", graph.model.report.materials.toLocaleString()],
-                      [
-                        "Textures",
-                        graph.model.report.textures?.toLocaleString() ?? "—",
-                      ],
-                      [
-                        "Draw calls",
-                        graph.model.report.drawCalls?.toLocaleString() ?? "—",
-                      ],
-                      ["Animations", graph.model.report.animations.toLocaleString()],
-                      [
-                        "Largest texture",
-                        graph.model.report.maxTextureSize
-                          ? `${graph.model.report.maxTextureSize}px`
-                          : "—",
-                      ],
-                    ].map(([label, value]) => (
-                      <s-box
-                        key={label}
-                        padding="base"
-                        background="subdued"
-                        borderRadius="base"
+              <div className="c3d-overview-grid">
+                <s-section heading="Setup readiness">
+                  <div className="c3d-readiness">
+                    <div className="c3d-readiness-head">
+                      <div>
+                        <div className="c3d-readiness-score">
+                          {readinessPercent}%
+                        </div>
+                        <div className="c3d-readiness-caption">
+                          {readinessComplete} of {readiness.length} essentials
+                          ready
+                        </div>
+                      </div>
+                      <a
+                        className="c3d-text-link"
+                        href={`/app/products/${data.product.id}?section=health`}
                       >
-                        <s-text color="subdued">{label}</s-text>
-                        <s-heading>{value}</s-heading>
-                      </s-box>
-                    ))}
-                  </s-grid>
-
-                  <s-grid
-                    gridTemplateColumns="repeat(3,minmax(0,1fr))"
-                    gap="base"
-                  >
-                    <s-box padding="base" border="base" borderRadius="base">
-                      <s-text color="subdued">File size</s-text>
-                      <s-text type="strong">
-                        {graph.model.report.fileSizeBytes
-                          ? `${(graph.model.report.fileSizeBytes / 1024 / 1024).toFixed(2)} MB`
-                          : "—"}
-                      </s-text>
-                    </s-box>
-                    <s-box padding="base" border="base" borderRadius="base">
-                      <s-text color="subdued">UV coverage</s-text>
-                      <s-text type="strong">
-                        {graph.model.report.hasUv === undefined
-                          ? "—"
-                          : graph.model.report.hasUv
-                            ? "UVs detected"
-                            : "Missing UVs"}
-                      </s-text>
-                    </s-box>
-                    <s-box padding="base" border="base" borderRadius="base">
-                      <s-text color="subdued">Dimensions</s-text>
-                      <s-text type="strong">
-                        {graph.model.report.dimensions
-                          ? `${graph.model.report.dimensions.width.toFixed(2)} × ${graph.model.report.dimensions.height.toFixed(2)} × ${graph.model.report.dimensions.depth.toFixed(2)} ${graph.model.report.dimensions.unit ?? "m"}`
-                          : "—"}
-                      </s-text>
-                    </s-box>
-                  </s-grid>
-
-                  {(graph.model.report.warnings?.length ?? 0) > 0 && (
-                    <s-grid gap="small-200">
-                      {graph.model.report.warnings?.map((warning) => (
-                        <s-banner key={warning} tone="warning">
-                          <s-paragraph>{warning}</s-paragraph>
-                        </s-banner>
+                        Open health →
+                      </a>
+                    </div>
+                    <div
+                      className="c3d-progress-track"
+                      aria-label={`${readinessPercent}% setup complete`}
+                    >
+                      <div
+                        className="c3d-progress-value"
+                        style={{ width: `${readinessPercent}%` }}
+                      />
+                    </div>
+                    <div className="c3d-readiness-list">
+                      {readiness.map((item) => (
+                        <a
+                          key={item.label}
+                          href={item.href}
+                          className="c3d-readiness-item"
+                        >
+                          <span
+                            className={`c3d-admin-status-dot ${item.ready ? "is-good" : "is-neutral"}`}
+                          />
+                          <span>{item.label}</span>
+                          <span className="c3d-readiness-state">
+                            {item.ready ? "Ready" : "Set up"}
+                          </span>
+                        </a>
                       ))}
-                    </s-grid>
-                  )}
-                </s-grid>
-              ) : (
-                <s-banner tone="info">
-                  <s-paragraph>
-                    This model is linked, but it has not been analyzed yet. Open
-                    3D Studio and publish once to persist its model-health report.
-                  </s-paragraph>
-                  <s-button
-                    href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
-                    variant="primary"
-                  >
-                    Analyze in 3D Studio
-                  </s-button>
-                </s-banner>
-              )
-            ) : (
-              <s-banner tone="info">
-                <s-paragraph>
-                  No model is linked to the product graph yet. Use 3D Studio to
-                  upload a GLB, analyze it, and persist the report to this draft.
-                </s-paragraph>
-                <s-button
-                  href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
-                  variant="primary"
-                >
-                  Open 3D Studio
-                </s-button>
-              </s-banner>
-            )}
-          </s-section>
+                    </div>
+                  </div>
+                </s-section>
 
-          {graph.model.report && (
-            <s-section heading="Analysis suggestions">
-              <s-stack gap="base">
-                <s-banner tone="info">
-                  <s-paragraph>
-                    Suggestions are deterministic and review-only. Nothing here
-                    mutates the draft until a merchant explicitly applies it.
-                  </s-paragraph>
-                </s-banner>
-                {graph.model.report.suggestions?.length ? (
+                <s-section heading="Quick actions">
+                  <div className="c3d-quick-actions">
+                    <a
+                      className="c3d-quick-action"
+                      href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
+                    >
+                      <strong>Open 3D Studio</strong>
+                      <span>
+                        Upload, inspect, and analyze the product model.
+                      </span>
+                    </a>
+                    <a
+                      className="c3d-quick-action"
+                      href={`/app/products/${data.product.id}?section=options`}
+                    >
+                      <strong>Manage options</strong>
+                      <span>Control what customers can customize.</span>
+                    </a>
+                    <a
+                      className="c3d-quick-action"
+                      href={`/app/products/${data.product.id}?section=pricing`}
+                    >
+                      <strong>Review pricing</strong>
+                      <span>Check base price and dynamic adjustments.</span>
+                    </a>
+                    <a
+                      className="c3d-quick-action"
+                      href="/demo"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <strong>Preview storefront</strong>
+                      <span>Open the public runtime experience.</span>
+                    </a>
+                  </div>
+                </s-section>
+              </div>
+
+              <s-section heading="Product identity">
+                <Form method="post">
+                  <input type="hidden" name="intent" value="update-overview" />
+                  <s-grid
+                    gridTemplateColumns="minmax(0,1fr) 240px auto"
+                    gap="base"
+                    alignItems="end"
+                  >
+                    <s-text-field
+                      name="name"
+                      label="Workspace name"
+                      value={graph.product.name}
+                    />
+                    <s-select
+                      name="unitSystem"
+                      label="Unit system"
+                      value={graph.product.unitSystem}
+                    >
+                      <s-option value="metric">Metric</s-option>
+                      <s-option value="imperial">Imperial</s-option>
+                    </s-select>
+                    <s-button type="submit" variant="primary">
+                      Save changes
+                    </s-button>
+                  </s-grid>
+                </Form>
+              </s-section>
+
+              {data.qa.issues.length > 0 && (
+                <s-section heading="Needs attention">
+                  <div className="c3d-attention-list">
+                    {data.qa.issues.slice(0, 4).map((issue) => (
+                      <a
+                        key={issue.id}
+                        href={`/app/products/${data.product.id}?section=health`}
+                        className="c3d-attention-item"
+                      >
+                        <span
+                          className={`c3d-admin-status-dot ${issue.severity === "error" ? "is-danger" : "is-warning"}`}
+                        />
+                        <span>
+                          <strong>{issue.message}</strong>
+                          {issue.fix && <small>{issue.fix}</small>}
+                        </span>
+                        <span>Review →</span>
+                      </a>
+                    ))}
+                  </div>
+                </s-section>
+              )}
+            </div>
+          )}
+
+          {data.section === "builder" && (
+            <s-section heading="Builder">
+              <s-grid gridTemplateColumns="repeat(3,minmax(0,1fr))" gap="base">
+                {[
+                  ["1", "Model", "Import and inspect GLB/GLTF"],
+                  ["2", "Components", "Group meshes into product structure"],
+                  ["3", "Materials", "Assign reusable PBR materials"],
+                  ["4", "Options", "Expose customer choices"],
+                  [
+                    "5",
+                    "Rules + pricing",
+                    "Encode compatibility and commercial logic",
+                  ],
+                  ["6", "QA + publish", "Validate and release safely"],
+                ].map(([step, title, detail]) => (
+                  <s-box
+                    key={step}
+                    padding="base"
+                    border="base"
+                    borderRadius="base"
+                  >
+                    <s-grid gap="small-100">
+                      <s-badge>{step}</s-badge>
+                      <s-text type="strong">{title}</s-text>
+                      <s-text color="subdued">{detail}</s-text>
+                    </s-grid>
+                  </s-box>
+                ))}
+              </s-grid>
+            </s-section>
+          )}
+
+          {data.section === "3d" && (
+            <>
+              <s-section heading="Model health">
+                {graph.model.sourceUrl ? (
+                  graph.model.report ? (
+                    <s-grid gap="base">
+                      <s-grid
+                        gridTemplateColumns="repeat(4,minmax(0,1fr))"
+                        gap="base"
+                      >
+                        {[
+                          [
+                            "Meshes",
+                            graph.model.report.meshes.toLocaleString(),
+                          ],
+                          [
+                            "Triangles",
+                            graph.model.report.triangles.toLocaleString(),
+                          ],
+                          [
+                            "Vertices",
+                            graph.model.report.vertices?.toLocaleString() ??
+                              "—",
+                          ],
+                          [
+                            "Materials",
+                            graph.model.report.materials.toLocaleString(),
+                          ],
+                          [
+                            "Textures",
+                            graph.model.report.textures?.toLocaleString() ??
+                              "—",
+                          ],
+                          [
+                            "Draw calls",
+                            graph.model.report.drawCalls?.toLocaleString() ??
+                              "—",
+                          ],
+                          [
+                            "Animations",
+                            graph.model.report.animations.toLocaleString(),
+                          ],
+                          [
+                            "Largest texture",
+                            graph.model.report.maxTextureSize
+                              ? `${graph.model.report.maxTextureSize}px`
+                              : "—",
+                          ],
+                        ].map(([label, value]) => (
+                          <s-box
+                            key={label}
+                            padding="base"
+                            background="subdued"
+                            borderRadius="base"
+                          >
+                            <s-text color="subdued">{label}</s-text>
+                            <s-heading>{value}</s-heading>
+                          </s-box>
+                        ))}
+                      </s-grid>
+
+                      <s-grid
+                        gridTemplateColumns="repeat(3,minmax(0,1fr))"
+                        gap="base"
+                      >
+                        <s-box padding="base" border="base" borderRadius="base">
+                          <s-text color="subdued">File size</s-text>
+                          <s-text type="strong">
+                            {graph.model.report.fileSizeBytes
+                              ? `${(graph.model.report.fileSizeBytes / 1024 / 1024).toFixed(2)} MB`
+                              : "—"}
+                          </s-text>
+                        </s-box>
+                        <s-box padding="base" border="base" borderRadius="base">
+                          <s-text color="subdued">UV coverage</s-text>
+                          <s-text type="strong">
+                            {graph.model.report.hasUv === undefined
+                              ? "—"
+                              : graph.model.report.hasUv
+                                ? "UVs detected"
+                                : "Missing UVs"}
+                          </s-text>
+                        </s-box>
+                        <s-box padding="base" border="base" borderRadius="base">
+                          <s-text color="subdued">Dimensions</s-text>
+                          <s-text type="strong">
+                            {graph.model.report.dimensions
+                              ? `${graph.model.report.dimensions.width.toFixed(2)} × ${graph.model.report.dimensions.height.toFixed(2)} × ${graph.model.report.dimensions.depth.toFixed(2)} ${graph.model.report.dimensions.unit ?? "m"}`
+                              : "—"}
+                          </s-text>
+                        </s-box>
+                      </s-grid>
+
+                      {(graph.model.report.warnings?.length ?? 0) > 0 && (
+                        <s-grid gap="small-200">
+                          {graph.model.report.warnings?.map((warning) => (
+                            <s-banner key={warning} tone="warning">
+                              <s-paragraph>{warning}</s-paragraph>
+                            </s-banner>
+                          ))}
+                        </s-grid>
+                      )}
+                    </s-grid>
+                  ) : (
+                    <s-banner tone="info">
+                      <s-paragraph>
+                        This model is linked, but it has not been analyzed yet.
+                        Open 3D Studio and publish once to persist its
+                        model-health report.
+                      </s-paragraph>
+                      <s-button
+                        href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
+                        variant="primary"
+                      >
+                        Analyze in 3D Studio
+                      </s-button>
+                    </s-banner>
+                  )
+                ) : (
+                  <s-banner tone="info">
+                    <s-paragraph>
+                      No model is linked to the product graph yet. Use 3D Studio
+                      to upload a GLB, analyze it, and persist the report to
+                      this draft.
+                    </s-paragraph>
+                    <s-button
+                      href={`/app?productId=${encodeURIComponent(data.product.shopifyProductId)}`}
+                      variant="primary"
+                    >
+                      Open 3D Studio
+                    </s-button>
+                  </s-banner>
+                )}
+              </s-section>
+
+              {graph.model.report && (
+                <s-section heading="Analysis suggestions">
+                  <s-stack gap="base">
+                    <s-banner tone="info">
+                      <s-paragraph>
+                        Suggestions are deterministic and review-only. Nothing
+                        here mutates the draft until a merchant explicitly
+                        applies it.
+                      </s-paragraph>
+                    </s-banner>
+                    {graph.model.report.suggestions?.length ? (
+                      <s-grid gap="small-200">
+                        {graph.model.report.suggestions
+                          .slice(0, 20)
+                          .map((item) => (
+                            <s-box
+                              key={item.id}
+                              padding="base"
+                              border="base"
+                              borderRadius="base"
+                            >
+                              <s-grid
+                                gridTemplateColumns="1fr auto auto"
+                                gap="base"
+                                alignItems="center"
+                              >
+                                <s-grid gap="small-100">
+                                  <s-text type="strong">{item.title}</s-text>
+                                  <s-text color="subdued">{item.detail}</s-text>
+                                </s-grid>
+                                <s-badge>{item.kind.replace("_", " ")}</s-badge>
+                                <s-badge
+                                  tone={
+                                    item.confidence === "high"
+                                      ? "success"
+                                      : "info"
+                                  }
+                                >
+                                  {item.confidence}
+                                </s-badge>
+                              </s-grid>
+                            </s-box>
+                          ))}
+                      </s-grid>
+                    ) : (
+                      <s-paragraph>
+                        No structural or optimization suggestions were generated
+                        for this model.
+                      </s-paragraph>
+                    )}
+                  </s-stack>
+                </s-section>
+              )}
+            </>
+          )}
+
+          {data.section === "materials" && (
+            <>
+              <s-section heading="Reusable material library">
+                <Form method="post">
+                  <input type="hidden" name="intent" value="create-material" />
+                  <s-grid
+                    gridTemplateColumns="1fr 180px 140px auto"
+                    gap="base"
+                    alignItems="end"
+                  >
+                    <s-text-field
+                      name="name"
+                      label="Material name"
+                      placeholder="Anthracite RAL 7016"
+                    />
+                    <s-text-field
+                      name="category"
+                      label="Category"
+                      value="Custom"
+                    />
+                    <s-color-field
+                      name="swatch"
+                      label="Swatch"
+                      value="#808080"
+                    />
+                    <s-button type="submit" variant="primary">
+                      Add material
+                    </s-button>
+                  </s-grid>
+                </Form>
+                <s-box paddingBlockStart="base">
+                  <s-stack direction="inline" gap="small-100">
+                    {data.materials.slice(0, 24).map((material) => (
+                      <s-badge key={material.id}>
+                        {material.category} · {material.name}
+                      </s-badge>
+                    ))}
+                  </s-stack>
+                </s-box>
+              </s-section>
+              <s-section heading="Material slots">
+                {graph.materialSlots.length ? (
                   <s-grid gap="small-200">
-                    {graph.model.report.suggestions.slice(0, 20).map((item) => (
+                    {graph.materialSlots.map((slot) => (
                       <s-box
-                        key={item.id}
+                        key={slot.id}
                         padding="base"
                         border="base"
                         borderRadius="base"
                       >
-                        <s-grid
-                          gridTemplateColumns="1fr auto auto"
-                          gap="base"
-                          alignItems="center"
-                        >
-                          <s-grid gap="small-100">
-                            <s-text type="strong">{item.title}</s-text>
-                            <s-text color="subdued">{item.detail}</s-text>
-                          </s-grid>
-                          <s-badge>{item.kind.replace("_", " ")}</s-badge>
-                          <s-badge
-                            tone={
-                              item.confidence === "high" ? "success" : "info"
-                            }
-                          >
-                            {item.confidence}
-                          </s-badge>
+                        <s-grid gridTemplateColumns="1fr auto" gap="base">
+                          <s-text type="strong">{slot.name}</s-text>
+                          <s-badge>{slot.meshRefs.length} meshes</s-badge>
                         </s-grid>
                       </s-box>
                     ))}
                   </s-grid>
                 ) : (
                   <s-paragraph>
-                    No structural or optimization suggestions were generated for
-                    this model.
+                    No material slots yet. Model analysis can create these from
+                    shared materials.
                   </s-paragraph>
+                )}
+              </s-section>
+            </>
+          )}
+
+          {data.section === "components" && (
+            <s-section heading="Component tree">
+              {components.length ? (
+                <s-table>
+                  <s-table-header-row>
+                    <s-table-header>Component</s-table-header>
+                    <s-table-header>Kind</s-table-header>
+                    <s-table-header>Meshes</s-table-header>
+                    <s-table-header>SKU</s-table-header>
+                  </s-table-header-row>
+                  <s-table-body>
+                    {components.map((component) => (
+                      <s-table-row key={component.id}>
+                        <s-table-cell>{`${"— ".repeat(component.depth)}${component.name}`}</s-table-cell>
+                        <s-table-cell>{component.kind}</s-table-cell>
+                        <s-table-cell>
+                          {component.meshRefs.join(", ") || "—"}
+                        </s-table-cell>
+                        <s-table-cell>{component.sku ?? "—"}</s-table-cell>
+                      </s-table-row>
+                    ))}
+                  </s-table-body>
+                </s-table>
+              ) : (
+                <s-paragraph>No components yet.</s-paragraph>
+              )}
+            </s-section>
+          )}
+
+          {data.section === "options" && (
+            <s-section heading="Product options">
+              <Form method="post">
+                <input type="hidden" name="intent" value="add-option" />
+                <s-grid
+                  gridTemplateColumns="1fr 220px auto"
+                  gap="base"
+                  alignItems="end"
+                >
+                  <s-text-field
+                    name="label"
+                    label="Option label"
+                    placeholder="Frame color"
+                  />
+                  <s-select name="optionType" label="Type" value="buttons">
+                    <s-option value="color">Color</s-option>
+                    <s-option value="material">Material</s-option>
+                    <s-option value="component">Component</s-option>
+                    <s-option value="buttons">Buttons</s-option>
+                    <s-option value="dropdown">Dropdown</s-option>
+                    <s-option value="text">Text</s-option>
+                    <s-option value="number">Number</s-option>
+                    <s-option value="dimensions">Dimensions</s-option>
+                    <s-option value="checkbox">Checkbox</s-option>
+                    <s-option value="multi_select">Multi-select</s-option>
+                    <s-option value="file_upload">File upload</s-option>
+                  </s-select>
+                  <s-button type="submit" variant="primary">
+                    Add option
+                  </s-button>
+                </s-grid>
+              </Form>
+              <s-box paddingBlockStart="base">
+                <s-grid gap="small-200">
+                  {graph.attributes.map((option) => (
+                    <s-box
+                      key={option.id}
+                      padding="base"
+                      border="base"
+                      borderRadius="base"
+                    >
+                      <s-grid
+                        gridTemplateColumns="1fr auto auto"
+                        gap="base"
+                        alignItems="center"
+                      >
+                        <s-grid gap="small-100">
+                          <s-text type="strong">{option.label}</s-text>
+                          <s-text color="subdued">{option.path}</s-text>
+                        </s-grid>
+                        <s-badge>{option.type}</s-badge>
+                        <Form method="post">
+                          <input
+                            type="hidden"
+                            name="intent"
+                            value="delete-option"
+                          />
+                          <input
+                            type="hidden"
+                            name="optionId"
+                            value={option.id}
+                          />
+                          <s-button
+                            type="submit"
+                            variant="tertiary"
+                            tone="critical"
+                          >
+                            Remove
+                          </s-button>
+                        </Form>
+                      </s-grid>
+                    </s-box>
+                  ))}
+                </s-grid>
+              </s-box>
+            </s-section>
+          )}
+
+          {data.section === "rules" && (
+            <s-section heading="Rule engine">
+              <Form method="post">
+                <input type="hidden" name="intent" value="add-rule" />
+                <s-grid gap="base">
+                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                    <s-text-field
+                      name="name"
+                      label="Rule name"
+                      placeholder="Large louvered roof needs support"
+                    />
+                    <s-text-field
+                      name="field"
+                      label="Field path"
+                      placeholder="dimensions.width"
+                    />
+                  </s-grid>
+                  <s-grid
+                    gridTemplateColumns="160px 1fr 190px 1fr 160px"
+                    gap="base"
+                    alignItems="end"
+                  >
+                    <s-select name="operator" label="Operator" value="gt">
+                      <s-option value="eq">=</s-option>
+                      <s-option value="neq">≠</s-option>
+                      <s-option value="gt">&gt;</s-option>
+                      <s-option value="gte">≥</s-option>
+                      <s-option value="lt">&lt;</s-option>
+                      <s-option value="lte">≤</s-option>
+                      <s-option value="truthy">Truthy</s-option>
+                      <s-option value="falsy">Falsy</s-option>
+                    </s-select>
+                    <s-text-field
+                      name="value"
+                      label="Value"
+                      placeholder="4000"
+                    />
+                    <s-select name="actionType" label="Then" value="require">
+                      <s-option value="show">Show</s-option>
+                      <s-option value="hide">Hide</s-option>
+                      <s-option value="enable">Enable</s-option>
+                      <s-option value="disable">Disable</s-option>
+                      <s-option value="require">Require</s-option>
+                      <s-option value="price_adjustment">Add price</s-option>
+                    </s-select>
+                    <s-text-field
+                      name="target"
+                      label="Target"
+                      placeholder="center-support"
+                    />
+                    <s-number-field
+                      name="amount"
+                      label="Price amount"
+                      value="0"
+                    />
+                  </s-grid>
+                  <s-button type="submit" variant="primary">
+                    Create rule
+                  </s-button>
+                </s-grid>
+              </Form>
+              <s-box paddingBlockStart="base">
+                <s-grid gap="small-200">
+                  {graph.rules.map((rule) => (
+                    <s-box
+                      key={rule.id}
+                      padding="base"
+                      border="base"
+                      borderRadius="base"
+                    >
+                      <s-grid
+                        gridTemplateColumns="1fr auto auto"
+                        gap="base"
+                        alignItems="center"
+                      >
+                        <s-grid gap="small-100">
+                          <s-text type="strong">{rule.name}</s-text>
+                          <s-text color="subdued">
+                            {rule.when.conditions.length} condition(s) ·{" "}
+                            {rule.actions.length} action(s)
+                          </s-text>
+                        </s-grid>
+                        <s-badge tone={rule.enabled ? "success" : "info"}>
+                          {rule.enabled ? "Enabled" : "Disabled"}
+                        </s-badge>
+                        <Form method="post">
+                          <input
+                            type="hidden"
+                            name="intent"
+                            value="delete-rule"
+                          />
+                          <input type="hidden" name="ruleId" value={rule.id} />
+                          <s-button
+                            type="submit"
+                            variant="tertiary"
+                            tone="critical"
+                          >
+                            Remove
+                          </s-button>
+                        </Form>
+                      </s-grid>
+                    </s-box>
+                  ))}
+                </s-grid>
+              </s-box>
+            </s-section>
+          )}
+
+          {data.section === "pricing" && (
+            <s-section heading="Pricing engine">
+              <Form method="post">
+                <input type="hidden" name="intent" value="update-base-price" />
+                <s-grid
+                  gridTemplateColumns="260px auto"
+                  gap="base"
+                  alignItems="end"
+                >
+                  <s-number-field
+                    name="basePrice"
+                    label={`Base price (${graph.pricing.currency})`}
+                    value={String(basePrice)}
+                    min={0}
+                    step={0.01}
+                  />
+                  <s-button type="submit" variant="primary">
+                    Save base price
+                  </s-button>
+                </s-grid>
+              </Form>
+              <s-box paddingBlockStart="base">
+                <s-banner tone="info">
+                  <s-paragraph>
+                    Pricing expressions are stored as a safe AST (not eval
+                    strings), so dimensions, area, volume, lookup tables and
+                    AI-generated formulas can be validated before publish.
+                  </s-paragraph>
+                </s-banner>
+              </s-box>
+              <s-box paddingBlockStart="base">
+                <s-grid gap="small-200">
+                  {graph.pricing.rules.map((rule) => (
+                    <s-box
+                      key={rule.id}
+                      padding="base"
+                      border="base"
+                      borderRadius="base"
+                    >
+                      <s-grid gridTemplateColumns="1fr auto">
+                        <s-text type="strong">{rule.name}</s-text>
+                        <s-badge>{rule.mode}</s-badge>
+                      </s-grid>
+                    </s-box>
+                  ))}
+                </s-grid>
+              </s-box>
+            </s-section>
+          )}
+
+          {data.section === "commerce" && (
+            <s-section heading="Shopify commerce mappings">
+              <s-stack gap="base">
+                <s-banner tone="success">
+                  <s-paragraph>
+                    Product graph is linked to {data.product.shopifyProductId}.
+                    Production publish writes a compact authoritative commerce
+                    snapshot for Shopify Functions.
+                  </s-paragraph>
+                </s-banner>
+                <s-grid
+                  gridTemplateColumns="repeat(3,minmax(0,1fr))"
+                  gap="base"
+                >
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">Variant mappings</s-text>
+                    <s-heading>
+                      {graph.commerce.variantMappings.length}
+                    </s-heading>
+                  </s-box>
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">Markets</s-text>
+                    <s-heading>
+                      {graph.commerce.marketAware ? "Ready" : "Off"}
+                    </s-heading>
+                  </s-box>
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">B2B</s-text>
+                    <s-heading>
+                      {graph.commerce.b2bAware ? "Ready" : "Planned"}
+                    </s-heading>
+                  </s-box>
+                </s-grid>
+              </s-stack>
+            </s-section>
+          )}
+
+          {data.section === "production" && (
+            <s-section heading="Production">
+              <s-stack gap="base">
+                <s-paragraph>
+                  BOM rules and manufacturing metadata live in the same product
+                  graph, so production output can be generated from the exact
+                  purchased configuration.
+                </s-paragraph>
+                {graph.production.bomRules.length ? (
+                  <s-grid gap="small-200">
+                    {graph.production.bomRules.map((rule) => (
+                      <s-box
+                        key={rule.id}
+                        padding="base"
+                        border="base"
+                        borderRadius="base"
+                      >
+                        <s-text type="strong">{rule.label}</s-text>
+                      </s-box>
+                    ))}
+                  </s-grid>
+                ) : (
+                  <s-banner tone="info">
+                    <s-paragraph>
+                      No BOM rules yet. The schema is ready for quantity
+                      expressions, SKU mapping and conditional production lines.
+                    </s-paragraph>
+                  </s-banner>
                 )}
               </s-stack>
             </s-section>
           )}
-        </>
-      )}
 
-      {data.section === "materials" && (
-        <>
-          <s-section heading="Reusable material library">
-            <Form method="post">
-              <input type="hidden" name="intent" value="create-material" />
-              <s-grid
-                gridTemplateColumns="1fr 180px 140px auto"
-                gap="base"
-                alignItems="end"
-              >
-                <s-text-field
-                  name="name"
-                  label="Material name"
-                  placeholder="Anthracite RAL 7016"
-                />
-                <s-text-field name="category" label="Category" value="Custom" />
-                <s-color-field name="swatch" label="Swatch" value="#808080" />
-                <s-button type="submit" variant="primary">
-                  Add material
-                </s-button>
-              </s-grid>
-            </Form>
-            <s-box paddingBlockStart="base">
-              <s-stack direction="inline" gap="small-100">
-                {data.materials.slice(0, 24).map((material) => (
-                  <s-badge key={material.id}>
-                    {material.category} · {material.name}
-                  </s-badge>
-                ))}
-              </s-stack>
-            </s-box>
-          </s-section>
-          <s-section heading="Material slots">
-            {graph.materialSlots.length ? (
-              <s-grid gap="small-200">
-                {graph.materialSlots.map((slot) => (
-                  <s-box
-                    key={slot.id}
-                    padding="base"
-                    border="base"
-                    borderRadius="base"
-                  >
-                    <s-grid gridTemplateColumns="1fr auto" gap="base">
-                      <s-text type="strong">{slot.name}</s-text>
-                      <s-badge>{slot.meshRefs.length} meshes</s-badge>
-                    </s-grid>
-                  </s-box>
-                ))}
-              </s-grid>
-            ) : (
-              <s-paragraph>
-                No material slots yet. Model analysis can create these from
-                shared materials.
-              </s-paragraph>
-            )}
-          </s-section>
-        </>
-      )}
-
-      {data.section === "components" && (
-        <s-section heading="Component tree">
-          {components.length ? (
-            <s-table>
-              <s-table-header-row>
-                <s-table-header>Component</s-table-header>
-                <s-table-header>Kind</s-table-header>
-                <s-table-header>Meshes</s-table-header>
-                <s-table-header>SKU</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {components.map((component) => (
-                  <s-table-row key={component.id}>
-                    <s-table-cell>{`${"— ".repeat(component.depth)}${component.name}`}</s-table-cell>
-                    <s-table-cell>{component.kind}</s-table-cell>
-                    <s-table-cell>
-                      {component.meshRefs.join(", ") || "—"}
-                    </s-table-cell>
-                    <s-table-cell>{component.sku ?? "—"}</s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
-          ) : (
-            <s-paragraph>No components yet.</s-paragraph>
-          )}
-        </s-section>
-      )}
-
-      {data.section === "options" && (
-        <s-section heading="Product options">
-          <Form method="post">
-            <input type="hidden" name="intent" value="add-option" />
-            <s-grid
-              gridTemplateColumns="1fr 220px auto"
-              gap="base"
-              alignItems="end"
-            >
-              <s-text-field
-                name="label"
-                label="Option label"
-                placeholder="Frame color"
-              />
-              <s-select name="optionType" label="Type" value="buttons">
-                <s-option value="color">Color</s-option>
-                <s-option value="material">Material</s-option>
-                <s-option value="component">Component</s-option>
-                <s-option value="buttons">Buttons</s-option>
-                <s-option value="dropdown">Dropdown</s-option>
-                <s-option value="text">Text</s-option>
-                <s-option value="number">Number</s-option>
-                <s-option value="dimensions">Dimensions</s-option>
-                <s-option value="checkbox">Checkbox</s-option>
-                <s-option value="multi_select">Multi-select</s-option>
-                <s-option value="file_upload">File upload</s-option>
-              </s-select>
-              <s-button type="submit" variant="primary">
-                Add option
-              </s-button>
-            </s-grid>
-          </Form>
-          <s-box paddingBlockStart="base">
-            <s-grid gap="small-200">
-              {graph.attributes.map((option) => (
-                <s-box
-                  key={option.id}
-                  padding="base"
-                  border="base"
-                  borderRadius="base"
-                >
-                  <s-grid
-                    gridTemplateColumns="1fr auto auto"
-                    gap="base"
-                    alignItems="center"
-                  >
-                    <s-grid gap="small-100">
-                      <s-text type="strong">{option.label}</s-text>
-                      <s-text color="subdued">{option.path}</s-text>
-                    </s-grid>
-                    <s-badge>{option.type}</s-badge>
-                    <Form method="post">
-                      <input
-                        type="hidden"
-                        name="intent"
-                        value="delete-option"
-                      />
-                      <input type="hidden" name="optionId" value={option.id} />
-                      <s-button
-                        type="submit"
-                        variant="tertiary"
-                        tone="critical"
-                      >
-                        Remove
-                      </s-button>
-                    </Form>
-                  </s-grid>
-                </s-box>
-              ))}
-            </s-grid>
-          </s-box>
-        </s-section>
-      )}
-
-      {data.section === "rules" && (
-        <s-section heading="Rule engine">
-          <Form method="post">
-            <input type="hidden" name="intent" value="add-rule" />
-            <s-grid gap="base">
-              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                <s-text-field
-                  name="name"
-                  label="Rule name"
-                  placeholder="Large louvered roof needs support"
-                />
-                <s-text-field
-                  name="field"
-                  label="Field path"
-                  placeholder="dimensions.width"
-                />
-              </s-grid>
-              <s-grid
-                gridTemplateColumns="160px 1fr 190px 1fr 160px"
-                gap="base"
-                alignItems="end"
-              >
-                <s-select name="operator" label="Operator" value="gt">
-                  <s-option value="eq">=</s-option>
-                  <s-option value="neq">≠</s-option>
-                  <s-option value="gt">&gt;</s-option>
-                  <s-option value="gte">≥</s-option>
-                  <s-option value="lt">&lt;</s-option>
-                  <s-option value="lte">≤</s-option>
-                  <s-option value="truthy">Truthy</s-option>
-                  <s-option value="falsy">Falsy</s-option>
-                </s-select>
-                <s-text-field name="value" label="Value" placeholder="4000" />
-                <s-select name="actionType" label="Then" value="require">
-                  <s-option value="show">Show</s-option>
-                  <s-option value="hide">Hide</s-option>
-                  <s-option value="enable">Enable</s-option>
-                  <s-option value="disable">Disable</s-option>
-                  <s-option value="require">Require</s-option>
-                  <s-option value="price_adjustment">Add price</s-option>
-                </s-select>
-                <s-text-field
-                  name="target"
-                  label="Target"
-                  placeholder="center-support"
-                />
-                <s-number-field name="amount" label="Price amount" value="0" />
-              </s-grid>
-              <s-button type="submit" variant="primary">
-                Create rule
-              </s-button>
-            </s-grid>
-          </Form>
-          <s-box paddingBlockStart="base">
-            <s-grid gap="small-200">
-              {graph.rules.map((rule) => (
-                <s-box
-                  key={rule.id}
-                  padding="base"
-                  border="base"
-                  borderRadius="base"
-                >
-                  <s-grid
-                    gridTemplateColumns="1fr auto auto"
-                    gap="base"
-                    alignItems="center"
-                  >
-                    <s-grid gap="small-100">
-                      <s-text type="strong">{rule.name}</s-text>
-                      <s-text color="subdued">
-                        {rule.when.conditions.length} condition(s) ·{" "}
-                        {rule.actions.length} action(s)
-                      </s-text>
-                    </s-grid>
-                    <s-badge tone={rule.enabled ? "success" : "info"}>
-                      {rule.enabled ? "Enabled" : "Disabled"}
-                    </s-badge>
-                    <Form method="post">
-                      <input type="hidden" name="intent" value="delete-rule" />
-                      <input type="hidden" name="ruleId" value={rule.id} />
-                      <s-button
-                        type="submit"
-                        variant="tertiary"
-                        tone="critical"
-                      >
-                        Remove
-                      </s-button>
-                    </Form>
-                  </s-grid>
-                </s-box>
-              ))}
-            </s-grid>
-          </s-box>
-        </s-section>
-      )}
-
-      {data.section === "pricing" && (
-        <s-section heading="Pricing engine">
-          <Form method="post">
-            <input type="hidden" name="intent" value="update-base-price" />
-            <s-grid
-              gridTemplateColumns="260px auto"
-              gap="base"
-              alignItems="end"
-            >
-              <s-number-field
-                name="basePrice"
-                label={`Base price (${graph.pricing.currency})`}
-                value={String(basePrice)}
-                min={0}
-                step={0.01}
-              />
-              <s-button type="submit" variant="primary">
-                Save base price
-              </s-button>
-            </s-grid>
-          </Form>
-          <s-box paddingBlockStart="base">
-            <s-banner tone="info">
-              <s-paragraph>
-                Pricing expressions are stored as a safe AST (not eval strings),
-                so dimensions, area, volume, lookup tables and AI-generated
-                formulas can be validated before publish.
-              </s-paragraph>
-            </s-banner>
-          </s-box>
-          <s-box paddingBlockStart="base">
-            <s-grid gap="small-200">
-              {graph.pricing.rules.map((rule) => (
-                <s-box
-                  key={rule.id}
-                  padding="base"
-                  border="base"
-                  borderRadius="base"
-                >
-                  <s-grid gridTemplateColumns="1fr auto">
-                    <s-text type="strong">{rule.name}</s-text>
-                    <s-badge>{rule.mode}</s-badge>
-                  </s-grid>
-                </s-box>
-              ))}
-            </s-grid>
-          </s-box>
-        </s-section>
-      )}
-
-      {data.section === "commerce" && (
-        <s-section heading="Shopify commerce mappings">
-          <s-stack gap="base">
-            <s-banner tone="success">
-              <s-paragraph>
-                Product graph is linked to {data.product.shopifyProductId}.
-                Production publish writes a compact authoritative commerce
-                snapshot for Shopify Functions.
-              </s-paragraph>
-            </s-banner>
-            <s-grid gridTemplateColumns="repeat(3,minmax(0,1fr))" gap="base">
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Variant mappings</s-text>
-                <s-heading>{graph.commerce.variantMappings.length}</s-heading>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">Markets</s-text>
-                <s-heading>
-                  {graph.commerce.marketAware ? "Ready" : "Off"}
-                </s-heading>
-              </s-box>
-              <s-box padding="base" background="subdued" borderRadius="base">
-                <s-text color="subdued">B2B</s-text>
-                <s-heading>
-                  {graph.commerce.b2bAware ? "Ready" : "Planned"}
-                </s-heading>
-              </s-box>
-            </s-grid>
-          </s-stack>
-        </s-section>
-      )}
-
-      {data.section === "production" && (
-        <s-section heading="Production">
-          <s-stack gap="base">
-            <s-paragraph>
-              BOM rules and manufacturing metadata live in the same product
-              graph, so production output can be generated from the exact
-              purchased configuration.
-            </s-paragraph>
-            {graph.production.bomRules.length ? (
-              <s-grid gap="small-200">
-                {graph.production.bomRules.map((rule) => (
-                  <s-box
-                    key={rule.id}
-                    padding="base"
-                    border="base"
-                    borderRadius="base"
-                  >
-                    <s-text type="strong">{rule.label}</s-text>
-                  </s-box>
-                ))}
-              </s-grid>
-            ) : (
+          {data.section === "analytics" && (
+            <s-section heading="Analytics">
               <s-banner tone="info">
                 <s-paragraph>
-                  No BOM rules yet. The schema is ready for quantity
-                  expressions, SKU mapping and conditional production lines.
+                  Event-level analytics architecture is next: configurator open,
+                  option select, completion, add-to-cart, checkout and purchase
+                  — keyed to configuration and product version rather than page
+                  views only.
                 </s-paragraph>
               </s-banner>
-            )}
-          </s-stack>
-        </s-section>
-      )}
+            </s-section>
+          )}
 
-      {data.section === "analytics" && (
-        <s-section heading="Analytics">
-          <s-banner tone="info">
-            <s-paragraph>
-              Event-level analytics architecture is next: configurator open,
-              option select, completion, add-to-cart, checkout and purchase —
-              keyed to configuration and product version rather than page views
-              only.
-            </s-paragraph>
-          </s-banner>
-        </s-section>
-      )}
-
-      {data.section === "health" && (
-        <s-section heading="Configurator health">
-          <s-stack gap="base">
-            <s-grid
-              gridTemplateColumns="auto 1fr"
-              gap="base"
-              alignItems="center"
-            >
-              <s-heading>{data.qa.score}/100</s-heading>
-              <s-badge tone={data.qa.valid ? "success" : "critical"}>
-                {data.qa.valid ? "Publishable" : "Blocked"}
-              </s-badge>
-            </s-grid>
-            {data.qa.issues.length ? (
-              <s-grid gap="small-200">
-                {data.qa.issues.map((issue) => (
-                  <s-banner
-                    key={issue.id}
-                    tone={
-                      issue.severity === "error"
-                        ? "critical"
-                        : issue.severity === "warning"
-                          ? "warning"
-                          : "info"
-                    }
-                  >
-                    <s-paragraph>{issue.message}</s-paragraph>
-                    {issue.fix && (
-                      <s-text color="subdued">Fix: {issue.fix}</s-text>
-                    )}
-                  </s-banner>
-                ))}
-              </s-grid>
-            ) : (
-              <s-banner tone="success">
-                <s-paragraph>No graph integrity issues detected.</s-paragraph>
-              </s-banner>
-            )}
-            <Form method="post">
-              <input type="hidden" name="intent" value="run-qa" />
-              <s-button type="submit" variant="primary">
-                Run QA again
-              </s-button>
-            </Form>
-          </s-stack>
-        </s-section>
-      )}
-
-      {data.section === "settings" && (
-        <>
-          <s-section heading="Experience settings">
-            <Form method="post">
-              <input type="hidden" name="intent" value="update-experience" />
-              <s-grid
-                gridTemplateColumns="240px repeat(3,auto) auto"
-                gap="base"
-                alignItems="end"
-              >
-                <s-select
-                  name="defaultCamera"
-                  label="Default camera"
-                  value={graph.experience.defaultCamera}
+          {data.section === "health" && (
+            <s-section heading="Configurator health">
+              <s-stack gap="base">
+                <s-grid
+                  gridTemplateColumns="auto 1fr"
+                  gap="base"
+                  alignItems="center"
                 >
-                  <s-option value="iso">Isometric</s-option>
-                  <s-option value="front">Front</s-option>
-                  <s-option value="side">Side</s-option>
-                  <s-option value="top">Top</s-option>
-                </s-select>
-                <s-checkbox
-                  name="explode"
-                  label="Explode"
-                  checked={graph.experience.explode}
-                />
-                <s-checkbox
-                  name="dimensions"
-                  label="Dimensions"
-                  checked={graph.experience.dimensions}
-                />
-                <s-checkbox
-                  name="hotspots"
-                  label="Hotspots"
-                  checked={graph.experience.hotspots}
-                />
-                <s-button type="submit" variant="primary">
-                  Save
-                </s-button>
-              </s-grid>
-            </Form>
-          </s-section>
-          <s-section heading="Version history">
-            <s-grid gap="small-200">
-              {data.versions.map((version) => (
-                <s-box
-                  key={version.id}
-                  padding="base"
-                  border="base"
-                  borderRadius="base"
-                >
-                  <s-grid
-                    gridTemplateColumns="1fr auto auto"
-                    gap="base"
-                    alignItems="center"
-                  >
-                    <s-grid gap="small-100">
-                      <s-text type="strong">
-                        v{version.versionNumber} · {version.stage}
-                      </s-text>
-                      <s-text color="subdued">
-                        {version.changeSummary ?? "No summary"}
-                      </s-text>
-                    </s-grid>
-                    {version.publishedAt && (
-                      <s-badge tone="success">Published</s-badge>
-                    )}
-                    {version.stage !== "DRAFT" && (
-                      <Form method="post">
-                        <input type="hidden" name="intent" value="rollback" />
-                        <input
-                          type="hidden"
-                          name="versionId"
-                          value={version.id}
-                        />
-                        <s-button type="submit" variant="tertiary">
-                          Restore as draft
-                        </s-button>
-                      </Form>
-                    )}
+                  <s-heading>{data.qa.score}/100</s-heading>
+                  <s-badge tone={data.qa.valid ? "success" : "critical"}>
+                    {data.qa.valid ? "Publishable" : "Blocked"}
+                  </s-badge>
+                </s-grid>
+                {data.qa.issues.length ? (
+                  <s-grid gap="small-200">
+                    {data.qa.issues.map((issue) => (
+                      <s-banner
+                        key={issue.id}
+                        tone={
+                          issue.severity === "error"
+                            ? "critical"
+                            : issue.severity === "warning"
+                              ? "warning"
+                              : "info"
+                        }
+                      >
+                        <s-paragraph>{issue.message}</s-paragraph>
+                        {issue.fix && (
+                          <s-text color="subdued">Fix: {issue.fix}</s-text>
+                        )}
+                      </s-banner>
+                    ))}
                   </s-grid>
-                </s-box>
-              ))}
-            </s-grid>
-          </s-section>
-        </>
-      )}
+                ) : (
+                  <s-banner tone="success">
+                    <s-paragraph>
+                      No graph integrity issues detected.
+                    </s-paragraph>
+                  </s-banner>
+                )}
+                <Form method="post">
+                  <input type="hidden" name="intent" value="run-qa" />
+                  <s-button type="submit" variant="primary">
+                    Run QA again
+                  </s-button>
+                </Form>
+              </s-stack>
+            </s-section>
+          )}
+
+          {data.section === "settings" && (
+            <>
+              <s-section heading="Experience settings">
+                <Form method="post">
+                  <input
+                    type="hidden"
+                    name="intent"
+                    value="update-experience"
+                  />
+                  <s-grid
+                    gridTemplateColumns="240px repeat(3,auto) auto"
+                    gap="base"
+                    alignItems="end"
+                  >
+                    <s-select
+                      name="defaultCamera"
+                      label="Default camera"
+                      value={graph.experience.defaultCamera}
+                    >
+                      <s-option value="iso">Isometric</s-option>
+                      <s-option value="front">Front</s-option>
+                      <s-option value="side">Side</s-option>
+                      <s-option value="top">Top</s-option>
+                    </s-select>
+                    <s-checkbox
+                      name="explode"
+                      label="Explode"
+                      checked={graph.experience.explode}
+                    />
+                    <s-checkbox
+                      name="dimensions"
+                      label="Dimensions"
+                      checked={graph.experience.dimensions}
+                    />
+                    <s-checkbox
+                      name="hotspots"
+                      label="Hotspots"
+                      checked={graph.experience.hotspots}
+                    />
+                    <s-button type="submit" variant="primary">
+                      Save
+                    </s-button>
+                  </s-grid>
+                </Form>
+              </s-section>
+              <s-section heading="Version history">
+                <s-grid gap="small-200">
+                  {data.versions.map((version) => (
+                    <s-box
+                      key={version.id}
+                      padding="base"
+                      border="base"
+                      borderRadius="base"
+                    >
+                      <s-grid
+                        gridTemplateColumns="1fr auto auto"
+                        gap="base"
+                        alignItems="center"
+                      >
+                        <s-grid gap="small-100">
+                          <s-text type="strong">
+                            v{version.versionNumber} · {version.stage}
+                          </s-text>
+                          <s-text color="subdued">
+                            {version.changeSummary ?? "No summary"}
+                          </s-text>
+                        </s-grid>
+                        {version.publishedAt && (
+                          <s-badge tone="success">Published</s-badge>
+                        )}
+                        {version.stage !== "DRAFT" && (
+                          <Form method="post">
+                            <input
+                              type="hidden"
+                              name="intent"
+                              value="rollback"
+                            />
+                            <input
+                              type="hidden"
+                              name="versionId"
+                              value={version.id}
+                            />
+                            <s-button type="submit" variant="tertiary">
+                              Restore as draft
+                            </s-button>
+                          </Form>
+                        )}
+                      </s-grid>
+                    </s-box>
+                  ))}
+                </s-grid>
+              </s-section>
+            </>
+          )}
+        </main>
+      </div>
     </s-page>
   );
 }
