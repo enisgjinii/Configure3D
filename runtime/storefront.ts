@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import "./storefront.css";
 
 THREE.Cache.enabled = true;
 
@@ -39,11 +40,26 @@ type SelectionState = {
   requires: string | null;
 };
 
-const style = document.createElement("style");
-style.textContent = `
-.c3d{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:18px;margin:20px 0;font-family:inherit;color:inherit}.c3d-view-shell{min-width:0;border:1px solid rgba(0,0,0,.12);border-radius:16px;overflow:hidden;background:#f5f5f3}.c3d-toolbar{min-height:48px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.09);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:rgba(255,255,255,.96)}.c3d-toolbar-group{display:flex;gap:6px;align-items:center}.c3d-tool{min-height:31px;border:1px solid rgba(0,0,0,.14);border-radius:8px;padding:5px 9px;background:#fff;color:#222;font:inherit;font-size:11px;font-weight:700;cursor:pointer}.c3d-tool:hover,.c3d-tool.active{background:#111;color:#fff;border-color:#111}.c3d-view{position:relative;min-height:540px;background:#f5f5f3}.c3d-view canvas{display:block;width:100%;height:100%;min-height:540px}.c3d-view-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(245,245,243,.8);backdrop-filter:blur(5px);font-size:12px;font-weight:700;z-index:4}.c3d-spinner{width:15px;height:15px;border-radius:50%;border:2px solid #c8c8c4;border-top-color:#111;animation:c3dspin .7s linear infinite}@keyframes c3dspin{to{transform:rotate(360deg)}}.c3d-view-stats{position:absolute;left:12px;bottom:12px;display:flex;gap:5px;flex-wrap:wrap;pointer-events:none}.c3d-view-stats span{padding:5px 7px;border-radius:7px;background:rgba(17,17,17,.74);color:#fff;font-size:9px;font-weight:700;backdrop-filter:blur(8px)}.c3d-animation{min-height:48px;border-top:1px solid rgba(0,0,0,.09);display:none;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;background:#fff}.c3d-animation.visible{display:flex}.c3d-animation-label{display:grid;gap:1px}.c3d-animation-label strong{font-size:9px;letter-spacing:.1em;text-transform:uppercase}.c3d-animation-label span{font-size:11px;opacity:.65}.c3d-panel{border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:16px;background:#fff;align-self:start;position:sticky;top:16px}.c3d-panel-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.c3d-panel h3{margin:0 0 4px;font-size:18px}.c3d-muted{font-size:12px;opacity:.62}.c3d-badge{padding:5px 7px;border-radius:999px;background:#eef7f1;color:#247143;font-size:9px;font-weight:800;white-space:nowrap}.c3d-options{display:grid;gap:9px;margin:16px 0;max-height:470px;overflow:auto;padding-right:2px}.c3d-option{border:1px solid rgba(0,0,0,.11);border-radius:11px;padding:10px;transition:border-color .15s ease,box-shadow .15s ease}.c3d-option.selected{border-color:#111;box-shadow:0 0 0 1px #111}.c3d-option-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.c3d-option label{display:flex;align-items:center;gap:8px;min-width:0}.c3d-option-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}.c3d-focus{border:0;background:transparent;font-size:10px;font-weight:700;opacity:.55;cursor:pointer}.c3d-focus:hover{opacity:1}.c3d-option-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}.c3d-color{width:38px;height:31px;padding:2px;border:1px solid rgba(0,0,0,.15);border-radius:7px;background:#fff}.c3d-swatches{display:flex;gap:4px;flex-wrap:wrap}.c3d-swatch{width:18px;height:18px;border:1px solid rgba(0,0,0,.2);border-radius:50%;padding:0;cursor:pointer}.c3d-price{font-size:10px;font-weight:750;white-space:nowrap}.c3d-total{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-top:1px solid rgba(0,0,0,.08);font-weight:700}.c3d-total span:first-child{font-size:12px}.c3d-total [data-total]{font-size:18px}.c3d-actions{display:grid;grid-template-columns:1fr auto;gap:8px}.c3d-button{min-height:46px;border:0;border-radius:9px;background:#111;color:#fff;font-weight:700;cursor:pointer;padding:0 14px}.c3d-button.secondary{background:#f2f2ef;color:#222;border:1px solid rgba(0,0,0,.1);min-width:46px}.c3d-button:disabled{opacity:.5;cursor:not-allowed}.c3d-status{min-height:18px;margin-top:8px;font-size:11px;opacity:.7}.c3d-error{color:#a72727!important;opacity:1}.c3d-foot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.08);font-size:9px;opacity:.45}.c3d-native-variants{display:none;margin:14px 0 0;padding:10px;border:1px solid rgba(0,0,0,.1);border-radius:10px;background:#fafaf8}.c3d-native-variants.visible{display:grid;gap:7px}.c3d-native-variants>span{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.55}.c3d-native-variants>div{display:flex;gap:5px;flex-wrap:wrap}.c3d-native-variants button{min-height:30px;border:1px solid rgba(0,0,0,.12);border-radius:8px;background:#fff;padding:5px 9px;font:inherit;font-size:10px;font-weight:700;cursor:pointer}.c3d-native-variants button.active,.c3d-native-variants button:hover{background:#111;color:#fff;border-color:#111}.c3d-view-shell:fullscreen{height:100vh;border-radius:0}.c3d-view-shell:fullscreen .c3d-view{height:calc(100vh - 96px)}.c3d-view-shell:fullscreen .c3d-view canvas{height:100%;min-height:0}.c3d-hotspot{position:absolute;z-index:5;transform:translate(-50%,-115%);display:none;pointer-events:none;padding:6px 9px;border-radius:999px;background:#111;color:#fff;font-size:10px;font-weight:750;box-shadow:0 5px 18px rgba(0,0,0,.22);white-space:nowrap}.c3d-hotspot.visible{display:block}.c3d-option.locked{opacity:.52}.c3d-finish{min-height:30px;border:1px solid rgba(0,0,0,.13);border-radius:8px;background:#fff;padding:4px 7px;font:inherit;font-size:10px;font-weight:650}.c3d-dependency{font-size:9px;opacity:.55;margin-top:6px}.c3d-dimensions{position:absolute;right:12px;bottom:12px;padding:5px 7px;border-radius:7px;background:rgba(255,255,255,.9);color:#222;font-size:9px;font-weight:750;backdrop-filter:blur(8px);pointer-events:none}@media(max-width:840px){.c3d{grid-template-columns:1fr}.c3d-panel{position:static}.c3d-view{min-height:430px}.c3d-view canvas{min-height:430px}}@media(max-width:540px){.c3d-toolbar .camera-group{display:none}.c3d-options{max-height:none}.c3d-view{min-height:370px}.c3d-view canvas{min-height:370px}}
-`;
-document.head.appendChild(style);
+const runtimeStyleReady = (() => {
+  const currentScript = document.currentScript as HTMLScriptElement | null;
+  const cssHref = currentScript?.src
+    ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.4.0.css";
+  const existing = document.querySelector<HTMLLinkElement>(
+    "link[data-configure3d-runtime-css]",
+  );
+  if (existing) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = cssHref;
+    link.dataset.configure3dRuntimeCss = "1";
+    link.onload = () => resolve();
+    link.onerror = () => resolve();
+    document.head.appendChild(link);
+    window.setTimeout(resolve, 2000);
+  });
+})();
 
 const swatches = [
   "#111111",
@@ -958,8 +974,10 @@ function discover(root: ParentNode = document) {
   }
 }
 
-discover();
-new MutationObserver(() => discover()).observe(document.documentElement, {
-  childList: true,
-  subtree: true,
+runtimeStyleReady.finally(() => {
+  discover();
+  new MutationObserver(() => discover()).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
 });
