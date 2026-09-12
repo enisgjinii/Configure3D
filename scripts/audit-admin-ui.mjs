@@ -28,11 +28,11 @@ for (const file of cssFiles) {
 
 const contractSource = fs.readFileSync("app/admin-resource.css", "utf8");
 const requiredContractTokens = [
-  "--c3d-ui-control-height: 36px",
+  "--c3d-ui-control-height: 40px",
   "--c3d-ui-caption: 12px",
-  "--c3d-ui-body: 13px",
-  "--c3d-ui-section-title: 14px",
-  "--c3d-ui-page-title: 20px",
+  "--c3d-ui-body: 14px",
+  "--c3d-ui-section-title: 15px",
+  "--c3d-ui-page-title: 22px",
   "width: min(100%, 1280px)",
 ];
 for (const token of requiredContractTokens) {

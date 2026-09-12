@@ -4033,3 +4033,373 @@
     justify-self: start;
   }
 }
+
+/* ========================================================================== */
+/* Configure3D Shopify Admin visual reset v2                                  */
+/* Flat page headers, calmer surfaces, larger controls, less nested chrome.   */
+/* ========================================================================== */
+.c3d-app-route {
+  --c3d-ui-control-height: 40px;
+  --c3d-ui-body: 14px;
+  --c3d-ui-section-title: 15px;
+  --c3d-ui-page-title: 22px;
+  --c3d-ui-border: #dedede;
+  --c3d-ui-border-subdued: #ebebeb;
+  --c3d-ui-surface-subdued: #f6f6f6;
+  --c3d-ui-shadow-surface: 0 1px 0 rgba(0, 0, 0, 0.025);
+  --c3d-layout-standard: 1180px;
+  --c3d-layout-wide: 1320px;
+  --c3d-layout-workbench: 1440px;
+}
+
+/* The page title belongs to Shopify Admin, not inside another boxed hero. */
+.c3d-app-route
+  :is(
+    .c3d-resource-head,
+    .c3d-studio-header,
+    .c3d-settings-head,
+    .c3d-admin-pagehead
+  ) {
+  min-height: 0;
+  padding: 4px 2px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  align-items: flex-start;
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-head h2,
+    .c3d-studio-titleline h2,
+    .c3d-settings-head h2,
+    .c3d-admin-pagehead h2
+  ) {
+  margin: 4px 0 0;
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-page-title);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-head p,
+    .c3d-studio-titleblock p,
+    .c3d-settings-head p,
+    .c3d-admin-pagehead p
+  ) {
+  max-width: 780px;
+  margin: 6px 0 0;
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
+  line-height: 1.5;
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-head-actions,
+    .c3d-studio-header-actions,
+    .c3d-settings-head-meta,
+    .c3d-admin-pagehead-status
+  ) {
+  align-self: flex-start;
+  padding-top: 2px;
+  gap: 8px;
+}
+
+/* One page rhythm across every embedded surface. */
+.c3d-app-route :is(.c3d-resource-page, .c3d-studio-dashboard) {
+  gap: 20px;
+  padding-bottom: 32px;
+}
+.c3d-app-route :is(.c3d-settings-main, .c3d-admin-main) {
+  gap: 20px;
+}
+
+/* Primary cards use one calm Shopify-like surface treatment. */
+.c3d-app-route
+  :is(
+    .c3d-resource-card,
+    .c3d-settings-card,
+    .c3d-studio-panel,
+    .c3d-studio-stage-panel,
+    .c3d-admin-sidebar,
+    .c3d-settings-nav-wrap,
+    .c3d-kpi-card
+  ) {
+  border: 1px solid var(--c3d-ui-border);
+  border-radius: var(--c3d-ui-radius-surface);
+  background: var(--c3d-ui-surface);
+  box-shadow: var(--c3d-ui-shadow-surface);
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-card-head,
+    .c3d-settings-card-head,
+    .c3d-panel-heading,
+    .c3d-stage-head
+  ) {
+  min-height: 0;
+  padding: 16px 20px;
+  gap: 16px;
+  border-bottom: 1px solid var(--c3d-ui-border-subdued);
+  background: var(--c3d-ui-surface);
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-card h3,
+    .c3d-settings-card-head h3,
+    .c3d-panel-heading h3,
+    .c3d-stage-head h3
+  ) {
+  margin: 3px 0 0;
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-section-title);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.008em;
+}
+.c3d-app-route :is(.c3d-resource-card-head p, .c3d-settings-card-head p) {
+  margin: 5px 0 0;
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
+  line-height: 1.5;
+}
+.c3d-app-route .c3d-resource-card-body {
+  padding: 18px 20px;
+}
+.c3d-app-route .c3d-resource-card-footer {
+  min-height: 0;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--c3d-ui-border-subdued);
+  background: #fbfbfb;
+}
+
+/* Controls need to feel intentional, not like tiny browser defaults. */
+.c3d-app-route
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(
+    [type="file"]
+  ),
+.c3d-app-route select,
+.c3d-app-route textarea {
+  min-height: var(--c3d-ui-control-height);
+  padding: 8px 11px;
+  border: 1px solid #8a8a8a;
+  border-radius: var(--c3d-ui-radius-control);
+  background: #fff;
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
+  line-height: 20px;
+}
+.c3d-app-route textarea {
+  min-height: 96px;
+}
+
+/* Shared status pills have one size and weight everywhere. */
+.c3d-app-route
+  :is(
+    .c3d-resource-pill,
+    .c3d-admin-pill,
+    .c3d-settings-pill,
+    .c3d-studio-status
+  ) {
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: var(--c3d-ui-caption);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* KPI strips are denser than cards, but use the same typography and surface. */
+.c3d-app-route :is(.c3d-resource-kpis, .c3d-studio-kpis) {
+  min-height: 88px;
+  border: 1px solid var(--c3d-ui-border);
+  border-radius: var(--c3d-ui-radius-surface);
+  background: var(--c3d-ui-surface);
+  box-shadow: var(--c3d-ui-shadow-surface);
+}
+.c3d-app-route :is(.c3d-resource-kpi, .c3d-studio-kpi) {
+  gap: 3px;
+  padding: 16px 18px;
+}
+.c3d-app-route :is(.c3d-resource-kpi strong, .c3d-studio-kpi > strong) {
+  color: var(--c3d-ui-text);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-kpi span,
+    .c3d-resource-kpi small,
+    .c3d-studio-kpi > span,
+    .c3d-studio-kpi > small
+  ) {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+  line-height: 1.4;
+}
+
+/* Resource rows get the same comfortable density as forms. */
+.c3d-app-route .c3d-resource-row {
+  min-height: 56px;
+  padding: 13px 20px;
+  gap: 16px;
+  border-bottom-color: var(--c3d-ui-border-subdued);
+}
+.c3d-app-route .c3d-resource-row-main strong,
+.c3d-app-route .c3d-resource-cell > span {
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
+  font-weight: 550;
+}
+.c3d-app-route :is(.c3d-resource-row-main small, .c3d-resource-cell small) {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+}
+
+/* Empty states should explain the next step without becoming a giant blank box. */
+.c3d-app-route .c3d-resource-empty {
+  min-height: 0;
+  gap: 8px;
+  padding: 28px 20px;
+}
+.c3d-app-route .c3d-resource-empty strong {
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
+  font-weight: 600;
+}
+.c3d-app-route .c3d-resource-empty span {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
+  line-height: 1.5;
+}
+
+/* Template cards: fewer boxes inside boxes, stronger content hierarchy. */
+.c3d-app-route .c3d-template-grid {
+  gap: 20px;
+}
+.c3d-app-route .c3d-template-card {
+  border-color: var(--c3d-ui-border);
+  box-shadow: var(--c3d-ui-shadow-surface);
+}
+.c3d-app-route .c3d-template-body {
+  gap: 14px;
+}
+.c3d-app-route .c3d-template-body > p {
+  font-size: var(--c3d-ui-body);
+}
+.c3d-app-route .c3d-template-best-for {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+  font-weight: 600;
+}
+.c3d-app-route .c3d-template-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 0;
+  padding-top: 2px;
+  border-top: 1px solid var(--c3d-ui-border-subdued);
+}
+.c3d-app-route .c3d-template-options > span {
+  min-height: 50px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--c3d-ui-border-subdued);
+  border-radius: 0;
+  background: transparent;
+}
+.c3d-app-route .c3d-template-options strong {
+  font-size: var(--c3d-ui-body);
+  font-weight: 600;
+}
+.c3d-app-route .c3d-template-options small {
+  font-size: var(--c3d-ui-caption);
+}
+.c3d-app-route .c3d-template-apply {
+  min-height: 68px;
+  padding: 14px 20px 16px;
+  gap: 12px;
+  background: #fbfbfb;
+}
+
+/* Developer forms use grouped choices without heavy nested outlines. */
+.c3d-app-route .c3d-developer-form {
+  gap: 16px;
+}
+.c3d-app-route .c3d-developer-form fieldset {
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+}
+.c3d-app-route .c3d-developer-check {
+  min-height: 40px;
+  padding: 9px 11px;
+  border-color: var(--c3d-ui-border);
+  background: var(--c3d-ui-surface-subdued);
+  font-size: var(--c3d-ui-body);
+}
+.c3d-app-route .c3d-developer-row {
+  min-height: 56px;
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+
+/* Settings/Studio/Workspace section chrome follows the exact same language. */
+.c3d-app-route :is(.c3d-panel-heading, .c3d-stage-head) {
+  background: var(--c3d-ui-surface);
+}
+.c3d-app-route .c3d-panel-section {
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom-color: var(--c3d-ui-border-subdued);
+}
+.c3d-app-route .c3d-settings-nav-wrap {
+  background: var(--c3d-ui-surface);
+}
+.c3d-app-route .c3d-settings-nav-head,
+.c3d-app-route .c3d-settings-nav-foot,
+.c3d-app-route .c3d-admin-sidebar-head,
+.c3d-app-route .c3d-admin-sidebar-foot {
+  border-color: var(--c3d-ui-border-subdued);
+  background: var(--c3d-ui-surface);
+}
+.c3d-app-route .c3d-admin-sidebar {
+  background: var(--c3d-ui-surface);
+}
+.c3d-app-route :is(.c3d-settings-nav a, .c3d-admin-nav-item) {
+  min-height: 38px;
+  font-size: var(--c3d-ui-body);
+}
+
+/* Full-size subcards use one padding/radius; compact metric cards remain compact. */
+.c3d-app-route
+  :is(
+    .c3d-plan-card,
+    .c3d-approval-product,
+    .c3d-team-role-grid article,
+    .c3d-library-item-grid article
+  ) {
+  padding: 18px;
+  border-radius: var(--c3d-ui-radius-surface);
+}
+.c3d-app-route :is(.c3d-material-card, .c3d-health-card) {
+  padding: 14px;
+  border-radius: 10px;
+}
+
+@media (max-width: 760px) {
+  .c3d-app-route
+    :is(
+      .c3d-resource-head,
+      .c3d-studio-header,
+      .c3d-settings-head,
+      .c3d-admin-pagehead
+    ) {
+    padding-inline: 0;
+  }
+  .c3d-app-route .c3d-template-options {
+    grid-template-columns: 1fr;
+  }
+}
