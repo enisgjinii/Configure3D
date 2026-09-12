@@ -15,6 +15,7 @@ import "../admin-resource.css";
 const IDLE_PREFETCH_PAGES = [
   "/app/onboarding",
   "/app/products",
+  "/app/templates",
   "/app/analytics",
   "/app/configurations",
   "/app/production",
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   ["/app/onboarding", "Get Started"],
   ["/app", "Studio"],
   ["/app/products", "Products"],
+  ["/app/templates", "Templates"],
   ["/app/models", "Models"],
   ["/app/materials", "Materials"],
   ["/app/configurations", "Configurations"],

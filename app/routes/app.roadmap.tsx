@@ -119,6 +119,7 @@ const COLUMNS: Array<{
         impact: "High",
         effort: "Medium",
         tag: "Templates",
+        status: "Beta",
       },
       {
         title: "Developer API + webhooks",
@@ -290,8 +291,8 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Validate personalization and AR on real merchant products"
-          description="Personalization now includes signed direct-to-Shopify customer uploads, while AR adds configured-scene WebXR floor placement plus optional Apple Quick Look USDZ fallback. Next, validate both flows on real products before expanding templates and developer APIs."
+          title="Validate merchant Beta flows and open the developer platform"
+          description="Templates now join Personalization, AR, Decision Lens, Setup Copilot, Optimizer, and Quote v2 as explicit review-first Beta workflows. Next, expose scoped API access and signed webhooks without creating a second source of truth."
           href="/demo"
           action="Preview storefront"
           secondaryHref="/app/products"

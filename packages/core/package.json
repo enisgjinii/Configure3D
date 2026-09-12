@@ -16,7 +16,8 @@
     "./decision-intelligence": "./src/decision-intelligence.ts",
     "./rule-diagnostics": "./src/rule-diagnostics.ts",
     "./setup-assistance": "./src/setup-assistance.ts",
-    "./personalization": "./src/personalization.ts"
+    "./personalization": "./src/personalization.ts",
+    "./templates": "./src/templates.ts"
   },
   "dependencies": {
     "zod": "^4.1.5"

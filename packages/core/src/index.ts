@@ -11,3 +11,4 @@ export * from "./rule-diagnostics";
 
 export * from "./setup-assistance";
 export * from "./personalization";
+export * from "./templates";

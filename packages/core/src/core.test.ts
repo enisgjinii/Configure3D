@@ -553,3 +553,29 @@ describe("AR experience", () => {
     ).toBeUndefined();
   });
 });
+
+describe("configurator templates", () => {
+  test("applies templates additively without overwriting product logic", async () => {
+    const { applyConfiguratorTemplate } = await import("./templates");
+    const candidate = structuredClone(graph);
+    const beforeRules = JSON.stringify(candidate.rules);
+    const beforePricing = JSON.stringify(candidate.pricing);
+    const beforeCommerce = JSON.stringify(candidate.commerce);
+    const first = applyConfiguratorTemplate(candidate, "pergola");
+    expect(first.added.length).toBe(5);
+    expect(
+      first.graph.attributes.some(
+        (item) => item.path === "attributes.roof-system",
+      ),
+    ).toBe(true);
+    expect(first.graph.production.metadata.configure3dTemplate).toBe("pergola");
+    expect(JSON.stringify(first.graph.rules)).toBe(beforeRules);
+    expect(JSON.stringify(first.graph.pricing)).toBe(beforePricing);
+    expect(JSON.stringify(first.graph.commerce)).toBe(beforeCommerce);
+
+    const second = applyConfiguratorTemplate(first.graph, "pergola");
+    expect(second.added).toHaveLength(0);
+    expect(second.skipped.length).toBe(5);
+    expect(second.graph.attributes.length).toBe(first.graph.attributes.length);
+  });
+});
