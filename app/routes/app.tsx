@@ -18,12 +18,6 @@ import {
 } from "../lib/error-recovery";
 import "../admin-resource.css";
 
-const IDLE_PREFETCH_PAGES = [
-  "/app/products",
-  "/app/models",
-  "/app/health",
-] as const;
-
 const NAV_ITEMS = [
   ["/app/onboarding", "Get Started"],
   ["/app", "Studio"],
@@ -192,7 +186,7 @@ export default function App() {
         const normalized = href.split("?")[0] || href;
         prefetchedPagesRef.current.add(normalized);
         setPrefetchPages((current) =>
-          current.includes(href) ? current : [...current, href].slice(-4),
+          current.includes(href) ? current : [...current, href].slice(-1),
         );
       }
     };
@@ -203,48 +197,6 @@ export default function App() {
     return () => {
       document.removeEventListener("pointerover", prefetchFromEvent);
       document.removeEventListener("focusin", prefetchFromEvent);
-    };
-  }, []);
-
-  useEffect(() => {
-    const stagedTimers: number[] = [];
-    const warm = () => {
-      const connection = (
-        navigator as Navigator & {
-          connection?: { saveData?: boolean; effectiveType?: string };
-        }
-      ).connection;
-      if (connection?.saveData || connection?.effectiveType?.includes("2g")) {
-        return;
-      }
-      IDLE_PREFETCH_PAGES.forEach((page, index) => {
-        const timer = window.setTimeout(() => {
-          prefetchedPagesRef.current.add(page);
-          setPrefetchPages((current) =>
-            current.includes(page) ? current : [...current, page].slice(-4),
-          );
-        }, index * 700);
-        stagedTimers.push(timer);
-      });
-    };
-    const idleWindow = window as Window & {
-      requestIdleCallback?: (
-        callback: () => void,
-        options?: { timeout: number },
-      ) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    let idleId: number | null = null;
-    let fallbackTimer: number | null = null;
-    if (idleWindow.requestIdleCallback) {
-      idleId = idleWindow.requestIdleCallback(warm, { timeout: 1800 });
-    } else {
-      fallbackTimer = window.setTimeout(warm, 900);
-    }
-    return () => {
-      if (idleId !== null) idleWindow.cancelIdleCallback?.(idleId);
-      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-      stagedTimers.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 
