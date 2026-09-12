@@ -311,12 +311,10 @@ function slug(value: string) {
   );
 }
 
-export function applyConfiguratorTemplate(
+export function applyConfiguratorTemplateDefinition(
   graph: ProductGraph,
-  templateId: string,
+  template: ConfiguratorTemplate,
 ) {
-  const template = getConfiguratorTemplate(templateId);
-  if (!template) throw new Error("Configurator template not found.");
   const next = structuredClone(graph);
   const existingPaths = new Set(
     next.attributes.map((attribute) => attribute.path),
@@ -353,4 +351,13 @@ export function applyConfiguratorTemplate(
 
   next.production.metadata.configure3dTemplate = template.id;
   return { graph: next, template, added, skipped };
+}
+
+export function applyConfiguratorTemplate(
+  graph: ProductGraph,
+  templateId: string,
+) {
+  const template = getConfiguratorTemplate(templateId);
+  if (!template) throw new Error("Configurator template not found.");
+  return applyConfiguratorTemplateDefinition(graph, template);
 }

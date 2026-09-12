@@ -71,6 +71,18 @@ export default function Privacy() {
           does not expose the customer email or internal sales notes.
         </p>
 
+        <h2>Multi-store organizations</h2>
+        <p>
+          Stores are isolated by default. An authorized Configure3D Owner can
+          explicitly create or join an organization using a one-time expiring
+          invite code. Organization records can include store domains, approved
+          shared asset snapshots, source-store provenance, import history, and
+          staff labels used for audit. Invite codes are stored only as one-way
+          hashes. Cross-store items are visible only to stores with explicit
+          organization membership, and imports create copies rather than silent
+          live links.
+        </p>
+
         <h2>Approval workflow</h2>
         <p>
           When a merchant uses pricing or publish review, Configure3D stores the

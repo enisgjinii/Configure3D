@@ -150,10 +150,11 @@ const COLUMNS: Array<{
       {
         title: "Multi-store libraries",
         description:
-          "Share approved models, materials, templates, and production definitions across stores and markets.",
+          "Beta organization libraries with explicit store membership, one-time invite codes, approved finish/template/model/BOM snapshots, physical Shopify Files model copies, provenance, and import audit.",
         impact: "Medium",
         effort: "High",
         tag: "Enterprise",
+        status: "Beta",
       },
       {
         title: "Experiments & conversion tests",
@@ -196,6 +197,10 @@ function statusTone(status: RoadmapItem["status"]) {
 }
 
 export default function RoadmapPage() {
+  const allItems = COLUMNS.flatMap((column) => column.items);
+  const liveCount = allItems.filter((item) => item.status === "Live").length;
+  const betaCount = allItems.filter((item) => item.status === "Beta").length;
+  const plannedCount = allItems.length - liveCount - betaCount;
   return (
     <s-page heading="Roadmap" inlineSize="large">
       <s-button
@@ -226,12 +231,14 @@ export default function RoadmapPage() {
           </div>
           <div className="c3d-resource-head-actions">
             <span className="c3d-resource-pill is-success">
-              3 capabilities live
+              {liveCount} capabilities live
             </span>
             <span className="c3d-resource-pill is-info">
-              6 capabilities in beta
+              {betaCount} capabilities in beta
             </span>
-            <span className="c3d-resource-pill">7 planned next</span>
+            <span className="c3d-resource-pill">
+              {plannedCount} planned next
+            </span>
           </div>
         </header>
 

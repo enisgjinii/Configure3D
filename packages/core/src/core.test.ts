@@ -578,4 +578,30 @@ describe("configurator templates", () => {
     expect(second.skipped.length).toBe(5);
     expect(second.graph.attributes.length).toBe(first.graph.attributes.length);
   });
+
+  test("applies a frozen template definition without registry lookup", async () => {
+    const { applyConfiguratorTemplateDefinition } = await import("./templates");
+    const candidate = structuredClone(graph);
+    const result = applyConfiguratorTemplateDefinition(candidate, {
+      id: "pergola",
+      name: "Shared Pergola v1",
+      category: "Shared",
+      description: "Frozen organization snapshot",
+      bestFor: "Organization stores",
+      options: [
+        {
+          key: "shared-finish",
+          label: "Shared finish",
+          type: "color",
+          choices: ["Black", "White"],
+        },
+      ],
+    });
+    expect(result.added).toEqual(["Shared finish"]);
+    expect(
+      result.graph.attributes.some(
+        (item) => item.path === "attributes.shared-finish",
+      ),
+    ).toBe(true);
+  });
 });

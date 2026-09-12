@@ -22,12 +22,14 @@ export const TEAM_PERMISSIONS = [
   "billing:manage",
   "settings:manage",
   "account:export",
+  "library:import",
+  "library:manage",
 ] as const;
 export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<TeamRole, ReadonlySet<TeamPermission>> = {
   OWNER: new Set(TEAM_PERMISSIONS),
-  DESIGNER: new Set(["view", "design", "approval:request"]),
+  DESIGNER: new Set(["view", "design", "approval:request", "library:import"]),
   PRICING: new Set([
     "view",
     "pricing",
@@ -35,7 +37,7 @@ const ROLE_PERMISSIONS: Record<TeamRole, ReadonlySet<TeamPermission>> = {
     "approval:request",
     "pricing:approve",
   ]),
-  PRODUCTION: new Set(["view", "production"]),
+  PRODUCTION: new Set(["view", "production", "library:import"]),
   VIEWER: new Set(["view"]),
 };
 

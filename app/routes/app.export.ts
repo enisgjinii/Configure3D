@@ -21,6 +21,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     developerWebhookDeliveries,
     teamMembers,
     approvalRequests,
+    organizationMembership,
+    sharedLibraryItems,
+    libraryImports,
   ] = await Promise.all([
     prisma.merchantAccount.findUnique({ where: { shop } }),
     prisma.configuratorProduct.findMany({
@@ -110,6 +113,52 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       orderBy: { createdAt: "desc" },
       take: 5000,
     }),
+    prisma.organizationStore.findUnique({
+      where: { shop },
+      select: {
+        id: true,
+        organizationId: true,
+        shop: true,
+        label: true,
+        joinedByLabel: true,
+        joinedAt: true,
+        organization: {
+          select: { id: true, name: true, ownerShop: true, createdAt: true },
+        },
+      },
+    }),
+    prisma.sharedLibraryItem.findMany({
+      where: { sourceShop: shop },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
+      select: {
+        id: true,
+        organizationId: true,
+        kind: true,
+        name: true,
+        description: true,
+        sourceEntityId: true,
+        snapshot: true,
+        approvedByLabel: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.libraryImport.findMany({
+      where: { destinationShop: shop },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
+      select: {
+        id: true,
+        organizationId: true,
+        sharedLibraryItemId: true,
+        destinationEntityType: true,
+        destinationEntityId: true,
+        importedByLabel: true,
+        createdAt: true,
+      },
+    }),
   ]);
   return new Response(
     JSON.stringify(
@@ -130,6 +179,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         developerWebhookDeliveries,
         teamMembers,
         approvalRequests,
+        organizationMembership,
+        sharedLibraryItems,
+        libraryImports,
       },
       null,
       2,

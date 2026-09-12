@@ -2263,3 +2263,129 @@
     grid-template-columns: 1fr;
   }
 }
+.c3d-library-setup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.c3d-library-store-list,
+.c3d-library-production-list,
+.c3d-library-import-list {
+  display: grid;
+  gap: 6px;
+}
+.c3d-library-store-list > div,
+.c3d-library-production-list > div,
+.c3d-library-import-list > div {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto;
+  gap: 9px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid #e8eaeb;
+  border-radius: 9px;
+  background: #fafbfb;
+}
+.c3d-library-store-list > div > span:first-child,
+.c3d-library-production-list > div > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.c3d-library-store-list strong,
+.c3d-library-production-list strong,
+.c3d-library-import-list strong {
+  font-size: 8px;
+}
+.c3d-library-store-list small,
+.c3d-library-production-list small,
+.c3d-library-import-list small {
+  font-size: 7px;
+  color: #6d7378;
+}
+.c3d-library-share-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.c3d-library-share-grid form {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid #e7e9ea;
+  border-radius: 9px;
+  background: #fafbfb;
+}
+.c3d-library-share-grid strong {
+  font-size: 8px;
+}
+.c3d-library-share-grid select,
+.c3d-library-copy-form select {
+  min-height: 33px;
+  padding: 5px 7px;
+  border: 1px solid #c9cccf;
+  border-radius: 7px;
+  background: #fff;
+  font: inherit;
+  font-size: 7px;
+  min-width: 0;
+}
+.c3d-library-item-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.c3d-library-item-grid article {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid #e6e8e9;
+  border-radius: 10px;
+  background: #fff;
+}
+.c3d-library-item-grid article > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.c3d-library-item-grid article > strong {
+  font-size: 9px;
+}
+.c3d-library-item-grid article > p {
+  margin: 0;
+  font-size: 7px;
+  line-height: 1.5;
+  color: #5f666a;
+}
+.c3d-library-item-grid article > small {
+  font-size: 6px;
+  color: #7a8084;
+}
+.c3d-library-copy-form {
+  display: grid;
+  gap: 5px;
+}
+.c3d-library-import-list > div {
+  grid-template-columns: auto minmax(150px, 1fr) 130px 150px;
+}
+@media (max-width: 1100px) {
+  .c3d-library-share-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .c3d-library-item-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .c3d-library-setup-grid,
+  .c3d-library-share-grid,
+  .c3d-library-item-grid {
+    grid-template-columns: 1fr;
+  }
+  .c3d-library-store-list > div,
+  .c3d-library-production-list > div,
+  .c3d-library-import-list > div {
+    grid-template-columns: 1fr;
+  }
+}

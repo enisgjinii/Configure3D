@@ -308,3 +308,81 @@ model ApprovalRequest {
   @@index([configuratorProductId, configurationVersionId, kind, createdAt])
   @@index([configurationVersionId, status])
 }
+
+model Organization {
+  id        String               @id @default(cuid())
+  name      String
+  ownerShop String
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  stores    OrganizationStore[]
+  invites   OrganizationInvite[]
+  items     SharedLibraryItem[]
+  imports   LibraryImport[]
+
+  @@index([ownerShop])
+}
+
+model OrganizationStore {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shop           String       @unique
+  label          String?
+  joinedByLabel  String?
+  joinedAt       DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, joinedAt])
+}
+
+model OrganizationInvite {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  codeHash       String       @unique
+  createdByShop  String
+  createdByLabel String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  usedByShop     String?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, expiresAt])
+}
+
+model SharedLibraryItem {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceShop      String
+  kind            String
+  name            String
+  description     String?
+  sourceEntityId  String?
+  snapshot        Json
+  approvedByLabel String?
+  status          String          @default("APPROVED")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  imports         LibraryImport[]
+
+  @@index([organizationId, kind, createdAt])
+  @@index([sourceShop, sourceEntityId])
+}
+
+model LibraryImport {
+  id                    String            @id @default(cuid())
+  organizationId        String
+  organization          Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sharedLibraryItemId   String
+  sharedLibraryItem     SharedLibraryItem @relation(fields: [sharedLibraryItemId], references: [id], onDelete: Cascade)
+  destinationShop       String
+  destinationEntityType String?
+  destinationEntityId   String?
+  importedByLabel       String?
+  createdAt             DateTime          @default(now())
+
+  @@index([organizationId, destinationShop, createdAt])
+  @@index([sharedLibraryItemId, createdAt])
+}
