@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { sanitizeDiagnosticMessage } from "../lib/error-recovery";
 
 type Props = {
   children: ReactNode;
@@ -29,20 +30,32 @@ export class SectionErrorBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.error) return this.props.children;
+    const message = sanitizeDiagnosticMessage(this.state.error.message);
     return (
       <div className="c3d-local-error" role="alert">
-        <div className="c3d-local-error-icon">!</div>
+        <div className="c3d-local-error-icon" aria-hidden="true">
+          !
+        </div>
         <div className="c3d-local-error-copy">
-          <strong>{this.props.title ?? "This section hit an error"}</strong>
+          <div className="c3d-local-error-titleline">
+            <strong>{this.props.title ?? "This section could not load"}</strong>
+            <span className="c3d-resource-pill">Section only</span>
+          </div>
           <span>
             The rest of Configure3D is still available. Retry this section or
-            navigate elsewhere.
+            keep working elsewhere.
           </span>
-          <small>{this.state.error.message}</small>
+          <details className="c3d-local-error-details">
+            <summary>Technical details</summary>
+            <code>{message || "Unexpected section render error"}</code>
+          </details>
         </div>
-        <button type="button" onClick={() => this.setState({ error: null })}>
-          Retry
-        </button>
+        <div className="c3d-local-error-actions">
+          <button type="button" onClick={() => this.setState({ error: null })}>
+            Retry section
+          </button>
+          <a href="/app/health">Open Health</a>
+        </div>
       </div>
     );
   }
