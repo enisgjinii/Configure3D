@@ -5,7 +5,7 @@
 - Configure3D is an embedded Shopify Admin app.
 - The **Online Store** sales channel is required to test the storefront Theme App Extension.
 - Use a store with at least one normal Shopify product and variant.
-- A small binary `.glb` model should be attached/provided with the submission so the reviewer does not need to source a 3D asset.
+- Use the supplied reviewer asset `docs/app-store/reviewer-assets/configure3d-review-sample.glb` so the reviewer does not need to source a 3D asset.
 - Enter the **test credentials** and store access requested by the Partner Dashboard submission form. Do not place passwords in this repository.
 
 ## Primary review path

@@ -26,15 +26,21 @@
 - [x] Release the current Shopify app version after the final launch-readiness commit — Shopify 1.6.2 active
 - [x] Verify the released compliance subscriptions from Shopify after deployment
 - [x] Send a non-destructive signed test webhook (`customers/data_request`) after release
+- [x] Prepare App Store icon (1200 x 1200), five unique 1600 x 900 screenshots, alt text, submission fields, and reviewer screencast script
+- [x] Prepare reviewer sample GLB and reference it from reviewer instructions/screencast materials
+- [x] Verify expired offline-token refresh end-to-end and enforce bounded Shopify/auth network recovery
+- [x] Verify repeated cold Studio and Organization Library loads after serverless DB pool tuning with zero P2024/5xx in the validation window
 
 ## Merchant QA before broad public launch
 
-- [ ] Fresh install → plan → product → GLB → choices/rules → publish → theme block → storefront → cart
-- [ ] Upgrade Starter → Growth and Growth → Scale
-- [ ] Downgrade a monthly plan and verify Shopify replacement behavior
-- [ ] Cancel subscription and verify production publishing is gated afterward
-- [ ] Save/share configuration, reopen link, delete saved configuration, and verify plan usage updates
-- [ ] Test invalid GLB, failed Shopify file processing, pricing mismatch, expired session, failed publish, and API timeout recovery
+- [x] Development-store plan switching: Growth → Starter → Growth → Scale → Growth; final state restored to Growth
+- [x] Saved-configuration signed route suite: save/load validation, isolation, billing/plan-limit handling, and invalid-token behavior
+- [x] Expired Shopify offline-session refresh and API timeout recovery verified without disabling authentication
+- [x] Production smoke covers Health, legal/support/demo/early-access routes, API auth guard, admin auth guard, and unsigned app-proxy rejection
+- [ ] Fresh install → plan → product → GLB → choices/rules → publish → theme block → storefront → cart on a disposable reviewer store
+- [ ] On a real Shopify-billed QA store: upgrade/downgrade monthly plans, then cancel and verify publish becomes gated
+- [ ] Storefront save/share: create saved configuration, reopen link, delete it in Admin, and verify plan usage updates
+- [ ] Test invalid GLB, failed Shopify file processing, pricing mismatch, and failed publish recovery in the reviewer store
 - [ ] Test uninstall then reinstall on a disposable QA store; verify old sessions are gone and merchant account becomes active again
 - [ ] Test Chrome desktop, Safari desktop, iPhone Safari, Android Chrome, slow network, and reduced-motion mode
 - [ ] Test at least two Online Store themes, including a current Shopify reference theme
@@ -49,10 +55,10 @@
 - [ ] Configure App Store pricing to match Starter $49 / Growth $99 / Scale $299 and 7-day trial
 - [ ] Add support email and support URL
 - [ ] Add privacy policy and terms URLs
-- [ ] Upload final app icon
+- [ ] Upload prepared `docs/app-store/app-icon-1200.png`
 - [ ] Paste the current listing copy from `docs/app-store-listing.md`
-- [ ] Upload 3–6 unique desktop screenshots (target 1600 × 900) without browser chrome
-- [ ] Record/upload the English review screencast
+- [ ] Upload the five prepared 1600 × 900 files from `docs/app-store/screenshots/` and paste alt text from `docs/app-store/assets.md`
+- [ ] Record/upload the English review screencast using `docs/app-store/review-screencast-script.md`
 - [ ] Add reviewer test credentials and the current `docs/review-instructions.md` workflow
 - [ ] Run Shopify automated App Store checks
 - [ ] Submit for review

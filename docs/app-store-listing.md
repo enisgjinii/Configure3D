@@ -10,7 +10,7 @@ Configure3D
 
 ## Introduction
 
-Turn Shopify products into interactive 3D configurators with options, personalization, and live pricing.
+Turn Shopify products into 3D configurators with personalization, options, and live pricing.
 
 ## App details
 
@@ -93,15 +93,15 @@ All three plans use a 7-day Shopify trial. Billing is approved and managed throu
 
 ## Screenshot plan
 
-Prepare **5 unique desktop screenshots at 1600 × 900**. Use actual Configure3D UI, crop browser/desktop chrome, avoid repeated compositions, and do not place pricing, reviews, testimonials, or unsupported marketing claims inside screenshots.
+Upload the prepared **5 unique desktop screenshots at 1600 × 900**. They use actual Configure3D UI and avoid browser chrome, pricing claims, reviews, testimonials, and unsupported marketing claims.
 
-1. **Studio** — GLB preview, mapped parts, and product configuration workspace.
-2. **Product Workspace** — customer choices, rule/pricing setup, and readiness state.
-3. **Storefront** — shopper-facing 3D configurator with live configured total.
-4. **Personalization** — print area, text/artwork controls, and production-safe preview.
-5. **Analytics / Health** — runtime analytics and model/storefront health signals.
+1. **Studio** - GLB preview, mapped parts, model health, and the product configuration workspace.
+2. **Product Workspace** - visual rule builder, customer choices, deterministic behavior, and pricing logic.
+3. **Personalization** - print areas, safe margins, text/logo controls, and production dimensions.
+4. **Health** - publishability, QA score, model/storefront checks, errors, warnings, and recommended next steps.
+5. **Templates** - reusable starting points for apparel, furniture, pergolas, cabinets, signage, packaging, and configurable kits.
 
-Optional sixth screenshot: Quotes or Production/BOM workflow if the listing category supports it.
+A real storefront screenshot can replace one admin screenshot later if the reviewer store has a reviewer-safe storefront URL. Do not submit the password screen.
 
 ## Review screencast plan
 
