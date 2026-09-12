@@ -3,7 +3,8 @@ export const loader = async () => {
     {
       ok: true,
       service: "configure3d",
-      version: "1.1.0",
+      build: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local",
+      region: process.env.VERCEL_REGION ?? null,
       timestamp: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store" } },

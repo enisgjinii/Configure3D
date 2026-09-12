@@ -20,7 +20,9 @@
     "typecheck": "npm run typegen --workspace configure3d-pricing && react-router typegen && tsc --noEmit",
     "vercel-build": "prisma generate && npm run build:runtime && react-router build",
     "build:runtime": "vite build --config vite.runtime.config.ts",
-    "audit:ui": "node scripts/audit-admin-ui.mjs"
+    "audit:ui": "node scripts/audit-admin-ui.mjs",
+    "audit:launch": "node scripts/audit-launch.mjs",
+    "smoke:production": "node scripts/smoke-production.mjs"
   },
   "type": "module",
   "engines": {

@@ -1,59 +1,61 @@
 # Configure3D launch checklist
 
-## Code / infrastructure
-- [x] Production Vercel app
-- [x] Persistent PostgreSQL session storage
-- [x] Shopify embedded app auth
-- [x] GLB upload via Shopify Files
-- [x] Theme App Extension
-- [x] Cart Transform pricing function
-- [x] Multi-currency pricing conversion
-- [x] CI on main
-- [x] Public health endpoint
-- [x] Public live demo page with four licensed glTF samples
-- [x] Advanced storefront runtime (camera presets, animation, variants, sharing, snapshots)
-- [x] Privacy page
-- [x] Terms page
-- [x] Support page
-- [x] Mandatory compliance webhook handler
-- [ ] Re-run Shopify app deployment with compliance webhook configuration
-- [ ] Trigger test compliance webhook deliveries
+## Code / production infrastructure
 
-## Shopify Partner Dashboard
-- [ ] Confirm public App Store distribution
-- [ ] Add API/app contact email
-- [ ] Add emergency developer email + phone
-- [ ] Opt out of protected customer data
-- [ ] Configure Shopify App Pricing
-- [ ] Create Starter / Pro / Business plans
-- [ ] Add 7-day trial where appropriate
+- [x] Production Vercel app and Frankfurt (`fra1`) compute
+- [x] Persistent PostgreSQL sessions with expiring Shopify offline tokens
+- [x] Embedded Shopify Admin authentication
+- [x] Shopify Files GLB and personalization asset flows
+- [x] Theme App Extension
+- [x] Shopify Cart Transform pricing function
+- [x] Versioned Product Graph, drafts, publish, rollback, QA, and approvals
+- [x] Plan-aware configurator product limits
+- [x] Plan-aware persistent saved-configuration limits and deletion workflow
+- [x] Signed app-proxy saved configuration links
+- [x] Signed/direct shopper artwork upload path
+- [x] Analytics retention by plan
+- [x] Privacy, Terms, Support, Demo, and Health public routes
+- [x] Mandatory compliance webhook configuration in `shopify.app.toml`
+- [x] `app/uninstalled` and `app/scopes_update` lifecycle handlers
+- [x] Customer/shop redact handlers
+- [x] Recovery UI with reference IDs, sanitized diagnostics, and support path
+- [x] Launch/readiness static audit (`npm run audit:launch`)
+- [x] Shopify-admin UI audit (`npm run audit:ui`)
+- [x] Production smoke script (`npm run smoke:production`)
+- [x] CI gates for UI, launch consistency, core, pricing, security, RBAC, approvals, libraries, and plan limits
+- [ ] Release the current Shopify app version after the final launch-readiness commit
+- [ ] Verify the released compliance subscriptions from Shopify after deployment
+- [ ] Send a non-destructive signed test webhook (for example `customers/data_request`) after release
+
+## Merchant QA before broad public launch
+
+- [ ] Fresh install → plan → product → GLB → choices/rules → publish → theme block → storefront → cart
+- [ ] Upgrade Starter → Growth and Growth → Scale
+- [ ] Downgrade a monthly plan and verify Shopify replacement behavior
+- [ ] Cancel subscription and verify production publishing is gated afterward
+- [ ] Save/share configuration, reopen link, delete saved configuration, and verify plan usage updates
+- [ ] Test invalid GLB, failed Shopify file processing, pricing mismatch, expired session, failed publish, and API timeout recovery
+- [ ] Test uninstall then reinstall on a disposable QA store; verify old sessions are gone and merchant account becomes active again
+- [ ] Test Chrome desktop, Safari desktop, iPhone Safari, Android Chrome, slow network, and reduced-motion mode
+- [ ] Test at least two Online Store themes, including a current Shopify reference theme
+
+## Shopify Partner Dashboard — manual account/distribution work
+
+- [ ] Confirm **Public App Store distribution** in the Partner/Dev Dashboard
+- [ ] Confirm API/app contact email
+- [ ] Add emergency developer email and phone
+- [ ] Confirm protected customer data settings/scopes match the app
+- [ ] Configure App Store pricing to match Starter $49 / Growth $99 / Scale $299 and 7-day trial
 - [ ] Add support email and support URL
-- [ ] Add privacy policy URL
-- [ ] Add app icon (1200 x 1200 PNG/JPEG)
-- [ ] Add listing copy
-- [ ] Add unique UI screenshots
-- [ ] Record English demo screencast
-- [ ] Add reviewer testing instructions
+- [ ] Add privacy policy and terms URLs
+- [ ] Upload final app icon
+- [ ] Paste the current listing copy from `docs/app-store-listing.md`
+- [ ] Upload 3–6 unique desktop screenshots (target 1600 × 900) without browser chrome
+- [ ] Record/upload the English review screencast
+- [ ] Add reviewer test credentials and the current `docs/review-instructions.md` workflow
 - [ ] Run Shopify automated App Store checks
 - [ ] Submit for review
 
-## V1.3 performance and Shopify-native UI
-- [x] Polaris-native Shopify Admin UI (custom CSS limited to WebGL surface)
-- [x] Admin Three.js code-split from initial App Home bundle
-- [x] Theme loader defers Three.js runtime until the configurator approaches the viewport
-- [x] Storefront rendering pauses off-screen and when the tab is hidden
-- [x] Adaptive pixel ratio / mobile WebGL settings and reduced-motion support
-- [x] Versioned immutable runtime cache on the main production domain
-- [x] Optimized demo GLBs with Meshopt + WebP while preserving animations/material variants
-- [x] Merchant model performance score (file size / triangles / materials / animations)
+## Launch decision
 
-## V1.4 configurator engine
-- [x] Exploded view in admin and storefront
-- [x] Real-world dimension units and scale mapping (mm/cm/m/in)
-- [x] Merchant-selectable default camera
-- [x] Click-to-inspect mesh hotspots
-- [x] PBR finish presets: Original, Matte, Gloss, Metal, Glass
-- [x] Dependency rules between configurable parts
-- [x] Dependency-aware live price and cart surcharge calculations
-- [x] Undo / redo for merchant part configuration
-- [x] V1.4 versioned storefront runtime
+**Paid pilot/private onboarding can begin after the current release passes smoke tests.** Broad self-serve App Store launch waits for the Partner Dashboard/manual QA items above and Shopify approval.

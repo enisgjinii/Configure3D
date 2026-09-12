@@ -78,13 +78,22 @@ export function AppRecoveryBoundary() {
     }
 
     const retryKey = `configure3d:auto-retry:${location.pathname}:${status ?? "unknown"}`;
-    const previousAttempt = Number(sessionStorage.getItem(retryKey) ?? 0);
+    let previousAttempt = 0;
+    try {
+      previousAttempt = Number(sessionStorage.getItem(retryKey) ?? 0);
+    } catch {
+      // Session storage is optional; recovery must still work when it is blocked.
+    }
     if (previousAttempt && now.getTime() - previousAttempt < 60_000) {
       setAutoRetryState("attempted");
       return;
     }
 
-    sessionStorage.setItem(retryKey, String(now.getTime()));
+    try {
+      sessionStorage.setItem(retryKey, String(now.getTime()));
+    } catch {
+      // Auto-retry can proceed without persisting a retry hint.
+    }
     setAutoRetryState("scheduled");
     recordRecoveryEvent({
       referenceId: nextReference,
@@ -290,6 +299,13 @@ export function AppRecoveryBoundary() {
                   Open Health
                 </a>
               ) : null}
+              <a
+                href={`/support?ref=${encodeURIComponent(referenceId)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Report issue
+              </a>
             </div>
           </div>
 

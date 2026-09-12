@@ -95,3 +95,17 @@ export function billingNameFromPlanKey(key: PlanKey) {
       return PLAN_SCALE;
   }
 }
+
+export function savedConfigurationCapacity(
+  planKey: PlanKey,
+  currentCount: number,
+) {
+  const plan = PLANS[planKey];
+  const count = Math.max(0, Math.floor(Number(currentCount) || 0));
+  return {
+    allowed: count < plan.savedConfigurationLimit,
+    count,
+    limit: plan.savedConfigurationLimit,
+    remaining: Math.max(0, plan.savedConfigurationLimit - count),
+  };
+}

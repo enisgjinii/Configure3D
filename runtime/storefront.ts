@@ -273,7 +273,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.6.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.7.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -318,7 +318,25 @@ function safeBase64Decode(value: string) {
   }
 }
 
-function mount(host: HTMLElement) {
+async function appProxyConfigurationRequest(payload: Record<string, unknown>) {
+  const response = await fetch("/apps/configure3d/configurations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    credentials: "same-origin",
+  });
+  const body = (await response.json()) as {
+    ok?: boolean;
+    error?: string;
+    publicId?: string;
+    configuration?: { state?: unknown; selection?: unknown };
+  };
+  if (!response.ok || !body.ok)
+    throw new Error(body.error || "Configuration request failed.");
+  return body;
+}
+
+async function mount(host: HTMLElement) {
   if (host.dataset.configure3dMounted === "1") return;
   host.dataset.configure3dMounted = "1";
   const variantId = Number(host.dataset.variantId || 0);
@@ -409,7 +427,7 @@ function mount(host: HTMLElement) {
     },
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.6" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.7" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -578,7 +596,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.6",
+    version: "1.5.7",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -595,8 +613,24 @@ function mount(host: HTMLElement) {
 
   publishRuntimePerformance(host, perfSnapshot);
 
-  const queryState = new URLSearchParams(location.search).get("c3d");
-  const sharedState = queryState ? safeBase64Decode(queryState) : null;
+  const query = new URLSearchParams(location.search);
+  const queryState = query.get("c3d");
+  const savedPublicId = query.get("c3d_saved");
+  let persistedSharedState: any = null;
+  if (savedPublicId && shopDomain && shopifyProductId) {
+    try {
+      const loaded = await appProxyConfigurationRequest({
+        intent: "load",
+        publicId: savedPublicId,
+        productId: shopifyProductId,
+      });
+      persistedSharedState = loaded.configuration ?? null;
+    } catch {
+      // A missing/expired server share falls back to the local or legacy URL state.
+    }
+  }
+  const legacySharedState = queryState ? safeBase64Decode(queryState) : null;
+  const sharedState = persistedSharedState ?? legacySharedState;
   let savedState: any = null;
   try {
     savedState = JSON.parse(localStorage.getItem(storageKey) || "null");
@@ -2238,25 +2272,53 @@ function mount(host: HTMLElement) {
       selection: Object.fromEntries(selected),
     };
     const url = new URL(location.href);
-    url.searchParams.set("c3d", safeBase64Encode(payload));
+    let persisted = false;
+    status.classList.remove("c3d-error");
+    status.textContent = "Creating share link…";
+    if (shopDomain && shopifyProductId) {
+      try {
+        const saved = await appProxyConfigurationRequest({
+          intent: "save",
+          productId: shopifyProductId,
+          state: runtimeState,
+          selection: Object.fromEntries(selected),
+        });
+        if (saved.publicId) {
+          url.searchParams.set("c3d_saved", saved.publicId);
+          url.searchParams.delete("c3d");
+          persisted = true;
+        }
+      } catch {
+        // Keep sharing available with the legacy encoded URL if persistence is unavailable.
+      }
+    }
+    if (!persisted) {
+      url.searchParams.set("c3d", safeBase64Encode(payload));
+      url.searchParams.delete("c3d_saved");
+    }
     try {
       if (navigator.share) {
         await navigator.share({
           title: `${title} configuration`,
           url: url.toString(),
         });
-        telemetry("configuration_shared");
       } else {
         await navigator.clipboard.writeText(url.toString());
-        status.textContent = "Shareable configuration link copied.";
-        telemetry("configuration_shared");
       }
+      status.textContent = persisted
+        ? "Saved configuration link ready."
+        : "Shareable configuration link copied.";
+      telemetry("configuration_shared", { persisted });
     } catch {
       try {
         await navigator.clipboard.writeText(url.toString());
-        status.textContent = "Shareable configuration link copied.";
+        status.textContent = persisted
+          ? "Saved configuration link copied."
+          : "Shareable configuration link copied.";
+        telemetry("configuration_shared", { persisted });
       } catch {
         status.textContent = "Could not copy the share link.";
+        status.classList.add("c3d-error");
       }
     }
   };
@@ -2436,7 +2498,7 @@ const lazyObserver =
             if (!entry.isIntersecting) continue;
             const host = entry.target as HTMLElement;
             lazyObserver?.unobserve(host);
-            mount(host);
+            void mount(host);
           }
         },
         { rootMargin: "360px" },
@@ -2453,7 +2515,7 @@ function discover(root: ParentNode = document) {
         return;
       host.dataset.configure3dObserved = "1";
       if (lazyObserver) lazyObserver.observe(host);
-      else mount(host);
+      else void mount(host);
     });
   for (const host of [...mountedHosts]) {
     if (host.isConnected) continue;

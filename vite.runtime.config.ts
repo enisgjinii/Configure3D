@@ -10,8 +10,8 @@ export default defineConfig({
       entry: "runtime/storefront.ts",
       formats: ["iife"],
       name: "Configure3DStorefront",
-      fileName: () => "configure3d-runtime.v1.5.6.js",
-      cssFileName: "configure3d-runtime.v1.5.6",
+      fileName: () => "configure3d-runtime.v1.5.7.js",
+      cssFileName: "configure3d-runtime.v1.5.7",
     },
     rollupOptions: {
       output: { inlineDynamicImports: true },

@@ -30,9 +30,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     billing,
     shop: session.shop,
   });
-  const usage = await prisma.configuratorProduct.count({
-    where: { shop: session.shop },
-  });
+  const [usage, savedConfigurationUsage] = await Promise.all([
+    prisma.configuratorProduct.count({ where: { shop: session.shop } }),
+    prisma.savedConfiguration.count({ where: { shop: session.shop } }),
+  ]);
   return {
     active: state.active,
     planKey: state.planKey,
@@ -46,6 +47,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         }
       : null,
     usage,
+    savedConfigurationUsage,
     isTest: state.isTest,
     billingError: state.billingError,
     developmentAccess: state.developmentAccess,
@@ -232,9 +234,14 @@ export default function BillingPage() {
                 </ul>
                 {current ? (
                   <div className="c3d-plan-usage">
-                    <span>Usage</span>
+                    <span>Catalog usage</span>
                     <strong>
-                      {data.usage} / {plan.productLimit}
+                      {data.usage} / {plan.productLimit} products
+                    </strong>
+                    <span>Saved configurations</span>
+                    <strong>
+                      {data.savedConfigurationUsage.toLocaleString()} /{" "}
+                      {plan.savedConfigurationLimit.toLocaleString()}
                     </strong>
                   </div>
                 ) : (

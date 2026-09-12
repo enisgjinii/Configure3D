@@ -355,7 +355,7 @@ export default function AnalyticsPage() {
                   ))
                 ) : (
                   <span>
-                    <small>Awaiting v1.5.2 events</small>
+                    <small>Awaiting runtime events</small>
                     <b>—</b>
                   </span>
                 )}
@@ -371,7 +371,7 @@ export default function AnalyticsPage() {
                   ))
                 ) : (
                   <span>
-                    <small>Awaiting v1.5.2 events</small>
+                    <small>Awaiting runtime events</small>
                     <b>—</b>
                   </span>
                 )}

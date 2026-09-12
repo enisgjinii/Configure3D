@@ -3,6 +3,7 @@ import {
   ApiVersion,
   AppDistribution,
   BillingInterval,
+  BillingReplacementBehavior,
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
 import prisma from "./db.server";
@@ -21,6 +22,7 @@ const shopify = shopifyApp({
   billing: {
     [PLAN_STARTER]: {
       trialDays: 7,
+      replacementBehavior: BillingReplacementBehavior.Standard,
       lineItems: [
         {
           amount: 49,
@@ -31,6 +33,7 @@ const shopify = shopifyApp({
     },
     [PLAN_GROWTH]: {
       trialDays: 7,
+      replacementBehavior: BillingReplacementBehavior.Standard,
       lineItems: [
         {
           amount: 99,
@@ -41,6 +44,7 @@ const shopify = shopifyApp({
     },
     [PLAN_SCALE]: {
       trialDays: 7,
+      replacementBehavior: BillingReplacementBehavior.Standard,
       lineItems: [
         {
           amount: 299,
