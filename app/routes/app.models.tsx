@@ -7,6 +7,7 @@ import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import {
   productGraphSchema,
   saveDraftGraph,
@@ -62,6 +63,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "design");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   const assetId = String(form.get("assetId") ?? "");

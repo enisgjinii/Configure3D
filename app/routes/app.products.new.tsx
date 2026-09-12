@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect } from "react-router";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import {
   getOrCreateConfiguratorProduct,
   legacyConfigToGraph,
@@ -10,6 +11,7 @@ import {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "design");
   const url = new URL(request.url);
   const shopifyProductId = url.searchParams.get("shopifyProductId");
   if (!shopifyProductId) return redirect("/app");

@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "account:export");
   const shop = session.shop;
   const [
     account,
@@ -17,6 +19,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     developerApiKeys,
     developerWebhooks,
     developerWebhookDeliveries,
+    teamMembers,
   ] = await Promise.all([
     prisma.merchantAccount.findUnique({ where: { shop } }),
     prisma.configuratorProduct.findMany({
@@ -85,6 +88,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         deliveredAt: true,
       },
     }),
+    prisma.teamMember.findMany({
+      where: { shop },
+      select: {
+        id: true,
+        shopifyUserId: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        accountOwner: true,
+        collaborator: true,
+        lastSeenAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
   ]);
   return new Response(
     JSON.stringify(
@@ -103,6 +122,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         developerApiKeys,
         developerWebhooks,
         developerWebhookDeliveries,
+        teamMembers,
       },
       null,
       2,

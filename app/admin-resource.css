@@ -2003,3 +2003,118 @@
     grid-column: auto;
   }
 }
+.c3d-team-list {
+  display: grid;
+  gap: 6px;
+}
+.c3d-team-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.1fr) auto 110px minmax(220px, 0.8fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #eceeef;
+  border-radius: 9px;
+  background: #fafbfb;
+}
+.c3d-team-person {
+  display: grid;
+  gap: 2px;
+}
+.c3d-team-person strong {
+  font-size: 9px;
+}
+.c3d-team-person small,
+.c3d-team-row > small {
+  font-size: 7px;
+  color: #747a7f;
+}
+.c3d-team-role-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.c3d-team-role-form select {
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid #c9cccf;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 8px;
+}
+.c3d-team-lock {
+  font-size: 7px;
+  color: #7b8084;
+  text-align: right;
+}
+.c3d-team-role-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.c3d-team-role-grid article {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid #e5e7e8;
+  border-radius: 10px;
+  background: #fafbfb;
+}
+.c3d-team-role-grid header {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.c3d-team-role-grid header strong {
+  font-size: 9px;
+}
+.c3d-team-role-grid header span {
+  font-size: 7px;
+  color: #7b8084;
+}
+.c3d-team-role-grid p {
+  margin: 0;
+  font-size: 7px;
+  line-height: 1.55;
+  color: #666d72;
+}
+.c3d-team-role-grid article > div {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.c3d-team-role-grid small {
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: #edf1f2;
+  font-size: 6px;
+  color: #5d6367;
+}
+@media (max-width: 1100px) {
+  .c3d-team-role-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .c3d-team-row {
+    grid-template-columns: minmax(180px, 1fr) auto 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .c3d-team-role-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .c3d-team-row,
+  .c3d-team-role-form {
+    grid-template-columns: 1fr;
+  }
+  .c3d-team-lock {
+    text-align: left;
+  }
+}
+@media (max-width: 480px) {
+  .c3d-team-role-grid {
+    grid-template-columns: 1fr;
+  }
+}

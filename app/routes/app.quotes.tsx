@@ -9,6 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { buildDecisionLens } from "@configure3d/core/decision-intelligence";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
 import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
@@ -81,6 +82,7 @@ export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "quotes");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
 

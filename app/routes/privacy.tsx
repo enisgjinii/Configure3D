@@ -71,6 +71,16 @@ export default function Privacy() {
           does not expose the customer email or internal sales notes.
         </p>
 
+        <h2>Team permissions</h2>
+        <p>
+          Configure3D can use Shopify online staff-session identity to assign
+          app-specific roles such as Owner, Designer, Pricing, Production, and
+          Viewer. We store the Shopify user identifier, available staff name and
+          email, account-owner/collaborator flags, assigned Configure3D role,
+          and last-seen time. The Shopify account owner is always treated as an
+          Owner.
+        </p>
+
         <h2>Developer API and webhooks</h2>
         <p>
           Merchants may create scoped developer API keys and outbound webhook

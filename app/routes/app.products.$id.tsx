@@ -27,6 +27,12 @@ import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
 import { uploadImageToShopify } from "../saas/shopify-file.server";
 import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
+import { ensureTeamMember, requireTeamPermission } from "../saas/team.server";
+import {
+  roleHasPermission,
+  TEAM_ROLE_COPY,
+  type TeamPermission,
+} from "../saas/team";
 import {
   invalidateAdminRouteData,
   loadAdminRouteData,
@@ -280,6 +286,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   );
   const { product, draft, graph } = workspaceCached.value;
   const workspaceMs = performance.now() - workspaceStartedAt;
+  const teamStartedAt = performance.now();
+  const teamMember = await ensureTeamMember(session);
+  const teamMs = performance.now() - teamStartedAt;
   const url = new URL(request.url);
   const requested = url.searchParams.get("section") as Section | null;
   const section: Section = SECTIONS.some(([key]) => key === requested)
@@ -347,6 +356,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         publishedAt: version.publishedAt?.toISOString() ?? null,
         changeSummary: version.changeSummary,
       })),
+      team: {
+        role: teamMember.role,
+        label: TEAM_ROLE_COPY[teamMember.role].label,
+        canDesign: roleHasPermission(teamMember.role, "design"),
+        canPrice: roleHasPermission(teamMember.role, "pricing"),
+        canPublish: roleHasPermission(teamMember.role, "publish"),
+        canProduction: roleHasPermission(teamMember.role, "production"),
+      },
       graph,
       qa,
       materials: materials.map((item) => ({
@@ -360,7 +377,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     },
     {
       headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, workspace;dur=${workspaceMs.toFixed(1)};desc="${workspaceCached.status}", extras;dur=${extrasMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, workspace;dur=${workspaceMs.toFixed(1)};desc="${workspaceCached.status}", team;dur=${teamMs.toFixed(1)}, extras;dur=${extrasMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
       },
     },
   );
@@ -424,6 +441,18 @@ async function writeShopifyProductionMetafields(
     throw new Error(errors.map((entry: any) => entry.message).join(" · "));
 }
 
+function productIntentPermission(intent: string): TeamPermission {
+  if (intent === "run-qa") return "view";
+  if (["publish", "rollback", "save-graph"].includes(intent)) return "publish";
+  if (
+    intent === "update-base-price" ||
+    intent.includes("rule") ||
+    intent.startsWith("set-rule-")
+  )
+    return "pricing";
+  return "design";
+}
+
 export const action = async ({ request, params }: ActionFunctionArgs) => {
   const { admin, session, billing } = await authenticate.admin(request);
   const id = params.id;
@@ -434,6 +463,7 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
     );
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  await requireTeamPermission(session, productIntentPermission(intent));
   const workspace = await loadWorkspace(id, session.shop);
   let graph: ProductGraph = structuredClone(workspace.graph);
 
@@ -1647,13 +1677,19 @@ export default function ProductWorkspace() {
       <s-badge slot="accessory" tone="info">
         Draft v{data.draft.versionNumber}
       </s-badge>
-      <s-button
-        slot="primary-action"
-        commandFor="publish-confirm"
-        variant="primary"
-      >
-        Publish
-      </s-button>
+      {data.team.canPublish ? (
+        <s-button
+          slot="primary-action"
+          commandFor="publish-confirm"
+          variant="primary"
+        >
+          Publish
+        </s-button>
+      ) : (
+        <s-badge slot="primary-action" tone="info">
+          {data.team.label} · publish locked
+        </s-badge>
+      )}
       <s-button
         slot="secondary-actions"
         href="/demo"
@@ -1663,25 +1699,27 @@ export default function ProductWorkspace() {
         Preview runtime
       </s-button>
 
-      <s-modal id="publish-confirm" heading="Publish configurator">
-        <s-paragraph>
-          Publish the current validated graph to Shopify and create a fresh
-          draft for future changes?
-        </s-paragraph>
-        <Form method="post">
-          <input type="hidden" name="intent" value="publish" />
-          <s-button slot="primary-action" type="submit" variant="primary">
-            Publish to production
+      {data.team.canPublish && (
+        <s-modal id="publish-confirm" heading="Publish configurator">
+          <s-paragraph>
+            Publish the current validated graph to Shopify and create a fresh
+            draft for future changes?
+          </s-paragraph>
+          <Form method="post">
+            <input type="hidden" name="intent" value="publish" />
+            <s-button slot="primary-action" type="submit" variant="primary">
+              Publish to production
+            </s-button>
+          </Form>
+          <s-button
+            slot="secondary-actions"
+            commandFor="publish-confirm"
+            command="--hide"
+          >
+            Cancel
           </s-button>
-        </Form>
-        <s-button
-          slot="secondary-actions"
-          commandFor="publish-confirm"
-          command="--hide"
-        >
-          Cancel
-        </s-button>
-      </s-modal>
+        </s-modal>
+      )}
 
       {actionData && (
         <s-section>
@@ -1690,6 +1728,29 @@ export default function ProductWorkspace() {
           </s-banner>
         </s-section>
       )}
+
+      {((data.section === "pricing" ||
+        data.section === "rules" ||
+        data.section === "commerce") &&
+        !data.team.canPrice) ||
+      ([
+        "builder",
+        "3d",
+        "materials",
+        "components",
+        "options",
+        "personalization",
+        "settings",
+      ].includes(data.section) &&
+        !data.team.canDesign &&
+        !data.team.canPublish) ? (
+        <s-banner tone="info">
+          <s-paragraph>
+            You are viewing this section as {data.team.label}. Editing is locked
+            for your role; an Owner can change access from Team.
+          </s-paragraph>
+        </s-banner>
+      ) : null}
 
       <div className="c3d-admin-shell">
         <aside className="c3d-admin-sidebar">
@@ -4910,7 +4971,7 @@ export default function ProductWorkspace() {
                         {version.publishedAt && (
                           <s-badge tone="success">Published</s-badge>
                         )}
-                        {version.stage !== "DRAFT" && (
+                        {version.stage !== "DRAFT" && data.team.canPublish && (
                           <Form method="post">
                             <input
                               type="hidden"

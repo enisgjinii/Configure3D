@@ -5,6 +5,7 @@ import {
   syncStudioModelAnalysis,
 } from "../domain/product-graph/sync-model-analysis.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import { invalidateAdminRouteData } from "../lib/admin-route-cache.server";
 import {
   checkConfiguratorProductLimit,
@@ -27,6 +28,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session, billing } = await authenticate.admin(request);
   const form = await request.formData();
   const intent = text(form, "intent");
+  await requireTeamPermission(
+    session,
+    intent === "product-detail" || intent === "file-status" ? "view" : "design",
+  );
 
   if (intent === "product-detail") {
     const productId = text(form, "productId");

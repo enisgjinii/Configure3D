@@ -141,10 +141,11 @@ const COLUMNS: Array<{
       {
         title: "Teams & permissions",
         description:
-          "Owner, designer, pricing, production, and read-only roles with approval gates for publish and pricing changes.",
+          "Beta Shopify-staff RBAC with Owner, Designer, Pricing, Production, and Viewer roles enforced server-side across publishing, pricing, design, production, billing, exports, and developer integrations.",
         impact: "High",
         effort: "High",
         tag: "Enterprise",
+        status: "Beta",
       },
       {
         title: "Multi-store libraries",

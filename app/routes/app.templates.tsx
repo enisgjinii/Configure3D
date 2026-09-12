@@ -12,6 +12,7 @@ import {
 } from "@configure3d/core";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import {
   getConfiguratorProductForShop,
   latestDraft,
@@ -53,6 +54,7 @@ export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "design");
   const form = await request.formData();
   const productId = String(form.get("productId") ?? "");
   const templateId = String(form.get("templateId") ?? "");

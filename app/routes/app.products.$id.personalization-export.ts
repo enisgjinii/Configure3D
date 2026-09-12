@@ -6,6 +6,7 @@ import {
   latestDraft,
 } from "../domain/product-graph/repository.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 
 async function embedShopifyAsset(url: string) {
   let parsed: URL;
@@ -30,6 +31,7 @@ async function embedShopifyAsset(url: string) {
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "production");
   const productId = params.id;
   if (!productId) throw new Response("Missing product ID", { status: 400 });
   const product = await getConfiguratorProductForShop(productId, session.shop);

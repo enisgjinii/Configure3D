@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import { HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import {
@@ -38,6 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "design");
   const form = await request.formData();
   const name = String(form.get("name") ?? "").trim();
   const category = String(form.get("category") ?? "Custom").trim() || "Custom";

@@ -265,3 +265,22 @@ model DeveloperWebhookDelivery {
   @@index([endpointId, createdAt])
   @@index([status, createdAt])
 }
+
+model TeamMember {
+  id            String   @id @default(cuid())
+  shop          String
+  shopifyUserId String
+  email         String?
+  firstName     String?
+  lastName      String?
+  role          String   @default("VIEWER")
+  accountOwner  Boolean  @default(false)
+  collaborator  Boolean  @default(false)
+  lastSeenAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([shop, shopifyUserId])
+  @@index([shop, role])
+  @@index([shop, lastSeenAt])
+}

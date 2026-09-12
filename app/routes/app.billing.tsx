@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import prisma from "../db.server";
 import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import { HelpLabel, HelpTip } from "../components/HelpTip";
@@ -24,6 +25,7 @@ function validPlan(value: string): value is PlanKey {
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "billing:manage");
   const state = await getBillingState({
     billing,
     shop: session.shop,
@@ -54,6 +56,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "billing:manage");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   await ensureMerchantAccount({ shop: session.shop });

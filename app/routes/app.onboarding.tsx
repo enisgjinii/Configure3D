@@ -10,6 +10,7 @@ import {
 } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import {
   getBillingState,
   refreshOnboardingState,
@@ -62,6 +63,7 @@ export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  await requireTeamPermission(session, "settings:manage");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
   if (intent === "confirm-theme") {

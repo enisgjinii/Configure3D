@@ -6,6 +6,7 @@ import { useLoaderData } from "react-router";
 import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
+import { requireTeamPermission } from "../saas/team.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
 import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
@@ -40,6 +41,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   );
   const products = cached.value;
   if (downloadId) {
+    await requireTeamPermission(session, "production");
     const product = products.find((item) => item.id === downloadId);
     if (!product) throw new Response("Product not found", { status: 404 });
     const source = product.activeVersion ?? product.versions[0];
