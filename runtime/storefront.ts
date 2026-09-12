@@ -115,7 +115,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.1.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.2.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -197,6 +197,23 @@ function mount(host: HTMLElement) {
     telemetrySessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
   const sentTelemetry = new Set<string>();
+  const connectionInfo = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  const viewportWidth = Math.max(window.innerWidth || 0, screen.width || 0);
+  const telemetryContext = {
+    deviceClass:
+      viewportWidth < 768
+        ? "mobile"
+        : viewportWidth < 1180
+          ? "tablet"
+          : "desktop",
+    dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+    connection: connectionInfo?.effectiveType ?? "unknown",
+    saveData: connectionInfo?.saveData === true,
+  };
   const telemetry = (eventType: string, metadata?: Record<string, unknown>) => {
     if (!shopDomain || !shopifyProductId || sentTelemetry.has(eventType))
       return;
@@ -209,7 +226,7 @@ function mount(host: HTMLElement) {
         productId: shopifyProductId,
         eventType,
         sessionId: telemetrySessionId,
-        metadata,
+        metadata: { ...telemetryContext, ...(metadata ?? {}) },
       }),
       keepalive: true,
       mode: "cors",
@@ -225,7 +242,7 @@ function mount(host: HTMLElement) {
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.1" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.2" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -347,7 +364,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.1",
+    version: "1.5.2",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,

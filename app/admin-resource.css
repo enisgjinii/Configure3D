@@ -1450,3 +1450,328 @@
     display: none;
   }
 }
+.c3d-model-row {
+  grid-template-columns: minmax(220px, 1fr) 120px 100px 150px auto;
+}
+.c3d-resource-link-main {
+  text-decoration: none;
+  color: inherit;
+}
+.c3d-model-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 110px;
+}
+@media (max-width: 900px) {
+  .c3d-model-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .c3d-model-actions {
+    justify-content: flex-start;
+  }
+}
+.c3d-analytics-range {
+  display: flex;
+  padding: 2px;
+  border: 1px solid #d8dbde;
+  border-radius: 9px;
+  background: #f6f6f7;
+}
+.c3d-analytics-range a {
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: #61666b;
+  text-decoration: none;
+  font-size: 9px;
+  font-weight: 700;
+}
+.c3d-analytics-range a.is-active {
+  background: #fff;
+  color: #202223;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.c3d-analytics-explorer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.c3d-analytics-explorer-grid > section:last-child {
+  grid-column: 1/-1;
+}
+.c3d-funnel {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 16px;
+  gap: 8px;
+}
+.c3d-funnel-step {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 9px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #e2e3e5;
+  border-radius: 10px;
+}
+.c3d-funnel-step > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e8f5ec;
+  color: #247a43;
+  font-size: 9px;
+  font-weight: 800;
+}
+.c3d-funnel-step div {
+  display: grid;
+}
+.c3d-funnel-step strong {
+  font-size: 16px;
+}
+.c3d-funnel-step small,
+.c3d-funnel-step em {
+  font-size: 9px;
+  color: #6d7175;
+  font-style: normal;
+}
+.c3d-runtime-percentiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 16px;
+  gap: 8px;
+}
+.c3d-runtime-percentiles > div {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #e2e3e5;
+  border-radius: 10px;
+}
+.c3d-runtime-percentiles span {
+  font-size: 9px;
+  color: #6d7175;
+}
+.c3d-runtime-percentiles strong {
+  font-size: 14px;
+}
+.c3d-distribution-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  padding: 16px;
+}
+.c3d-distribution-grid > div {
+  display: grid;
+  gap: 7px;
+}
+.c3d-distribution-grid > div > strong {
+  font-size: 10px;
+}
+.c3d-distribution-grid span {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #eee;
+}
+.c3d-distribution-grid small {
+  text-transform: capitalize;
+  color: #6d7175;
+}
+.c3d-distribution-grid b {
+  font-size: 10px;
+}
+@media (max-width: 800px) {
+  .c3d-analytics-explorer-grid {
+    grid-template-columns: 1fr;
+  }
+  .c3d-analytics-explorer-grid > section:last-child {
+    grid-column: auto;
+  }
+  .c3d-funnel {
+    grid-template-columns: 1fr;
+  }
+  .c3d-distribution-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.c3d-resource-pill.is-danger {
+  background: #fee4e2;
+  color: #b42318;
+}
+.c3d-quote-form-v2 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.c3d-quote-form-v2 .is-wide {
+  grid-column: span 2;
+}
+.c3d-quote-list-v2 {
+  display: grid;
+}
+.c3d-quote-card-v2 {
+  border-bottom: 1px solid #eceeef;
+  background: #fff;
+}
+.c3d-quote-card-v2:last-child {
+  border-bottom: 0;
+}
+.c3d-quote-card-v2 > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 130px 20px;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 15px;
+  cursor: pointer;
+  list-style: none;
+}
+.c3d-quote-card-v2 > summary::-webkit-details-marker {
+  display: none;
+}
+.c3d-quote-summary-main {
+  display: grid;
+  gap: 2px;
+}
+.c3d-quote-summary-main small {
+  color: #6d7175;
+}
+.c3d-quote-total {
+  text-align: right;
+  font-weight: 800;
+}
+.c3d-quote-detail-v2 {
+  display: grid;
+  gap: 13px;
+  padding: 0 15px 16px;
+  border-top: 1px solid #f0f1f2;
+  background: #fbfbfc;
+}
+.c3d-quote-actions-v2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 13px;
+}
+.c3d-quote-actions-v2 a {
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #fff;
+  border: 1px solid #d7dadd;
+  color: #315b40;
+  text-decoration: none;
+  font-size: 9px;
+  font-weight: 700;
+}
+.c3d-quote-actions-v2 code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #6d7175;
+  font-size: 8px;
+}
+.c3d-quote-status-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.c3d-quote-edit-v2 {
+  display: grid;
+  grid-template-columns: 150px 1fr 1fr auto;
+  gap: 9px;
+  align-items: end;
+}
+.c3d-quote-edit-v2 label {
+  display: grid;
+  gap: 4px;
+  color: #6d7175;
+  font-size: 8px;
+  font-weight: 700;
+}
+.c3d-quote-edit-v2 input,
+.c3d-quote-edit-v2 textarea {
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 1px solid #c9cccf;
+  border-radius: 7px;
+  background: #fff;
+  font: inherit;
+  font-size: 9px;
+}
+.c3d-quote-edit-v2 textarea {
+  min-height: 54px;
+  resize: vertical;
+}
+.c3d-quote-meta-v2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.c3d-quote-meta-v2 > span {
+  display: grid;
+  gap: 2px;
+  padding: 8px 9px;
+  border: 1px solid #e2e3e5;
+  border-radius: 8px;
+  background: #fff;
+}
+.c3d-quote-meta-v2 small {
+  font-size: 7px;
+  color: #8c9196;
+  text-transform: uppercase;
+}
+.c3d-quote-meta-v2 strong {
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .c3d-quote-form-v2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .c3d-quote-edit-v2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .c3d-quote-meta-v2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .c3d-quote-form-v2,
+  .c3d-quote-edit-v2,
+  .c3d-quote-meta-v2 {
+    grid-template-columns: 1fr;
+  }
+  .c3d-quote-form-v2 .is-wide {
+    grid-column: auto;
+  }
+  .c3d-quote-card-v2 > summary {
+    grid-template-columns: 1fr auto;
+  }
+  .c3d-quote-total {
+    grid-column: 1;
+  }
+  .c3d-quote-card-v2 > summary > .c3d-resource-arrow {
+    display: none;
+  }
+  .c3d-quote-actions-v2 {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .c3d-quote-actions-v2 code {
+    white-space: normal;
+  }
+}
+.c3d-model-ready-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.c3d-roadmap-item-badges {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+}

@@ -7,6 +7,7 @@ type RoadmapItem = {
   impact: "High" | "Medium";
   effort: "Low" | "Medium" | "High";
   tag: string;
+  status?: "Live" | "Beta" | "Planned";
 };
 
 const COLUMNS: Array<{
@@ -25,42 +26,47 @@ const COLUMNS: Array<{
       {
         title: "Visual rule builder",
         description:
-          "Replace rule forms with a readable IF / AND / THEN canvas, validation, conflict detection, and live preview.",
+          "Live IF / AND-OR / THEN canvas with multi-condition actions, enable/disable controls, deterministic conflict diagnostics, and default-state match preview.",
         impact: "High",
         effort: "Medium",
         tag: "Rules",
+        status: "Live",
       },
       {
         title: "Automatic model optimizer",
         description:
-          "Generate reviewed runtime derivatives with geometry compression, texture resizing, and optimization reports while preserving originals.",
+          "Generate reviewed Shopify-hosted GLB derivatives with Meshopt, selective texture resizing, before/after reports, source preservation, and an explicit runtime apply step.",
         impact: "High",
         effort: "High",
         tag: "3D",
+        status: "Beta",
       },
       {
         title: "Guided product setup",
         description:
-          "Turn Studio into a task-based setup flow: model → parts → materials → pricing → QA → publish.",
+          "Product-level seven-step setup guide with live readiness, next recommended action, rule integrity, QA, and publish-state gates.",
         impact: "High",
         effort: "Medium",
         tag: "Onboarding",
+        status: "Live",
       },
       {
         title: "Runtime analytics explorer",
         description:
-          "Add date ranges, per-product funnels, model-load percentiles, device split, and configuration-to-cart conversion.",
+          "24h/7d/30d explorer with configuration-to-cart funnel, model-load and first-render p50/p95, plus privacy-safe device and network distribution.",
         impact: "High",
         effort: "Medium",
         tag: "Analytics",
+        status: "Live",
       },
       {
         title: "Quote workflow v2",
         description:
-          "Add quote statuses, branded PDF export, share links, expiry, internal notes, and convert-to-cart/order actions.",
+          "Status lifecycle, expiry, public customer review, Accept/Decline, PDF export, private notes, immutable snapshots, and audited conversion handoff. Draft Order creation remains scope-gated.",
         impact: "Medium",
         effort: "Medium",
         tag: "Sales",
+        status: "Beta",
       },
     ],
   },
@@ -70,6 +76,14 @@ const COLUMNS: Array<{
     subtitle: "Differentiate the platform",
     tone: "is-info",
     items: [
+      {
+        title: "Storefront Decision Lens",
+        description:
+          "Expose deterministic pre-click consequences to shoppers: price delta, compatibility, requirements, and production implications before they choose an option.",
+        impact: "High",
+        effort: "Medium",
+        tag: "Decision AI",
+      },
       {
         title: "AI setup copilot",
         description:
@@ -168,6 +182,12 @@ function effortTone(effort: RoadmapItem["effort"]) {
   return "is-low";
 }
 
+function statusTone(status: RoadmapItem["status"]) {
+  if (status === "Live") return "is-success";
+  if (status === "Beta") return "is-info";
+  return "";
+}
+
 export default function RoadmapPage() {
   return (
     <s-page heading="Roadmap" inlineSize="large">
@@ -199,11 +219,12 @@ export default function RoadmapPage() {
           </div>
           <div className="c3d-resource-head-actions">
             <span className="c3d-resource-pill is-success">
-              Foundation live
+              3 capabilities live
             </span>
             <span className="c3d-resource-pill is-info">
-              15 planned capabilities
+              2 capabilities in beta
             </span>
+            <span className="c3d-resource-pill">11 planned next</span>
           </div>
         </header>
 
@@ -234,7 +255,14 @@ export default function RoadmapPage() {
                   <article className="c3d-roadmap-item" key={item.title}>
                     <div className="c3d-roadmap-item-head">
                       <strong>{item.title}</strong>
-                      <span className="c3d-resource-pill">{item.tag}</span>
+                      <span className="c3d-roadmap-item-badges">
+                        <span
+                          className={`c3d-resource-pill ${statusTone(item.status)}`}
+                        >
+                          {item.status ?? "Planned"}
+                        </span>
+                        <span className="c3d-resource-pill">{item.tag}</span>
+                      </span>
                     </div>
                     <p>{item.description}</p>
                     <div className="c3d-roadmap-meta">
@@ -258,12 +286,12 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Ship visual rules + model optimization before adding more surface area"
-          description="Those two capabilities improve merchant setup speed, storefront performance, and the technical moat at the same time."
-          href="/app/health"
-          action="Review current health"
-          secondaryHref="/app/performance"
-          secondaryAction="Check performance"
+          title="Harden the beta workflows, then bring Decision Lens to shoppers"
+          description="Visual Rules, Guided Setup, and Analytics Explorer are live. Validate optimizer derivatives and Quote v2 on real merchant data next, then expose deterministic pre-click consequences in the storefront."
+          href="/app/models"
+          action="Review optimizer"
+          secondaryHref="/app/quotes"
+          secondaryAction="Review Quote v2"
         />
       </div>
     </s-page>

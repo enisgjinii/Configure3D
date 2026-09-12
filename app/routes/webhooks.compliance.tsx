@@ -26,7 +26,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       if (email) {
         await db.quoteRequest.updateMany({
           where: { shop, customerEmail: email },
-          data: { customerEmail: null, customerLabel: null },
+          data: {
+            customerEmail: null,
+            customerLabel: null,
+            notes: null,
+            internalNotes: null,
+          },
         });
       }
       break;

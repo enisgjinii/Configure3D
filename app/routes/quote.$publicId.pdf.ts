@@ -1,0 +1,22 @@
+import type { LoaderFunctionArgs } from "react-router";
+import prisma from "../db.server";
+import { buildQuotePdf } from "../saas/quote.server";
+
+export const loader = async ({ request, params }: LoaderFunctionArgs) => {
+  const publicId = params.publicId;
+  if (!publicId) throw new Response("Quote not found", { status: 404 });
+  const quote = await prisma.quoteRequest.findUnique({ where: { publicId } });
+  if (!quote) throw new Response("Quote not found", { status: 404 });
+  const origin = new URL(request.url).origin;
+  const bytes = await buildQuotePdf({
+    quote,
+    shareUrl: `${origin}/quote/${quote.publicId}`,
+  });
+  return new Response(bytes.slice().buffer as ArrayBuffer, {
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="configure3d-quote-${quote.publicId.slice(0, 10)}.pdf"`,
+      "Cache-Control": "private, no-store",
+    },
+  });
+};

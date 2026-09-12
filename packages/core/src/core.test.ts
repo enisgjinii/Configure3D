@@ -281,3 +281,43 @@ describe("Configure3D core", () => {
     }
   });
 });
+
+describe("rule diagnostics", () => {
+  test("detects duplicate and conflicting rules with the same condition", async () => {
+    const { analyzeRuleSet } = await import("./rule-diagnostics");
+    const when = {
+      kind: "group" as const,
+      operator: "AND" as const,
+      conditions: [
+        {
+          kind: "condition" as const,
+          field: "attributes.finish",
+          operator: "eq" as const,
+          value: "black",
+        },
+      ],
+    };
+    const report = analyzeRuleSet([
+      {
+        id: "a",
+        name: "Show guard",
+        enabled: true,
+        priority: 1,
+        when,
+        actions: [{ type: "show", target: "guard" }],
+      },
+      {
+        id: "b",
+        name: "Hide guard",
+        enabled: true,
+        priority: 2,
+        when,
+        actions: [{ type: "hide", target: "guard" }],
+      },
+    ]);
+    expect(report.errors).toBe(1);
+    expect(
+      report.diagnostics.some((item) => item.title === "Conflicting actions"),
+    ).toBe(true);
+  });
+});

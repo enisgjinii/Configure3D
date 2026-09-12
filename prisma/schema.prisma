@@ -189,23 +189,27 @@ model MerchantBackup {
 }
 
 model QuoteRequest {
-  id                    String   @id @default(cuid())
+  id                    String    @id @default(cuid())
   shop                  String
   configuratorProductId String
-  publicId              String   @unique
-  status                String   @default("DRAFT")
+  publicId              String    @unique
+  status                String    @default("DRAFT")
   customerLabel         String?
   customerEmail         String?
   currency              String
-  subtotal              Float    @default(0)
-  total                 Float    @default(0)
+  subtotal              Float     @default(0)
+  total                 Float     @default(0)
   configuration         Json
-  bom                    Json?
+  bom                   Json?
   notes                 String?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  internalNotes         String?
+  expiresAt             DateTime?
+  convertedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@index([shop, createdAt])
   @@index([configuratorProductId, createdAt])
   @@index([shop, status, updatedAt])
+  @@index([shop, expiresAt])
 }

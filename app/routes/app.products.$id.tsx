@@ -6,6 +6,8 @@ import {
   buildDecisionLens,
   type DecisionGroupTrace,
 } from "@configure3d/core/decision-intelligence";
+import { analyzeRuleSet } from "@configure3d/core/rule-diagnostics";
+import type { RuleOperator } from "@configure3d/core/types";
 import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
@@ -28,6 +30,7 @@ import {
 
 const SECTIONS = [
   ["overview", "Overview"],
+  ["setup", "Setup Guide"],
   ["builder", "Builder"],
   ["3d", "3D"],
   ["materials", "Materials"],
@@ -46,7 +49,15 @@ const SECTIONS = [
 const SECTION_GROUPS = [
   {
     label: "Configure",
-    items: ["overview", "builder", "3d", "components", "materials", "options"],
+    items: [
+      "overview",
+      "setup",
+      "builder",
+      "3d",
+      "components",
+      "materials",
+      "options",
+    ],
   },
   {
     label: "Logic & commerce",
@@ -64,6 +75,11 @@ const SECTION_DETAILS: Record<Section, { title: string; description: string }> =
       title: "Overview",
       description:
         "Configuration health, product status, and the next work that matters.",
+    },
+    setup: {
+      title: "Setup Guide",
+      description:
+        "Complete the product configuration workflow in the safest order, from model to publish.",
     },
     builder: {
       title: "Builder",
@@ -399,24 +415,10 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       );
     } else if (intent === "add-rule") {
       const field = String(form.get("field") ?? "").trim();
-      const operator = String(form.get("operator") ?? "eq") as any;
+      const operator = String(form.get("operator") ?? "eq") as RuleOperator;
       const valueRaw = String(form.get("value") ?? "");
-      const actionType = String(form.get("actionType") ?? "show") as any;
-      const target = String(form.get("target") ?? "").trim();
       const name = String(form.get("name") ?? "New rule").trim() || "New rule";
       if (!field) throw new Error("Rule field is required.");
-      let value: unknown = valueRaw;
-      if (valueRaw === "true") value = true;
-      else if (valueRaw === "false") value = false;
-      else if (valueRaw !== "" && Number.isFinite(Number(valueRaw)))
-        value = Number(valueRaw);
-      const action: ProductRule["actions"][number] =
-        actionType === "price_adjustment"
-          ? {
-              type: "price_adjustment",
-              amount: Number(form.get("amount") ?? 0),
-            }
-          : ({ type: actionType, target } as ProductRule["actions"][number]);
       graph.rules.push({
         id: `rule-${Date.now().toString(36)}`,
         name,
@@ -425,10 +427,74 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         when: {
           kind: "group",
           operator: "AND",
-          conditions: [{ kind: "condition", field, operator, value }],
+          conditions: [
+            {
+              kind: "condition",
+              field,
+              operator,
+              value: parseRuleValue(valueRaw),
+            },
+          ],
         },
-        actions: [action],
+        actions: [ruleActionFromForm(form)],
       });
+    } else if (intent === "toggle-rule") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      rule.enabled = !rule.enabled;
+    } else if (intent === "set-rule-operator") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      rule.when.operator = form.get("groupOperator") === "OR" ? "OR" : "AND";
+    } else if (intent === "add-rule-condition") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      const field = String(form.get("field") ?? "").trim();
+      if (!field) throw new Error("Condition field is required.");
+      rule.when.conditions.push({
+        kind: "condition",
+        field,
+        operator: String(form.get("operator") ?? "eq") as RuleOperator,
+        value: parseRuleValue(String(form.get("value") ?? "")),
+      });
+    } else if (intent === "remove-rule-condition") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      const index = Number(form.get("conditionIndex"));
+      if (
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < rule.when.conditions.length
+      ) {
+        rule.when.conditions.splice(index, 1);
+      }
+    } else if (intent === "add-rule-action") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      rule.actions.push(ruleActionFromForm(form));
+    } else if (intent === "remove-rule-action") {
+      const rule = graph.rules.find(
+        (item) => item.id === String(form.get("ruleId") ?? ""),
+      );
+      if (!rule) throw new Error("Rule not found.");
+      const index = Number(form.get("actionIndex"));
+      if (
+        Number.isInteger(index) &&
+        index >= 0 &&
+        index < rule.actions.length
+      ) {
+        rule.actions.splice(index, 1);
+      }
     } else if (intent === "delete-rule") {
       const ruleId = String(form.get("ruleId") ?? "");
       graph.rules = graph.rules.filter((rule) => rule.id !== ruleId);
@@ -588,6 +654,74 @@ function decisionValue(value: unknown) {
   }
 }
 
+function parseRuleValue(raw: string): unknown {
+  if (raw === "true") return true;
+  if (raw === "false") return false;
+  if (raw === "null") return null;
+  if (raw !== "" && Number.isFinite(Number(raw))) return Number(raw);
+  return raw;
+}
+
+function ruleActionFromForm(form: FormData): ProductRule["actions"][number] {
+  const actionType = String(form.get("actionType") ?? "show");
+  const target = String(form.get("target") ?? "").trim();
+  const actionValue = String(form.get("actionValue") ?? "").trim();
+  if (actionType === "price_adjustment") {
+    const amount = Number(form.get("amount") ?? 0);
+    if (!Number.isFinite(amount))
+      throw new Error("Price adjustment must be numeric.");
+    return { type: "price_adjustment", amount };
+  }
+  if (actionType === "remove_price")
+    return { type: "remove_price", target: target || undefined };
+  if (!target) throw new Error("Rule action target is required.");
+  if (actionType === "set_value") {
+    return {
+      type: "set_value",
+      target,
+      value: parseRuleValue(actionValue) as never,
+    };
+  }
+  if (actionType === "set_material") {
+    if (!actionValue) throw new Error("Material ID is required.");
+    return { type: "set_material", target, materialId: actionValue };
+  }
+  if (actionType === "set_component") {
+    if (!actionValue) throw new Error("Component ID is required.");
+    return { type: "set_component", target, componentId: actionValue };
+  }
+  if (["show", "hide", "enable", "disable", "require"].includes(actionType)) {
+    return {
+      type: actionType as "show" | "hide" | "enable" | "disable" | "require",
+      target,
+    };
+  }
+  throw new Error("Unsupported rule action.");
+}
+
+function actionSummary(action: ProductRule["actions"][number]) {
+  if (action.type === "price_adjustment")
+    return `Adjust price ${action.amount >= 0 ? "+" : ""}${action.amount}`;
+  if (action.type === "set_value")
+    return `Set ${action.target} = ${String(action.value)}`;
+  if (action.type === "set_material")
+    return `Set material ${action.target} → ${action.materialId}`;
+  if (action.type === "set_component")
+    return `Set component ${action.target} → ${action.componentId}`;
+  if (action.type === "remove_price")
+    return `Remove price ${action.target ?? "adjustment"}`;
+  return `${action.type.replaceAll("_", " ")} ${action.target}`;
+}
+
+function conditionSummary(entry: ProductRule["when"]["conditions"][number]) {
+  if (entry.kind === "group") {
+    return `${entry.operator} group · ${entry.conditions.length} nested condition${entry.conditions.length === 1 ? "" : "s"}`;
+  }
+  const expected =
+    entry.value === undefined ? "" : ` ${decisionValue(entry.value)}`;
+  return `${entry.field} ${entry.operator}${expected}`;
+}
+
 function flattenDecisionEvidence(
   group: DecisionGroupTrace,
   depth = 0,
@@ -626,6 +760,14 @@ export default function ProductWorkspace() {
     () => (data.section === "intelligence" ? buildDecisionLens(graph) : null),
     [data.section, graph],
   );
+  const ruleDiagnostics = useMemo(
+    () => analyzeRuleSet(graph.rules),
+    [graph.rules],
+  );
+  const rulePreview = useMemo(
+    () => (data.section === "rules" ? buildDecisionLens(graph).ruleTrace : []),
+    [data.section, graph],
+  );
   const components = flattenComponents(graph.components);
   const basePrice =
     graph.pricing.base.type === "literal" ? graph.pricing.base.value : 0;
@@ -661,6 +803,68 @@ export default function ProductWorkspace() {
   const readinessPercent = Math.round(
     (readinessComplete / readiness.length) * 100,
   );
+  const setupSteps = [
+    {
+      n: 1,
+      title: "Attach and analyze the 3D model",
+      detail:
+        "Upload a GLB, inspect model health, and keep the source model preserved.",
+      ready: Boolean(graph.model.sourceUrl),
+      href: `/app/products/${data.product.id}?section=3d`,
+    },
+    {
+      n: 2,
+      title: "Map configurable parts",
+      detail:
+        "Turn model meshes into explicit product components and variants.",
+      ready: components.length > 0,
+      href: `/app/products/${data.product.id}?section=components`,
+    },
+    {
+      n: 3,
+      title: "Define material slots",
+      detail:
+        "Map reusable finishes to the exact meshes they are allowed to affect.",
+      ready: graph.materialSlots.length > 0,
+      href: `/app/products/${data.product.id}?section=materials`,
+    },
+    {
+      n: 4,
+      title: "Create customer options",
+      detail:
+        "Expose meaningful controls, defaults, choices, and production keys.",
+      ready: graph.attributes.length > 0,
+      href: `/app/products/${data.product.id}?section=options`,
+    },
+    {
+      n: 5,
+      title: "Validate rules and pricing",
+      detail:
+        "Use visual rules, Decision Lens, and authoritative pricing before launch.",
+      ready:
+        ruleDiagnostics.errors === 0 &&
+        (basePrice > 0 || graph.pricing.rules.length > 0),
+      href: `/app/products/${data.product.id}?section=rules`,
+    },
+    {
+      n: 6,
+      title: "Pass configuration QA",
+      detail:
+        "Clear publish blockers and review warnings across model, commerce, and production.",
+      ready: data.qa.valid,
+      href: `/app/products/${data.product.id}?section=health`,
+    },
+    {
+      n: 7,
+      title: "Publish and verify storefront",
+      detail:
+        "Publish the validated graph, preview the live runtime, and test cart pricing.",
+      ready: Boolean(data.product.activeVersionId),
+      href: `/app/products/${data.product.id}?section=overview`,
+    },
+  ];
+  const setupComplete = setupSteps.filter((step) => step.ready).length;
+  const setupPercent = Math.round((setupComplete / setupSteps.length) * 100);
 
   return (
     <s-page heading={data.product.title}>
@@ -959,6 +1163,132 @@ export default function ProductWorkspace() {
                   </div>
                 </s-section>
               )}
+            </div>
+          )}
+
+          {data.section === "setup" && (
+            <div className="c3d-setup-guide">
+              <section className="c3d-setup-hero">
+                <div>
+                  <div className="c3d-admin-eyebrow">Guided product setup</div>
+                  <h3>{setupPercent}% launch ready</h3>
+                  <p>
+                    Configure3D orders the work so model structure, commercial
+                    logic, production output, and QA are validated before
+                    publish.
+                  </p>
+                </div>
+                <div className="c3d-setup-hero-meta">
+                  <strong>
+                    {setupComplete}/{setupSteps.length}
+                  </strong>
+                  <small>steps complete</small>
+                </div>
+              </section>
+              <div
+                className="c3d-progress-track"
+                aria-label={`${setupPercent}% setup complete`}
+              >
+                <div
+                  className="c3d-progress-value"
+                  style={{ width: `${setupPercent}%` }}
+                />
+              </div>
+
+              {(() => {
+                const next = setupSteps.find((step) => !step.ready);
+                return next ? (
+                  <section className="c3d-setup-next">
+                    <span>Next recommended step</span>
+                    <div>
+                      <strong>
+                        {next.n}. {next.title}
+                      </strong>
+                      <small>{next.detail}</small>
+                    </div>
+                    <Link
+                      to={next.href}
+                      prefetch="intent"
+                      className="c3d-setup-next-action"
+                    >
+                      Continue →
+                    </Link>
+                  </section>
+                ) : (
+                  <section className="c3d-setup-next is-complete">
+                    <span>Launch state</span>
+                    <div>
+                      <strong>All guided steps are complete</strong>
+                      <small>
+                        The current graph is configured, validated, and has a
+                        published production version.
+                      </small>
+                    </div>
+                    <a
+                      href="/demo"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="c3d-setup-next-action"
+                    >
+                      Open runtime ↗
+                    </a>
+                  </section>
+                );
+              })()}
+
+              <section className="c3d-setup-steps">
+                {setupSteps.map((step) => (
+                  <Link
+                    key={step.n}
+                    to={step.href}
+                    prefetch="intent"
+                    className={`c3d-setup-step${step.ready ? " is-ready" : ""}`}
+                  >
+                    <span className="c3d-setup-step-number">
+                      {step.ready ? "✓" : step.n}
+                    </span>
+                    <span className="c3d-setup-step-copy">
+                      <strong>{step.title}</strong>
+                      <small>{step.detail}</small>
+                    </span>
+                    <span
+                      className={`c3d-admin-pill ${step.ready ? "is-success" : ""}`}
+                    >
+                      {step.ready ? "Ready" : "Set up"}
+                    </span>
+                    <span className="c3d-resource-arrow">→</span>
+                  </Link>
+                ))}
+              </section>
+
+              <section className="c3d-setup-gates">
+                <div>
+                  <span>Rule integrity</span>
+                  <strong>
+                    {ruleDiagnostics.errors
+                      ? `${ruleDiagnostics.errors} conflict${ruleDiagnostics.errors === 1 ? "" : "s"}`
+                      : "Clear"}
+                  </strong>
+                </div>
+                <div>
+                  <span>QA score</span>
+                  <strong>{data.qa.score}/100</strong>
+                </div>
+                <div>
+                  <span>Production state</span>
+                  <strong>
+                    {data.product.activeVersionId ? "Live" : "Draft only"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Decision intelligence</span>
+                  <strong>
+                    {graph.attributes.some((item) => item.choices?.length)
+                      ? "Available"
+                      : "Needs choices"}
+                  </strong>
+                </div>
+              </section>
             </div>
           )}
 
@@ -1724,111 +2054,421 @@ export default function ProductWorkspace() {
           )}
 
           {data.section === "rules" && (
-            <s-section heading="Rule engine">
-              <Form method="post">
-                <input type="hidden" name="intent" value="add-rule" />
-                <s-grid gap="base">
-                  <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                    <s-text-field
-                      name="name"
-                      label="Rule name"
-                      placeholder="Large louvered roof needs support"
-                    />
-                    <s-text-field
-                      name="field"
-                      label="Field path"
-                      placeholder="dimensions.width"
-                    />
-                  </s-grid>
-                  <s-grid
-                    gridTemplateColumns="160px 1fr 190px 1fr 160px"
-                    gap="base"
-                    alignItems="end"
+            <div className="c3d-rule-builder">
+              <section className="c3d-rule-summary">
+                <div>
+                  <div className="c3d-admin-eyebrow">Visual rule builder</div>
+                  <h3>IF conditions → THEN consequences</h3>
+                  <p>
+                    Rules below are the canonical Product Graph rules used by
+                    Decision Lens, pricing, production, and the storefront
+                    runtime.
+                  </p>
+                </div>
+                <div className="c3d-rule-summary-metrics">
+                  <span>
+                    <strong>{graph.rules.length}</strong>
+                    <small>Total rules</small>
+                  </span>
+                  <span>
+                    <strong>{ruleDiagnostics.enabledRules}</strong>
+                    <small>Enabled</small>
+                  </span>
+                  <span
+                    className={ruleDiagnostics.errors ? "is-danger" : "is-good"}
                   >
-                    <s-select name="operator" label="Operator" value="gt">
-                      <s-option value="eq">=</s-option>
-                      <s-option value="neq">≠</s-option>
-                      <s-option value="gt">&gt;</s-option>
-                      <s-option value="gte">≥</s-option>
-                      <s-option value="lt">&lt;</s-option>
-                      <s-option value="lte">≤</s-option>
-                      <s-option value="truthy">Truthy</s-option>
-                      <s-option value="falsy">Falsy</s-option>
-                    </s-select>
-                    <s-text-field
-                      name="value"
-                      label="Value"
-                      placeholder="4000"
+                    <strong>{ruleDiagnostics.errors}</strong>
+                    <small>Conflicts</small>
+                  </span>
+                  <span
+                    className={
+                      ruleDiagnostics.warnings ? "is-warning" : "is-good"
+                    }
+                  >
+                    <strong>{ruleDiagnostics.warnings}</strong>
+                    <small>Warnings</small>
+                  </span>
+                </div>
+              </section>
+
+              {ruleDiagnostics.diagnostics.length > 0 && (
+                <section className="c3d-rule-diagnostics">
+                  <div className="c3d-admin-eyebrow">Rule diagnostics</div>
+                  {ruleDiagnostics.diagnostics.map((item) => (
+                    <div
+                      className={`c3d-rule-diagnostic is-${item.severity}`}
+                      key={item.id}
+                    >
+                      <span>
+                        {item.severity === "error"
+                          ? "!"
+                          : item.severity === "warning"
+                            ? "△"
+                            : "i"}
+                      </span>
+                      <div>
+                        <strong>{item.title}</strong>
+                        <small>{item.detail}</small>
+                      </div>
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              <details
+                className="c3d-rule-create"
+                open={graph.rules.length === 0}
+              >
+                <summary>+ Create visual rule</summary>
+                <Form method="post" className="c3d-rule-create-form">
+                  <input type="hidden" name="intent" value="add-rule" />
+                  <label className="c3d-rule-field c3d-rule-name">
+                    <span>Rule name</span>
+                    <input
+                      name="name"
+                      placeholder="Large roof needs support"
+                      required
                     />
-                    <s-select name="actionType" label="Then" value="require">
-                      <s-option value="show">Show</s-option>
-                      <s-option value="hide">Hide</s-option>
-                      <s-option value="enable">Enable</s-option>
-                      <s-option value="disable">Disable</s-option>
-                      <s-option value="require">Require</s-option>
-                      <s-option value="price_adjustment">Add price</s-option>
-                    </s-select>
-                    <s-text-field
-                      name="target"
-                      label="Target"
-                      placeholder="center-support"
-                    />
-                    <s-number-field
-                      name="amount"
-                      label="Price amount"
-                      value="0"
-                    />
-                  </s-grid>
+                  </label>
+                  <div className="c3d-rule-flow">
+                    <span className="c3d-rule-token is-if">IF</span>
+                    <label className="c3d-rule-field">
+                      <span>Field</span>
+                      <input
+                        name="field"
+                        placeholder="dimensions.width"
+                        required
+                      />
+                    </label>
+                    <label className="c3d-rule-field">
+                      <span>Operator</span>
+                      <select name="operator" defaultValue="gte">
+                        <option value="eq">equals</option>
+                        <option value="neq">not equal</option>
+                        <option value="gt">greater than</option>
+                        <option value="gte">at least</option>
+                        <option value="lt">less than</option>
+                        <option value="lte">at most</option>
+                        <option value="contains">contains</option>
+                        <option value="truthy">truthy</option>
+                        <option value="falsy">falsy</option>
+                      </select>
+                    </label>
+                    <label className="c3d-rule-field">
+                      <span>Value</span>
+                      <input name="value" placeholder="4" />
+                    </label>
+                    <span className="c3d-rule-arrow">→</span>
+                    <span className="c3d-rule-token is-then">THEN</span>
+                    <label className="c3d-rule-field">
+                      <span>Action</span>
+                      <select name="actionType" defaultValue="require">
+                        <option value="show">show</option>
+                        <option value="hide">hide</option>
+                        <option value="enable">enable</option>
+                        <option value="disable">disable</option>
+                        <option value="require">require</option>
+                        <option value="set_value">set value</option>
+                        <option value="set_material">set material</option>
+                        <option value="set_component">set component</option>
+                        <option value="price_adjustment">adjust price</option>
+                        <option value="remove_price">remove price</option>
+                      </select>
+                    </label>
+                    <label className="c3d-rule-field">
+                      <span>Target</span>
+                      <input name="target" placeholder="center-support" />
+                    </label>
+                    <label className="c3d-rule-field">
+                      <span>Action value</span>
+                      <input name="actionValue" placeholder="optional" />
+                    </label>
+                    <label className="c3d-rule-field">
+                      <span>Price amount</span>
+                      <input
+                        name="amount"
+                        type="number"
+                        step="0.01"
+                        defaultValue="0"
+                      />
+                    </label>
+                  </div>
                   <s-button type="submit" variant="primary">
                     Create rule
                   </s-button>
-                </s-grid>
-              </Form>
-              <s-box paddingBlockStart="base">
-                <s-grid gap="small-200">
-                  {graph.rules.map((rule) => (
-                    <s-box
-                      key={rule.id}
-                      padding="base"
-                      border="base"
-                      borderRadius="base"
-                    >
-                      <s-grid
-                        gridTemplateColumns="1fr auto auto"
-                        gap="base"
-                        alignItems="center"
+                </Form>
+              </details>
+
+              <section className="c3d-rule-list">
+                {graph.rules.length ? (
+                  graph.rules.map((rule) => {
+                    const preview = rulePreview.find(
+                      (item) => item.id === rule.id,
+                    );
+                    return (
+                      <article
+                        className={`c3d-visual-rule${rule.enabled ? "" : " is-disabled"}`}
+                        key={rule.id}
                       >
-                        <s-grid gap="small-100">
-                          <s-text type="strong">{rule.name}</s-text>
-                          <s-text color="subdued">
-                            {rule.when.conditions.length} condition(s) ·{" "}
-                            {rule.actions.length} action(s)
-                          </s-text>
-                        </s-grid>
-                        <s-badge tone={rule.enabled ? "success" : "info"}>
-                          {rule.enabled ? "Enabled" : "Disabled"}
-                        </s-badge>
-                        <Form method="post">
-                          <input
-                            type="hidden"
-                            name="intent"
-                            value="delete-rule"
-                          />
-                          <input type="hidden" name="ruleId" value={rule.id} />
-                          <s-button
-                            type="submit"
-                            variant="tertiary"
-                            tone="critical"
-                          >
-                            Remove
-                          </s-button>
-                        </Form>
-                      </s-grid>
-                    </s-box>
-                  ))}
-                </s-grid>
-              </s-box>
-            </s-section>
+                        <header className="c3d-visual-rule-head">
+                          <div>
+                            <strong>{rule.name}</strong>
+                            <small>
+                              Priority {rule.priority} · {rule.when.operator} ·{" "}
+                              {rule.when.conditions.length} condition
+                              {rule.when.conditions.length === 1 ? "" : "s"} ·{" "}
+                              {rule.actions.length} action
+                              {rule.actions.length === 1 ? "" : "s"}
+                            </small>
+                          </div>
+                          <div className="c3d-visual-rule-status">
+                            <span
+                              className={`c3d-admin-pill ${preview?.matched ? "is-success" : ""}`}
+                            >
+                              {preview?.matched
+                                ? "Matches default state"
+                                : "Not matched now"}
+                            </span>
+                            <Form method="post">
+                              <input
+                                type="hidden"
+                                name="intent"
+                                value="toggle-rule"
+                              />
+                              <input
+                                type="hidden"
+                                name="ruleId"
+                                value={rule.id}
+                              />
+                              <s-button type="submit" variant="tertiary">
+                                {rule.enabled ? "Disable" : "Enable"}
+                              </s-button>
+                            </Form>
+                            <Form method="post">
+                              <input
+                                type="hidden"
+                                name="intent"
+                                value="delete-rule"
+                              />
+                              <input
+                                type="hidden"
+                                name="ruleId"
+                                value={rule.id}
+                              />
+                              <s-button
+                                type="submit"
+                                variant="tertiary"
+                                tone="critical"
+                              >
+                                Remove
+                              </s-button>
+                            </Form>
+                          </div>
+                        </header>
+
+                        <div className="c3d-rule-canvas">
+                          <div className="c3d-rule-lane">
+                            <div className="c3d-rule-lane-head">
+                              <span className="c3d-rule-token is-if">IF</span>
+                              <Form
+                                method="post"
+                                className="c3d-rule-operator-form"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="set-rule-operator"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="ruleId"
+                                  value={rule.id}
+                                />
+                                <select
+                                  name="groupOperator"
+                                  defaultValue={rule.when.operator}
+                                  onChange={(event) =>
+                                    event.currentTarget.form?.requestSubmit()
+                                  }
+                                >
+                                  <option value="AND">Match ALL</option>
+                                  <option value="OR">Match ANY</option>
+                                </select>
+                              </Form>
+                            </div>
+                            <div className="c3d-rule-chip-list">
+                              {rule.when.conditions.map((condition, index) => (
+                                <div
+                                  className="c3d-rule-chip"
+                                  key={`${rule.id}-condition-${index}`}
+                                >
+                                  <span>{conditionSummary(condition)}</span>
+                                  <Form method="post">
+                                    <input
+                                      type="hidden"
+                                      name="intent"
+                                      value="remove-rule-condition"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="ruleId"
+                                      value={rule.id}
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="conditionIndex"
+                                      value={index}
+                                    />
+                                    <button
+                                      type="submit"
+                                      aria-label="Remove condition"
+                                    >
+                                      ×
+                                    </button>
+                                  </Form>
+                                </div>
+                              ))}
+                            </div>
+                            <details className="c3d-rule-inline-add">
+                              <summary>+ condition</summary>
+                              <Form method="post">
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="add-rule-condition"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="ruleId"
+                                  value={rule.id}
+                                />
+                                <input
+                                  name="field"
+                                  placeholder="attributes.finish"
+                                  required
+                                />
+                                <select name="operator" defaultValue="eq">
+                                  <option value="eq">=</option>
+                                  <option value="neq">≠</option>
+                                  <option value="gt">&gt;</option>
+                                  <option value="gte">≥</option>
+                                  <option value="lt">&lt;</option>
+                                  <option value="lte">≤</option>
+                                  <option value="contains">contains</option>
+                                  <option value="truthy">truthy</option>
+                                  <option value="falsy">falsy</option>
+                                </select>
+                                <input name="value" placeholder="value" />
+                                <button type="submit">Add</button>
+                              </Form>
+                            </details>
+                          </div>
+
+                          <div className="c3d-rule-flow-arrow">→</div>
+
+                          <div className="c3d-rule-lane">
+                            <div className="c3d-rule-lane-head">
+                              <span className="c3d-rule-token is-then">
+                                THEN
+                              </span>
+                              <small>Applied by priority</small>
+                            </div>
+                            <div className="c3d-rule-chip-list">
+                              {rule.actions.map((ruleAction, index) => (
+                                <div
+                                  className="c3d-rule-chip is-action"
+                                  key={`${rule.id}-action-${index}`}
+                                >
+                                  <span>{actionSummary(ruleAction)}</span>
+                                  <Form method="post">
+                                    <input
+                                      type="hidden"
+                                      name="intent"
+                                      value="remove-rule-action"
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="ruleId"
+                                      value={rule.id}
+                                    />
+                                    <input
+                                      type="hidden"
+                                      name="actionIndex"
+                                      value={index}
+                                    />
+                                    <button
+                                      type="submit"
+                                      aria-label="Remove action"
+                                    >
+                                      ×
+                                    </button>
+                                  </Form>
+                                </div>
+                              ))}
+                            </div>
+                            <details className="c3d-rule-inline-add">
+                              <summary>+ action</summary>
+                              <Form method="post">
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="add-rule-action"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="ruleId"
+                                  value={rule.id}
+                                />
+                                <select
+                                  name="actionType"
+                                  defaultValue="require"
+                                >
+                                  <option value="show">show</option>
+                                  <option value="hide">hide</option>
+                                  <option value="enable">enable</option>
+                                  <option value="disable">disable</option>
+                                  <option value="require">require</option>
+                                  <option value="set_value">set value</option>
+                                  <option value="set_material">
+                                    set material
+                                  </option>
+                                  <option value="set_component">
+                                    set component
+                                  </option>
+                                  <option value="price_adjustment">
+                                    adjust price
+                                  </option>
+                                </select>
+                                <input name="target" placeholder="target" />
+                                <input
+                                  name="actionValue"
+                                  placeholder="value / ID"
+                                />
+                                <input
+                                  name="amount"
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="price"
+                                />
+                                <button type="submit">Add</button>
+                              </Form>
+                            </details>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })
+                ) : (
+                  <div className="c3d-resource-empty">
+                    <strong>No rules yet</strong>
+                    <span>
+                      Create the first IF → THEN rule above. Rules stay
+                      deterministic and can be explained by Decision Lens.
+                    </span>
+                  </div>
+                )}
+              </section>
+            </div>
           )}
 
           {data.section === "pricing" && (

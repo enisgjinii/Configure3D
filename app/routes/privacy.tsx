@@ -9,7 +9,7 @@ export default function Privacy() {
         </a>
         <p className="c3d-legal-kicker">LEGAL</p>
         <h1>Privacy Policy</h1>
-        <p className="c3d-legal-updated">Last updated: September 11, 2026</p>
+        <p className="c3d-legal-updated">Last updated: September 12, 2026</p>
 
         <h2>What Configure3D processes</h2>
         <p>
@@ -38,7 +38,10 @@ export default function Privacy() {
           configurator loads, first interaction, share actions, model
           performance, and configured add-to-cart events. These events use an
           anonymous browser-session identifier and do not include customer
-          names, emails, addresses, or payment information.
+          names, emails, addresses, or payment information. Technical runtime
+          telemetry may also include coarse device class, device-pixel ratio,
+          browser-reported connection class, data-saver state, model-load time,
+          and first-render time so merchants can improve storefront performance.
         </p>
 
         <h2>Quote contact data</h2>
@@ -47,7 +50,10 @@ export default function Privacy() {
           customer or company label and contact email. Configure3D stores that
           information only to provide the merchant’s quote workflow and redacts
           matching quote contact data when a valid Shopify customer-redaction
-          request is received.
+          request is received. A merchant may create a tokenized public quote
+          link containing the product snapshot, customer/company label, public
+          notes, total, validity date, and production summary. The public link
+          does not expose the customer email or internal sales notes.
         </p>
 
         <h2>Storage and subprocessors</h2>
