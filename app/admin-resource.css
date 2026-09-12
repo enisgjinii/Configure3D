@@ -1868,3 +1868,138 @@
     grid-template-columns: 1fr;
   }
 }
+.c3d-developer-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.c3d-developer-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 10px;
+}
+.c3d-developer-form label {
+  display: grid;
+  gap: 4px;
+}
+.c3d-developer-form label > span,
+.c3d-developer-form legend {
+  font-size: 8px;
+  font-weight: 750;
+  color: #62676b;
+}
+.c3d-developer-form input[type="text"],
+.c3d-developer-form input[type="url"] {
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #c9cccf;
+  border-radius: 8px;
+  background: #fff;
+  color: #202223;
+  font: inherit;
+  font-size: 9px;
+}
+.c3d-developer-form fieldset {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #e1e3e5;
+  border-radius: 8px;
+}
+.c3d-developer-form .is-wide {
+  grid-column: 1 / -1;
+}
+.c3d-developer-check {
+  display: flex !important;
+  grid-template-columns: auto 1fr !important;
+  align-items: center;
+  gap: 5px !important;
+  font-size: 8px;
+}
+.c3d-developer-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.c3d-developer-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(140px, 1fr) auto auto;
+  gap: 9px;
+  align-items: center;
+  padding: 9px;
+  border: 1px solid #eceeef;
+  border-radius: 9px;
+  background: #fafbfb;
+}
+.c3d-developer-row > span:first-child {
+  display: grid;
+  gap: 2px;
+}
+.c3d-developer-row strong {
+  font-size: 8px;
+}
+.c3d-developer-row small,
+.c3d-developer-row > span:nth-child(2) {
+  font-size: 7px;
+  color: #6d7175;
+  overflow-wrap: anywhere;
+}
+.c3d-developer-actions {
+  display: flex;
+  gap: 4px;
+}
+.c3d-secret-once {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid #b8dbc5;
+  border-radius: 8px;
+  background: #f2faf5;
+}
+.c3d-secret-once strong {
+  font-size: 8px;
+}
+.c3d-secret-once code {
+  overflow-wrap: anywhere;
+  font-size: 9px;
+}
+.c3d-api-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.c3d-api-docs code {
+  padding: 9px;
+  border: 1px solid #e3e6e8;
+  border-radius: 8px;
+  background: #f8f9fa;
+  font-size: 8px;
+}
+.c3d-developer-note {
+  font-size: 8px;
+  line-height: 1.6;
+  color: #666d72;
+}
+.c3d-developer-note code {
+  font-size: 7px;
+}
+@media (max-width: 1050px) {
+  .c3d-developer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .c3d-developer-form,
+  .c3d-developer-row,
+  .c3d-api-docs {
+    grid-template-columns: 1fr;
+  }
+  .c3d-developer-form .is-wide {
+    grid-column: auto;
+  }
+}

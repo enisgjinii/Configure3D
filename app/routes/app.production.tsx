@@ -8,6 +8,7 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
+import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
 import { HelpLabel, HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
@@ -44,7 +45,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     const source = product.activeVersion ?? product.versions[0];
     if (!source) throw new Response("No product graph", { status: 404 });
     const graph = productGraphSchema.parse(source.graph) as ProductGraph;
-    return new Response(JSON.stringify(buildBom(graph), null, 2), {
+    const bom = buildBom(graph);
+    await dispatchDeveloperWebhook({
+      shop: session.shop,
+      eventType: "production.generated",
+      payload: {
+        productId: product.id,
+        title: product.title,
+        version: source.versionNumber,
+        components: bom.items.length,
+        materialSlots: bom.materialSlots.length,
+        personalizationZones: bom.personalizationZones.length,
+      },
+    });
+    return new Response(JSON.stringify(bom, null, 2), {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Content-Disposition": `attachment; filename="${product.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "configure3d"}-bom.json"`,

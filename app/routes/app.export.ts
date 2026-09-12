@@ -14,6 +14,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     runtimeEvents,
     quotes,
     backups,
+    developerApiKeys,
+    developerWebhooks,
+    developerWebhookDeliveries,
   ] = await Promise.all([
     prisma.merchantAccount.findUnique({ where: { shop } }),
     prisma.configuratorProduct.findMany({
@@ -38,6 +41,50 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
+    prisma.developerApiKey.findMany({
+      where: { shop },
+      select: {
+        id: true,
+        name: true,
+        keyPrefix: true,
+        scopes: true,
+        lastUsedAt: true,
+        revokedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.developerWebhookEndpoint.findMany({
+      where: { shop },
+      select: {
+        id: true,
+        name: true,
+        url: true,
+        events: true,
+        active: true,
+        failureCount: true,
+        lastDeliveryAt: true,
+        lastStatus: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.developerWebhookDelivery.findMany({
+      where: { endpoint: { shop } },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+      select: {
+        id: true,
+        endpointId: true,
+        eventType: true,
+        status: true,
+        attempts: true,
+        responseStatus: true,
+        error: true,
+        createdAt: true,
+        deliveredAt: true,
+      },
+    }),
   ]);
   return new Response(
     JSON.stringify(
@@ -53,6 +100,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         runtimeEvents,
         quotes,
         backups,
+        developerApiKeys,
+        developerWebhooks,
+        developerWebhookDeliveries,
       },
       null,
       2,

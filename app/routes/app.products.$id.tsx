@@ -26,6 +26,7 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
 import { uploadImageToShopify } from "../saas/shopify-file.server";
+import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
 import {
   invalidateAdminRouteData,
   loadAdminRouteData,
@@ -1190,6 +1191,18 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         actor: actor(session),
       });
       invalidateAdminRouteData(session.shop);
+      if (result.ok && result.production) {
+        await dispatchDeveloperWebhook({
+          shop: session.shop,
+          eventType: "product.published",
+          payload: {
+            productId: id,
+            shopifyProductId: workspace.product.shopifyProductId,
+            version: result.production.versionNumber,
+            publishedAt: result.production.publishedAt?.toISOString() ?? null,
+          },
+        });
+      }
       return Response.json({
         ok: result.ok,
         message: result.ok
@@ -1231,6 +1244,16 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       summary: intent.replaceAll("-", " "),
     });
     invalidateAdminRouteData(session.shop);
+    await dispatchDeveloperWebhook({
+      shop: session.shop,
+      eventType: "product.draft.saved",
+      payload: {
+        productId: id,
+        shopifyProductId: workspace.product.shopifyProductId,
+        version: saved.draft.versionNumber,
+        change: intent.replaceAll("-", " "),
+      },
+    });
     return Response.json({ ok: true, message: "Draft saved.", qa: saved.qa });
   } catch (caught) {
     const error =

@@ -23,6 +23,7 @@ import {
 } from "../lib/admin-route-cache.server";
 import { loadClientRouteData } from "../lib/client-route-cache";
 import { NextStepCard } from "../components/NextStepCard";
+import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -86,6 +87,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       summary: `Applied ${result.template.name} template (${result.added.length} customer choices)`,
     });
     invalidateAdminRouteData(session.shop);
+    await dispatchDeveloperWebhook({
+      shop: session.shop,
+      eventType: "template.applied",
+      payload: {
+        productId,
+        templateId: result.template.id,
+        templateName: result.template.name,
+        addedChoices: result.added,
+        skippedChoices: result.skipped,
+      },
+    });
     return Response.json({
       ok: true,
       message: `${result.template.name} added ${result.added.length} customer choice${result.added.length === 1 ? "" : "s"}. ${result.skipped.length ? `${result.skipped.length} matching existing choice${result.skipped.length === 1 ? " was" : "s were"} left untouched.` : "Existing model, rules, pricing, and commerce mappings were left untouched."}`,

@@ -213,3 +213,55 @@ model QuoteRequest {
   @@index([shop, status, updatedAt])
   @@index([shop, expiresAt])
 }
+
+model DeveloperApiKey {
+  id         String    @id @default(cuid())
+  shop       String
+  name       String
+  keyPrefix  String    @unique
+  secretHash String
+  scopes     String[]
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([shop, createdAt])
+  @@index([shop, revokedAt])
+}
+
+model DeveloperWebhookEndpoint {
+  id              String                     @id @default(cuid())
+  shop            String
+  name            String
+  url             String
+  secretEncrypted String
+  events          String[]
+  active          Boolean                    @default(true)
+  failureCount    Int                        @default(0)
+  lastDeliveryAt  DateTime?
+  lastStatus      Int?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+  deliveries      DeveloperWebhookDelivery[]
+
+  @@index([shop, active])
+  @@index([shop, createdAt])
+}
+
+model DeveloperWebhookDelivery {
+  id             String                   @id @default(cuid())
+  endpointId     String
+  endpoint       DeveloperWebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  eventType      String
+  payload        Json
+  status         String                   @default("PENDING")
+  attempts       Int                      @default(0)
+  responseStatus Int?
+  error          String?
+  createdAt      DateTime                 @default(now())
+  deliveredAt    DateTime?
+
+  @@index([endpointId, createdAt])
+  @@index([status, createdAt])
+}

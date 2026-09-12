@@ -71,6 +71,17 @@ export default function Privacy() {
           does not expose the customer email or internal sales notes.
         </p>
 
+        <h2>Developer API and webhooks</h2>
+        <p>
+          Merchants may create scoped developer API keys and outbound webhook
+          endpoints. API key secrets are stored only as one-way hashes. Webhook
+          signing secrets are encrypted at rest and are shown only when created.
+          Configure3D stores endpoint URLs, subscribed event names, delivery
+          status, response status, and bounded error details for operational
+          diagnostics. Webhook requests are HTTPS-only and reject local,
+          private, and reserved network targets.
+        </p>
+
         <h2>Augmented reality</h2>
         <p>
           When AR is enabled by a merchant, compatible browsers may request

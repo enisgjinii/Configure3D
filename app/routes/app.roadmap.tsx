@@ -124,10 +124,11 @@ const COLUMNS: Array<{
       {
         title: "Developer API + webhooks",
         description:
-          "Signed webhooks and scoped API endpoints for configuration saved, quote created, publish completed, and production payload generated.",
+          "Beta scoped read API with hashed revocable keys plus HMAC-signed webhook delivery for draft saves, publishes, quote creation, production generation, and template application.",
         impact: "Medium",
         effort: "High",
         tag: "Platform",
+        status: "Beta",
       },
     ],
   },
@@ -291,8 +292,8 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Validate merchant Beta flows and open the developer platform"
-          description="Templates now join Personalization, AR, Decision Lens, Setup Copilot, Optimizer, and Quote v2 as explicit review-first Beta workflows. Next, expose scoped API access and signed webhooks without creating a second source of truth."
+          title="Harden the Beta platform on real merchant integrations"
+          description="Templates and the Developer Platform now sit beside Personalization, AR, Decision Lens, Setup Copilot, Optimizer, and Quote v2. The next work is real merchant validation, delivery reliability, then team permissions and multi-store libraries."
           href="/demo"
           action="Preview storefront"
           secondaryHref="/app/products"

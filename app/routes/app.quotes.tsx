@@ -11,6 +11,7 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
 import { buildBom } from "../saas/bom";
+import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
 import {
   effectiveQuoteStatus,
   quoteBomItems,
@@ -145,6 +146,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
     invalidateAdminRouteData(session.shop);
+    await dispatchDeveloperWebhook({
+      shop: session.shop,
+      eventType: "quote.created",
+      payload: {
+        quoteId: quote.id,
+        publicId: quote.publicId,
+        productId: product.id,
+        status: quote.status,
+        currency: quote.currency,
+        total: quote.total,
+        expiresAt: quote.expiresAt?.toISOString() ?? null,
+      },
+    });
     return Response.json({
       ok: true,
       message: `Quote ${quote.publicId} created with a ${expiresInDays}-day validity window.`,

@@ -42,6 +42,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       // records for the shop. Product metafields/files live in Shopify and are
       // controlled by the merchant/store lifecycle.
       await db.$transaction([
+        db.developerWebhookEndpoint.deleteMany({ where: { shop } }),
+        db.developerApiKey.deleteMany({ where: { shop } }),
         db.runtimeEvent.deleteMany({ where: { shop } }),
         db.quoteRequest.deleteMany({ where: { shop } }),
         db.merchantBackup.deleteMany({ where: { shop } }),

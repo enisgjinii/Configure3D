@@ -9,7 +9,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // Webhook requests can trigger multiple times and after an app has already been uninstalled.
   // If this webhook already ran, the session may have been deleted previously.
+  const revokedAt = new Date();
   await db.$transaction([
+    db.developerApiKey.updateMany({
+      where: { shop, revokedAt: null },
+      data: { revokedAt },
+    }),
+    db.developerWebhookEndpoint.updateMany({
+      where: { shop, active: true },
+      data: { active: false },
+    }),
     db.merchantAccount.upsert({
       where: { shop },
       create: { shop, status: "UNINSTALLED", uninstalledAt: new Date() },
