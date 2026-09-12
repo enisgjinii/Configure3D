@@ -273,8 +273,8 @@ export default function App() {
           role="status"
           aria-live="polite"
         >
-          <span className="c3d-route-pending-dot" />
-          Loading workspace…
+          <span className="c3d-route-pending-spinner" aria-hidden="true" />
+          <span>Loading workspace</span>
         </div>
       )}
       <div className="c3d-app-route" aria-busy={navigating}>
