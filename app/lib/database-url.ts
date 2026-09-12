@@ -19,16 +19,16 @@ export function normalizeRuntimeDatabaseUrl(
     }
 
     // Keep each serverless instance small. Prisma Postgres already provides the
-    // external PgBouncer layer, so the in-process pool only needs enough room
-    // for a few genuinely parallel queries.
+    // external PgBouncer layer. On Vercel, keep the in-process Prisma pool at
+    // one connection per function instance to avoid fleet-wide connection spikes.
     if (!url.searchParams.has("connection_limit")) {
-      url.searchParams.set("connection_limit", "3");
+      url.searchParams.set("connection_limit", "1");
     }
     if (!url.searchParams.has("pool_timeout")) {
-      url.searchParams.set("pool_timeout", "20");
+      url.searchParams.set("pool_timeout", "8");
     }
     if (!url.searchParams.has("connect_timeout")) {
-      url.searchParams.set("connect_timeout", "10");
+      url.searchParams.set("connect_timeout", "5");
     }
     if (!url.searchParams.has("max_idle_connection_lifetime")) {
       url.searchParams.set("max_idle_connection_lifetime", "30");

@@ -16,9 +16,9 @@ describe("normalizeRuntimeDatabaseUrl", () => {
     const result = normalizeRuntimeDatabaseUrl(input, { production: true });
     const url = new URL(result!);
     expect(url.hostname).toBe("pooled.db.prisma.io");
-    expect(url.searchParams.get("connection_limit")).toBe("3");
-    expect(url.searchParams.get("pool_timeout")).toBe("20");
-    expect(url.searchParams.get("connect_timeout")).toBe("10");
+    expect(url.searchParams.get("connection_limit")).toBe("1");
+    expect(url.searchParams.get("pool_timeout")).toBe("8");
+    expect(url.searchParams.get("connect_timeout")).toBe("5");
     expect(url.searchParams.get("max_idle_connection_lifetime")).toBe("30");
     expect(url.searchParams.get("sslmode")).toBe("require");
   });
