@@ -1,5 +1,6 @@
 import {
   getOrLoadServerCache,
+  invalidateServerCache,
   invalidateServerCachePrefix,
 } from "./server-cache";
 
@@ -14,4 +15,8 @@ export function loadAdminRouteData<T>(
 
 export function invalidateAdminRouteData(shop: string) {
   invalidateServerCachePrefix(`admin:${shop}:`);
+}
+
+export function invalidateAdminRouteDataKey(shop: string, key: string) {
+  invalidateServerCache(`admin:${shop}:${key}`);
 }

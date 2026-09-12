@@ -27,18 +27,34 @@ export async function ensureMerchantAccount(input: {
   shop: string;
   email?: string | null;
 }) {
-  return prisma.merchantAccount.upsert({
+  const existing = await prisma.merchantAccount.findUnique({
     where: { shop: input.shop },
-    create: {
-      shop: input.shop,
-      contactEmail: input.email ?? null,
-      status: "ACTIVE",
-      lastSeenAt: new Date(),
-    },
-    update: {
+  });
+  if (!existing) {
+    return prisma.merchantAccount.create({
+      data: {
+        shop: input.shop,
+        contactEmail: input.email ?? null,
+        status: "ACTIVE",
+        lastSeenAt: new Date(),
+      },
+    });
+  }
+
+  const staleLastSeen = Date.now() - existing.lastSeenAt.getTime() > 5 * 60_000;
+  const needsUpdate =
+    existing.status !== "ACTIVE" ||
+    existing.uninstalledAt !== null ||
+    staleLastSeen ||
+    Boolean(input.email && input.email !== existing.contactEmail);
+  if (!needsUpdate) return existing;
+
+  return prisma.merchantAccount.update({
+    where: { shop: input.shop },
+    data: {
       status: "ACTIVE",
       uninstalledAt: null,
-      lastSeenAt: new Date(),
+      ...(staleLastSeen ? { lastSeenAt: new Date() } : {}),
       ...(input.email ? { contactEmail: input.email } : {}),
     },
   });
@@ -55,6 +71,25 @@ export async function getBillingState(input: {
     shop: input.shop,
     email: input.email,
   });
+  const developmentAccessAvailable = hasDevelopmentBillingAccess(input.shop);
+  const storedPlanKey = account.planKey as PlanKey | null;
+
+  // Approved development stores never need a Shopify Billing API round-trip.
+  // Their selected plan is intentionally stored locally and creates no charge.
+  if (developmentAccessAvailable) {
+    return {
+      account,
+      active: Boolean(storedPlanKey),
+      subscription: null,
+      planKey: storedPlanKey,
+      plan: planFromKey(storedPlanKey),
+      billingError: null,
+      isTest: BILLING_TEST_MODE,
+      developmentAccess: Boolean(storedPlanKey),
+      developmentAccessAvailable: true,
+    };
+  }
+
   let result: any = { hasActivePayment: false, appSubscriptions: [] };
   let billingError: string | null = null;
   try {
@@ -68,29 +103,23 @@ export async function getBillingState(input: {
   }
   const activeSubscription = result.appSubscriptions?.[0] ?? null;
   const detectedPlanKey = planKeyFromBillingName(activeSubscription?.name);
-  const planKey = detectedPlanKey ?? (account.planKey as PlanKey | null);
+  const planKey = detectedPlanKey ?? storedPlanKey;
   if (detectedPlanKey && detectedPlanKey !== account.planKey) {
     await prisma.merchantAccount.update({
       where: { shop: input.shop },
       data: { planKey: detectedPlanKey },
     });
   }
-  const developmentAccessAvailable = hasDevelopmentBillingAccess(input.shop);
-  const developmentAccess = Boolean(
-    developmentAccessAvailable && planKey && !activeSubscription,
-  );
   return {
     account,
-    active: Boolean(
-      (result.hasActivePayment && activeSubscription) || developmentAccess,
-    ),
+    active: Boolean(result.hasActivePayment && activeSubscription),
     subscription: activeSubscription,
     planKey,
     plan: planFromKey(planKey),
-    billingError: developmentAccessAvailable ? null : billingError,
+    billingError,
     isTest: BILLING_TEST_MODE,
-    developmentAccess,
-    developmentAccessAvailable,
+    developmentAccess: false,
+    developmentAccessAvailable: false,
   };
 }
 

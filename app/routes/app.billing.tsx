@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
+import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import { HelpLabel, HelpTip } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import {
@@ -234,7 +235,10 @@ export default function BillingPage() {
                     </strong>
                   </div>
                 ) : (
-                  <Form method="post">
+                  <Form
+                    method="post"
+                    onSubmit={() => invalidateClientRouteCache()}
+                  >
                     <input type="hidden" name="intent" value="subscribe" />
                     <input type="hidden" name="plan" value={plan.key} />
                     <s-button type="submit" variant="primary">
@@ -262,7 +266,7 @@ export default function BillingPage() {
                     : ""}
                 </p>
               </div>
-              <Form method="post">
+              <Form method="post" onSubmit={() => invalidateClientRouteCache()}>
                 <input type="hidden" name="intent" value="cancel" />
                 <s-button type="submit" tone="critical" variant="tertiary">
                   Cancel subscription

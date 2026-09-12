@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { data, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
-import { loadAdminRouteData } from "../lib/admin-route-cache.server";
+import {
+  invalidateAdminRouteDataKey,
+  loadAdminRouteData,
+} from "../lib/admin-route-cache.server";
 import { getServerCacheDiagnostics } from "../lib/server-cache";
-import { getClientRouteCacheDiagnostics } from "../lib/client-route-cache";
+import {
+  getClientRouteCacheDiagnostics,
+  loadClientRouteData,
+} from "../lib/client-route-cache";
 import { getSessionStorageDiagnostics } from "../lib/fast-prisma-session-storage.server";
 
 function numberFromReport(report: unknown, key: string) {
@@ -33,12 +42,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const authMs = performance.now() - authStartedAt;
   const sessionStorage = getSessionStorageDiagnostics();
+  const url = new URL(request.url);
+  const forceRefresh = url.searchParams.get("refresh") === "1";
+  if (forceRefresh) {
+    invalidateAdminRouteDataKey(session.shop, "performance-db-ping");
+    invalidateAdminRouteDataKey(session.shop, "performance-db-probe");
+    invalidateAdminRouteDataKey(session.shop, "performance-shopify-probe");
+  }
 
-  const dbPingPromise = (async () => {
-    const started = performance.now();
-    await prisma.$queryRaw`SELECT 1`;
-    return performance.now() - started;
-  })();
+  const dbPingStartedAt = performance.now();
+  const dbPingPromise = loadAdminRouteData(
+    session.shop,
+    "performance-db-ping",
+    async () => {
+      const started = performance.now();
+      await prisma.$queryRaw`SELECT 1`;
+      return { ms: performance.now() - started };
+    },
+    30_000,
+  );
 
   const dbStartedAt = performance.now();
   const dbPromise = loadAdminRouteData(
@@ -71,7 +93,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         materials,
       };
     },
-    10_000,
+    30_000,
   );
 
   const shopifyStartedAt = performance.now();
@@ -93,14 +115,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         shopName: payload.data?.shop?.name ?? session.shop,
       };
     },
-    10_000,
+    30_000,
   );
 
-  const [dbPingMs, dbCached, shopifyCached] = await Promise.all([
+  const [dbPingCached, dbCached, shopifyCached] = await Promise.all([
     dbPingPromise,
     dbPromise,
     shopifyPromise,
   ]);
+  const dbPingRequestMs = performance.now() - dbPingStartedAt;
+  const dbPingMs = dbPingCached.value.ms;
   const dbRequestMs = performance.now() - dbStartedAt;
   const shopifyRequestMs = performance.now() - shopifyStartedAt;
   const db = dbCached.value;
@@ -166,6 +190,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         authMs,
         dbMs: dbRequestMs,
         dbPingMs,
+        dbPingRequestMs,
+        dbPingCache: dbPingCached.status,
         dbFreshMs: db.ms,
         shopifyMs: shopifyRequestMs,
         shopifyFreshMs: shopify.ms,
@@ -193,9 +219,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     },
     {
       headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyRequestMs.toFixed(1)};desc="${shopifyCached.status}", db;dur=${dbRequestMs.toFixed(1)};desc="${dbCached.status}", dbping;dur=${dbPingMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyRequestMs.toFixed(1)};desc="${shopifyCached.status}", db;dur=${dbRequestMs.toFixed(1)};desc="${dbCached.status}", dbping;dur=${dbPingRequestMs.toFixed(1)};desc="${dbPingCached.status}; fresh ${dbPingMs.toFixed(1)}ms", loader;dur=${totalMs.toFixed(1)}`,
       },
     },
+  );
+};
+
+export const clientLoader = ({
+  request,
+  serverLoader,
+}: ClientLoaderFunctionArgs) => {
+  if (new URL(request.url).searchParams.get("refresh") === "1") {
+    return serverLoader();
+  }
+  return loadClientRouteData(
+    "performance",
+    () => serverLoader(),
+    10_000,
+    60_000,
   );
 };
 
@@ -468,6 +509,13 @@ export default function PerformancePage() {
 
   return (
     <s-page heading="Performance" inlineSize="large">
+      <s-button
+        slot="secondary-actions"
+        href="/app/performance?refresh=1"
+        variant="tertiary"
+      >
+        Refresh probes
+      </s-button>
       <s-button slot="secondary-actions" href="/app" variant="tertiary">
         Open Studio
       </s-button>

@@ -1,6 +1,8 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
+import { loadAdminRouteData } from "../lib/admin-route-cache.server";
+import { planFromKey } from "../saas/plans";
 
 const EVENT_TYPES = new Set([
   "runtime_loaded",
@@ -83,6 +85,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         metadata,
       },
     });
+
+    try {
+      await loadAdminRouteData(
+        shop,
+        "analytics-retention-cleanup",
+        async () => {
+          const account = await prisma.merchantAccount.findUnique({
+            where: { shop },
+            select: { planKey: true },
+          });
+          const retentionDays =
+            planFromKey(account?.planKey ?? null)?.analyticsDays ?? 30;
+          await prisma.runtimeEvent.deleteMany({
+            where: {
+              shop,
+              createdAt: {
+                lt: new Date(Date.now() - retentionDays * 86400000),
+              },
+            },
+          });
+          return true;
+        },
+        60 * 60_000,
+      );
+    } catch {
+      // Retention is maintenance work and must never reject a valid telemetry event.
+    }
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch {
     return Response.json({ ok: false }, { status: 400, headers: corsHeaders });

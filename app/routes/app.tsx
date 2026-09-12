@@ -13,9 +13,13 @@ import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import "../admin-resource.css";
 
 const IDLE_PREFETCH_PAGES = [
+  "/app/onboarding",
   "/app/products",
-  "/app/models",
+  "/app/analytics",
+  "/app/configurations",
+  "/app/production",
   "/app/health",
+  "/app/performance",
 ] as const;
 
 const NAV_ITEMS = [
@@ -122,7 +126,7 @@ export default function App() {
         const normalized = href.split("?")[0] || href;
         prefetchedPagesRef.current.add(normalized);
         setPrefetchPages((current) =>
-          current.includes(href) ? current : [...current, href].slice(-6),
+          current.includes(href) ? current : [...current, href].slice(-10),
         );
       }
     };
@@ -138,11 +142,19 @@ export default function App() {
 
   useEffect(() => {
     const warm = () => {
+      const connection = (
+        navigator as Navigator & {
+          connection?: { saveData?: boolean; effectiveType?: string };
+        }
+      ).connection;
+      if (connection?.saveData || connection?.effectiveType?.includes("2g")) {
+        return;
+      }
       for (const page of IDLE_PREFETCH_PAGES) {
         prefetchedPagesRef.current.add(page);
       }
       setPrefetchPages((current) =>
-        [...new Set([...current, ...IDLE_PREFETCH_PAGES])].slice(-6),
+        [...new Set([...current, ...IDLE_PREFETCH_PAGES])].slice(-10),
       );
     };
     const idleWindow = window as Window & {

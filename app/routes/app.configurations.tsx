@@ -1,5 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { Link, useLoaderData } from "react-router";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
@@ -25,7 +29,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           version: { select: { versionNumber: true, stage: true } },
         },
       }),
-    12_000,
+    60_000,
   );
   const configurations = cached.value;
   return {
@@ -37,6 +41,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
   };
 };
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("configurations", () => serverLoader(), 30_000, 180_000);
 
 export default function Configurations() {
   const data = useLoaderData<typeof loader>();

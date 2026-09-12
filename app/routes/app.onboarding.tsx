@@ -1,28 +1,48 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import type {
+  ActionFunctionArgs,
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { Form, useLoaderData } from "react-router";
+import {
+  invalidateClientRouteCache,
+  loadClientRouteData,
+} from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
   getBillingState,
   refreshOnboardingState,
 } from "../saas/merchant.server";
+import {
+  invalidateAdminRouteData,
+  loadAdminRouteData,
+} from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
-  const billingState = await getBillingState({
-    billing,
-    shop: session.shop,
-  });
-  const account = await refreshOnboardingState(session.shop);
-  const [products, models, liveProducts] = await Promise.all([
-    prisma.configuratorProduct.count({ where: { shop: session.shop } }),
-    prisma.modelAsset.count({
-      where: { configuratorProduct: { shop: session.shop } },
-    }),
-    prisma.configuratorProduct.count({
-      where: { shop: session.shop, activeVersionId: { not: null } },
-    }),
+  const [billingState, snapshotCached] = await Promise.all([
+    getBillingState({ billing, shop: session.shop }),
+    loadAdminRouteData(
+      session.shop,
+      "onboarding-snapshot",
+      () =>
+        Promise.all([
+          prisma.merchantAccount.findUnique({ where: { shop: session.shop } }),
+          prisma.configuratorProduct.count({ where: { shop: session.shop } }),
+          prisma.modelAsset.count({
+            where: { configuratorProduct: { shop: session.shop } },
+          }),
+          prisma.configuratorProduct.count({
+            where: { shop: session.shop, activeVersionId: { not: null } },
+          }),
+        ]),
+      30_000,
+    ),
   ]);
+  const [accountFromSnapshot, products, models, liveProducts] =
+    snapshotCached.value;
+  const account = accountFromSnapshot ?? billingState.account;
   return {
     account: {
       step: account.onboardingStep,
@@ -36,6 +56,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     liveProducts,
   };
 };
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("onboarding", () => serverLoader(), 20_000, 120_000);
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -59,6 +82,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
   await refreshOnboardingState(session.shop);
+  invalidateAdminRouteData(session.shop);
   return Response.json({ ok: true });
 };
 
@@ -163,7 +187,10 @@ export default function OnboardingPage() {
                     >
                       {step.action}
                     </s-button>
-                    <Form method="post">
+                    <Form
+                      method="post"
+                      onSubmit={() => invalidateClientRouteCache("onboarding")}
+                    >
                       <input
                         type="hidden"
                         name="intent"

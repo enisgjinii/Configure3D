@@ -6,7 +6,6 @@ import { useLoaderData } from "react-router";
 import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
-import { ensureMerchantAccount } from "../saas/merchant.server";
 import { planFromKey } from "../saas/plans";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
@@ -14,21 +13,14 @@ import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const account = await ensureMerchantAccount({ shop: session.shop });
-  const plan = planFromKey(account.planKey);
-  const retentionDays = plan?.analyticsDays ?? 30;
-  const retentionCutoff = new Date(Date.now() - retentionDays * 86400000);
-  await loadAdminRouteData(
+  const accountCached = await loadAdminRouteData(
     session.shop,
-    "analytics-retention-cleanup",
-    async () => {
-      await prisma.runtimeEvent.deleteMany({
-        where: { shop: session.shop, createdAt: { lt: retentionCutoff } },
-      });
-      return true;
-    },
-    60 * 60_000,
+    "analytics-account",
+    () => prisma.merchantAccount.findUnique({ where: { shop: session.shop } }),
+    60_000,
   );
+  const plan = planFromKey(accountCached.value?.planKey ?? null);
+  const retentionDays = plan?.analyticsDays ?? 30;
   const since = new Date(Date.now() - Math.min(retentionDays, 30) * 86400000);
   const cached = await loadAdminRouteData(
     session.shop,
@@ -40,23 +32,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           where: { shop: session.shop, createdAt: { gte: since } },
           _count: { _all: true },
         }),
-        prisma.runtimeEvent.findMany({
-          where: {
-            shop: session.shop,
-            createdAt: { gte: since },
-            sessionId: { not: null },
-          },
-          distinct: ["sessionId"],
-          select: { sessionId: true },
-        }),
+        prisma.$queryRaw<Array<{ count: bigint }>>`
+          SELECT COUNT(DISTINCT "sessionId")::bigint AS count
+          FROM "RuntimeEvent"
+          WHERE "shop" = ${session.shop}
+            AND "createdAt" >= ${since}
+            AND "sessionId" IS NOT NULL
+        `,
         prisma.configuratorProduct.findMany({
           where: { shop: session.shop },
           select: { id: true, title: true, shopifyProductId: true },
         }),
+        prisma.runtimeEvent.groupBy({
+          by: ["shopifyProductId", "eventType"],
+          where: { shop: session.shop, createdAt: { gte: since } },
+          _count: { _all: true },
+        }),
         prisma.runtimeEvent.findMany({
           where: { shop: session.shop, createdAt: { gte: since } },
           orderBy: { createdAt: "desc" },
-          take: 50,
+          take: 15,
           select: {
             eventType: true,
             shopifyProductId: true,
@@ -65,32 +60,35 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           },
         }),
       ]),
-    10_000,
+    30_000,
   );
-  const [groups, sessions, products, recent] = cached.value;
+  const [groups, sessionCountRows, products, productGroups, recent] =
+    cached.value;
   const counts = Object.fromEntries(
     groups.map((g) => [g.eventType, g._count._all]),
   );
   const productMap = new Map(products.map((p) => [p.shopifyProductId, p]));
   const productStats = products
     .map((product) => {
-      const events = recent.filter(
+      const grouped = productGroups.filter(
         (event) => event.shopifyProductId === product.shopifyProductId,
       );
+      const eventCount = (eventType: string) =>
+        grouped.find((event) => event.eventType === eventType)?._count._all ??
+        0;
       return {
         id: product.id,
         title: product.title,
-        views: events.filter((e) => e.eventType === "runtime_loaded").length,
-        carts: events.filter((e) => e.eventType === "add_to_cart").length,
-        shares: events.filter((e) => e.eventType === "configuration_shared")
-          .length,
+        views: eventCount("runtime_loaded"),
+        carts: eventCount("add_to_cart"),
+        shares: eventCount("configuration_shared"),
       };
     })
     .sort((a, b) => b.views - a.views);
   return {
     retentionDays,
     periodDays: Math.min(retentionDays, 30),
-    uniqueSessions: sessions.length,
+    uniqueSessions: Number(sessionCountRows[0]?.count ?? 0),
     counts,
     productStats,
     recent: recent.slice(0, 15).map((event) => ({
@@ -103,7 +101,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
-  loadClientRouteData("analytics", () => serverLoader(), 5000, 30000);
+  loadClientRouteData("analytics", () => serverLoader(), 15_000, 120_000);
 
 export default function AnalyticsPage() {
   const data = useLoaderData<typeof loader>();
