@@ -1,3 +1,196 @@
 /* Admin UI is intentionally built with Shopify Polaris web components.
    Custom CSS is limited to the WebGL canvas surface, where Polaris has no equivalent. */
-.c3d-preview-frame{overflow:hidden;border-radius:12px;background:#f4f4f2;min-height:520px}.c3d-preview-loading{min-height:520px;display:grid;place-items:center}.c3d-viewer-shell{display:flex;flex-direction:column;min-height:560px;background:#f3f4f2}.c3d-viewer-shell:fullscreen{height:100vh;border-radius:0}.c3d-viewer-toolbar{min-height:50px;padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.96);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;z-index:3}.c3d-toolbar-group{display:flex;align-items:center;gap:6px}.c3d-viewer-toolbar button,.c3d-viewer-toolbar select,.c3d-animation-controls button{min-height:32px;border:1px solid rgba(0,0,0,.14);border-radius:8px;background:#fff;color:#30302e;padding:5px 9px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}.c3d-viewer-toolbar button:hover,.c3d-viewer-toolbar button.active{background:#303030;color:#fff;border-color:#303030}.c3d-viewer-stage{position:relative;flex:1;min-height:510px}.c3d-admin-viewer{position:absolute;inset:0;width:100%;background:#f4f4f2}.c3d-admin-viewer canvas{display:block;width:100%;height:100%}.c3d-viewer-overlay{position:absolute;inset:0;display:flex;gap:9px;align-items:center;justify-content:center;background:rgba(245,246,243,.84);backdrop-filter:blur(4px);font-size:12px;font-weight:650;z-index:2}.c3d-viewer-overlay.error{color:#8e1f0b;background:rgba(255,244,241,.92)}.c3d-spinner{width:15px;height:15px;border:2px solid #c8c9c4;border-top-color:#303030;border-radius:50%;animation:c3d-spin .7s linear infinite}@keyframes c3d-spin{to{transform:rotate(360deg)}}.c3d-viewer-stats{position:absolute;left:12px;bottom:12px;display:flex;gap:5px;flex-wrap:wrap;pointer-events:none}.c3d-viewer-stats span{padding:5px 7px;border-radius:7px;background:rgba(30,30,30,.78);backdrop-filter:blur(8px);color:#fff;font-size:9px;font-weight:700}.c3d-animation-bar,.c3d-variant-bar{min-height:50px;padding:9px 12px;border-top:1px solid rgba(0,0,0,.08);background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px}.c3d-animation-bar>div:first-child,.c3d-variant-bar>div:first-child{display:grid;gap:1px}.c3d-animation-bar strong,.c3d-variant-bar strong{font-size:10px;text-transform:uppercase;letter-spacing:.08em}.c3d-animation-bar span,.c3d-variant-bar span{font-size:11px;color:#61615f}.c3d-animation-controls,.c3d-variant-controls{display:flex;gap:5px;flex-wrap:wrap}.c3d-variant-controls button{min-height:30px;border:1px solid rgba(0,0,0,.14);border-radius:8px;background:#fff;padding:5px 9px;font:inherit;font-size:10px;font-weight:650;cursor:pointer}.c3d-variant-controls button:hover,.c3d-variant-controls button.active{background:#303030;color:#fff;border-color:#303030}.c3d-viewer-shell:fullscreen .c3d-viewer-stage{min-height:calc(100vh - 100px)}@media(max-width:760px){.c3d-camera-presets{display:none}.c3d-preview-frame,.c3d-preview-loading{min-height:400px}.c3d-viewer-stage{min-height:400px}.c3d-viewer-toolbar{justify-content:flex-start}.c3d-variant-bar{align-items:flex-start;flex-direction:column}}
+.c3d-preview-frame {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #f4f4f2;
+  min-height: 520px;
+}
+.c3d-preview-loading {
+  min-height: 520px;
+  display: grid;
+  place-items: center;
+}
+.c3d-viewer-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 560px;
+  background: #f3f4f2;
+}
+.c3d-viewer-shell:fullscreen {
+  height: 100vh;
+  border-radius: 0;
+}
+.c3d-viewer-toolbar {
+  min-height: 50px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 3;
+}
+.c3d-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.c3d-viewer-toolbar button,
+.c3d-viewer-toolbar select,
+.c3d-animation-controls button {
+  min-height: 32px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  background: #fff;
+  color: #30302e;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.c3d-viewer-toolbar button:hover,
+.c3d-viewer-toolbar button.active {
+  background: #303030;
+  color: #fff;
+  border-color: #303030;
+}
+.c3d-viewer-stage {
+  position: relative;
+  flex: 1;
+  min-height: 510px;
+}
+.c3d-admin-viewer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: #f4f4f2;
+}
+.c3d-admin-viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.c3d-viewer-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 246, 243, 0.84);
+  backdrop-filter: blur(4px);
+  font-size: 13px;
+  font-weight: 650;
+  z-index: 2;
+}
+.c3d-viewer-overlay.error {
+  color: #8e1f0b;
+  background: rgba(255, 244, 241, 0.92);
+}
+.c3d-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #c8c9c4;
+  border-top-color: #303030;
+  border-radius: 50%;
+  animation: c3d-spin 0.7s linear infinite;
+}
+@keyframes c3d-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.c3d-viewer-stats {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.c3d-viewer-stats span {
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(30, 30, 30, 0.78);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.c3d-animation-bar,
+.c3d-variant-bar {
+  min-height: 50px;
+  padding: 9px 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.c3d-animation-bar > div:first-child,
+.c3d-variant-bar > div:first-child {
+  display: grid;
+  gap: 1px;
+}
+.c3d-animation-bar strong,
+.c3d-variant-bar strong {
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.c3d-animation-bar span,
+.c3d-variant-bar span {
+  font-size: 12px;
+  color: #61615f;
+}
+.c3d-animation-controls,
+.c3d-variant-controls {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.c3d-variant-controls button {
+  min-height: 30px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  background: #fff;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.c3d-variant-controls button:hover,
+.c3d-variant-controls button.active {
+  background: #303030;
+  color: #fff;
+  border-color: #303030;
+}
+.c3d-viewer-shell:fullscreen .c3d-viewer-stage {
+  min-height: calc(100vh - 100px);
+}
+@media (max-width: 760px) {
+  .c3d-camera-presets {
+    display: none;
+  }
+  .c3d-preview-frame,
+  .c3d-preview-loading {
+    min-height: 400px;
+  }
+  .c3d-viewer-stage {
+    min-height: 400px;
+  }
+  .c3d-viewer-toolbar {
+    justify-content: flex-start;
+  }
+  .c3d-variant-bar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

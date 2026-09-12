@@ -21,12 +21,12 @@
   background: #fff;
 }
 .c3d-admin-eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: #777772;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #616161;
 }
 .c3d-admin-product-name {
   margin-top: 6px;
@@ -43,8 +43,8 @@
   align-items: center;
   gap: 5px;
   margin-top: 4px;
-  font-size: 11px;
-  color: #777772;
+  font-size: 12px;
+  color: #616161;
 }
 .c3d-admin-nav {
   display: grid;
@@ -60,11 +60,11 @@
 }
 .c3d-admin-nav-label {
   padding: 5px 8px 4px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.075em;
-  text-transform: uppercase;
-  color: #8a8a85;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #616161;
 }
 .c3d-admin-nav-item {
   position: relative;
@@ -76,7 +76,7 @@
   border-radius: 8px;
   color: #454542;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   transition:
     background 0.12s ease,
@@ -106,15 +106,15 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   color: #464643;
 }
 .c3d-admin-saved {
   margin-top: 5px;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.4;
-  color: #8b8b86;
+  color: #616161;
 }
 .c3d-admin-status-dot {
   display: inline-block;
@@ -158,8 +158,8 @@
 .c3d-admin-pagehead p {
   max-width: 720px;
   margin: 0;
-  color: #6f6f6a;
-  font-size: 12px;
+  color: #616161;
+  font-size: 13px;
   line-height: 1.5;
 }
 .c3d-admin-pagehead-status {
@@ -178,7 +178,7 @@
   border: 1px solid #ddddda;
   border-radius: 999px;
   background: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   color: #5d5d59;
 }
@@ -210,9 +210,9 @@
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.025);
 }
 .c3d-kpi-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
-  color: #777772;
+  color: #616161;
 }
 .c3d-kpi-value {
   margin-top: 6px;
@@ -228,8 +228,8 @@
   gap: 6px;
   min-width: 0;
   margin-top: 8px;
-  color: #777772;
-  font-size: 10px;
+  color: #616161;
+  font-size: 12px;
   line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
@@ -260,13 +260,13 @@
 }
 .c3d-readiness-caption {
   margin-top: 5px;
-  font-size: 10px;
+  font-size: 12px;
   color: #787873;
 }
 .c3d-text-link {
   color: #4b4b48;
   text-decoration: none;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
 }
 .c3d-text-link:hover {
@@ -297,13 +297,13 @@
   border-bottom: 1px solid #ecece9;
   color: #40403d;
   text-decoration: none;
-  font-size: 11px;
+  font-size: 12px;
 }
 .c3d-readiness-item:hover {
   color: #111;
 }
 .c3d-readiness-state {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
   color: #898984;
 }
@@ -329,10 +329,10 @@
   background: #f8f8f6;
 }
 .c3d-quick-action strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .c3d-quick-action span {
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.45;
   color: #7d7d78;
 }
@@ -349,24 +349,24 @@
   border-bottom: 1px solid #ecece9;
   color: #42423f;
   text-decoration: none;
-  font-size: 10px;
+  font-size: 12px;
 }
 .c3d-attention-item:last-child {
   border-bottom: 0;
 }
 .c3d-attention-item strong {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
 }
 .c3d-attention-item small {
   display: block;
   margin-top: 2px;
   color: #81817c;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .c3d-attention-item > span:last-child {
-  color: #777772;
+  color: #616161;
   font-weight: 650;
 }
 .c3d-admin-main > s-section,
@@ -475,7 +475,7 @@
 .c3d-decision-hero p {
   margin: 0;
   max-width: 760px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   color: #65655f;
 }
@@ -495,7 +495,7 @@
 }
 .c3d-decision-hero-side small {
   grid-column: 1/-1;
-  font-size: 9px;
+  font-size: 12px;
   color: #7d7d78;
 }
 .c3d-decision-price-trace {
@@ -520,11 +520,11 @@
   gap: 2px;
 }
 .c3d-decision-price-row strong {
-  font-size: 10px;
+  font-size: 12px;
   color: #2d2d2a;
 }
 .c3d-decision-price-row small {
-  font-size: 9px;
+  font-size: 12px;
   color: #83837e;
 }
 .c3d-decision-attribute {
@@ -548,7 +548,7 @@
   color: #262624;
 }
 .c3d-decision-attribute code {
-  font-size: 9px;
+  font-size: 12px;
   color: #787873;
 }
 .c3d-decision-choice-list {
@@ -580,15 +580,15 @@
   gap: 2px;
 }
 .c3d-decision-choice-main strong {
-  font-size: 11px;
+  font-size: 12px;
   color: #2c2c29;
 }
 .c3d-decision-choice-main small {
-  font-size: 9px;
+  font-size: 12px;
   color: #83837e;
 }
 .c3d-decision-delta {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: #696965;
 }
@@ -604,13 +604,13 @@
   text-align: right;
 }
 .c3d-decision-total small {
-  font-size: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
   color: #969691;
 }
 .c3d-decision-total strong {
-  font-size: 11px;
+  font-size: 12px;
   color: #282826;
 }
 .c3d-decision-chevron {
@@ -642,7 +642,7 @@
   background: #fff;
 }
 .c3d-decision-impact-grid span {
-  font-size: 9px;
+  font-size: 12px;
   color: #858580;
 }
 .c3d-decision-impact-grid strong {
@@ -650,9 +650,9 @@
   color: #2b2b28;
 }
 .c3d-decision-impact-grid small {
-  font-size: 8.5px;
+  font-size: 12px;
   line-height: 1.4;
-  color: #777772;
+  color: #616161;
   overflow-wrap: anywhere;
 }
 .c3d-decision-evidence {
@@ -677,12 +677,12 @@
   gap: 2px;
 }
 .c3d-decision-rule-head strong {
-  font-size: 10px;
+  font-size: 12px;
   color: #30302d;
 }
 .c3d-decision-rule-head small {
-  font-size: 8px;
-  color: #8a8a85;
+  font-size: 12px;
+  color: #616161;
 }
 .c3d-decision-condition-list {
   display: grid;
@@ -698,20 +698,20 @@
   align-items: center;
   padding: 7px 10px;
   border-top: 1px dashed #ededeb;
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-decision-condition:first-child {
   border-top: 0;
 }
 .c3d-decision-condition code {
-  font-size: 8.5px;
+  font-size: 12px;
   color: #4d4d49;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .c3d-decision-condition > span:nth-child(3) {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 650;
   color: #767671;
 }
@@ -723,9 +723,9 @@
   overflow-wrap: anywhere;
 }
 .c3d-decision-condition small {
-  font-size: 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: normal;
   color: #a0a09b;
 }
 @media (max-width: 900px) {
@@ -775,7 +775,7 @@
   background: #fff;
   color: #2d5d42;
   text-decoration: none;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -810,7 +810,7 @@
   margin: 0;
   max-width: 720px;
   color: #6d7175;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .c3d-setup-hero-meta {
@@ -834,10 +834,10 @@
   background: #f3fbf5;
 }
 .c3d-setup-next > span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: normal;
   color: #38804e;
 }
 .c3d-setup-next > div {
@@ -853,7 +853,7 @@
   background: #202223;
   color: #fff;
   text-decoration: none;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
 }
 .c3d-setup-next.is-complete {
@@ -893,7 +893,7 @@
   height: 26px;
   border-radius: 50%;
   background: #f1f2f3;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
 }
 .c3d-setup-step.is-ready .c3d-setup-step-number {
@@ -905,10 +905,10 @@
   gap: 3px;
 }
 .c3d-setup-step-copy strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .c3d-setup-step-copy small {
-  font-size: 9px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-setup-gates {
@@ -925,13 +925,13 @@
   background: #fff;
 }
 .c3d-setup-gates span {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .c3d-setup-gates strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 /* Visual rule builder */
 .c3d-rule-summary-metrics {
@@ -952,7 +952,7 @@
   font-size: 16px;
 }
 .c3d-rule-summary-metrics small {
-  font-size: 7px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-rule-summary-metrics .is-danger strong {
@@ -984,7 +984,7 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
 }
 .c3d-rule-diagnostic > div {
@@ -1018,7 +1018,7 @@
 .c3d-rule-create > summary {
   padding: 12px 14px;
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
 }
 .c3d-rule-create-form {
@@ -1043,7 +1043,7 @@
   gap: 4px;
 }
 .c3d-rule-field > span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   color: #6d7175;
 }
@@ -1059,7 +1059,7 @@
   border-radius: 7px;
   background: #fff;
   font: inherit;
-  font-size: 9px;
+  font-size: 12px;
   color: #202223;
 }
 .c3d-rule-token {
@@ -1069,9 +1069,9 @@
   align-self: center;
   padding: 5px 7px;
   border-radius: 6px;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 850;
-  letter-spacing: 0.06em;
+  letter-spacing: normal;
 }
 .c3d-rule-token.is-if {
   background: #e8f2ff;
@@ -1084,7 +1084,7 @@
 .c3d-rule-arrow,
 .c3d-rule-flow-arrow {
   align-self: center;
-  color: #8c9196;
+  color: #616161;
   font-size: 16px;
 }
 .c3d-rule-list {
@@ -1114,7 +1114,7 @@
   gap: 2px;
 }
 .c3d-visual-rule-head small {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-visual-rule-status {
@@ -1145,7 +1145,7 @@
   gap: 8px;
 }
 .c3d-rule-lane-head small {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-rule-operator-form select {
@@ -1165,7 +1165,7 @@
   border: 1px solid #d9e5f4;
   border-radius: 8px;
   background: #f7fbff;
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-rule-chip.is-action {
   border-color: #d8eadf;
@@ -1177,14 +1177,14 @@
 .c3d-rule-chip button {
   border: 0;
   background: transparent;
-  color: #8c9196;
+  color: #616161;
   cursor: pointer;
   font-size: 14px;
 }
 .c3d-rule-inline-add > summary {
   cursor: pointer;
   color: #506b58;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
 }
 .c3d-rule-inline-add form {
@@ -1199,7 +1199,7 @@
   border-radius: 7px;
   background: #202223;
   color: #fff;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1274,7 +1274,7 @@
   margin: 0;
   max-width: 680px;
   color: #6d7175;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
 }
 .c3d-friendly-hero-examples {
@@ -1289,7 +1289,7 @@
   border-radius: 999px;
   background: #fff;
   color: #476451;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 .c3d-friendly-builder-card,
@@ -1313,13 +1313,13 @@
 }
 .c3d-friendly-builder-copy strong {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 .c3d-friendly-builder-copy small {
   display: block;
   margin-top: 3px;
   color: #6d7175;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.45;
 }
 .c3d-friendly-option-form {
@@ -1335,7 +1335,7 @@
 }
 .c3d-friendly-option-form label > span,
 .c3d-friendly-rule-form label > span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
   color: #61666b;
 }
@@ -1350,12 +1350,12 @@
   border-radius: 8px;
   background: #fff;
   font: inherit;
-  font-size: 9px;
+  font-size: 12px;
   color: #202223;
 }
 .c3d-friendly-option-form label > small {
-  font-size: 8px;
-  color: #8c9196;
+  font-size: 12px;
+  color: #616161;
   line-height: 1.35;
 }
 .c3d-friendly-option-form .is-wide {
@@ -1374,7 +1374,7 @@
   min-height: auto !important;
 }
 .c3d-friendly-check span {
-  font-size: 9px !important;
+  font-size: 12px !important;
   font-weight: 600 !important;
   color: #43474b !important;
 }
@@ -1392,7 +1392,7 @@
 .c3d-friendly-existing p {
   margin: 0;
   color: #6d7175;
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-friendly-option-list {
   display: grid;
@@ -1413,10 +1413,10 @@
   gap: 2px;
 }
 .c3d-friendly-option-main > strong {
-  font-size: 10px;
+  font-size: 12px;
 }
 .c3d-friendly-option-main > small {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-friendly-choice-pills {
@@ -1430,7 +1430,7 @@
   border-radius: 999px;
   background: #f1f2f3;
   color: #5c6166;
-  font-size: 7px;
+  font-size: 12px;
 }
 .c3d-friendly-option-state {
   display: flex;
@@ -1439,7 +1439,7 @@
   justify-content: flex-end;
 }
 .c3d-friendly-technical-details {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-friendly-technical-details > summary {
@@ -1465,7 +1465,7 @@
 .c3d-friendly-advanced > summary {
   padding: 10px 12px;
   cursor: pointer;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 750;
   color: #5d6267;
 }
@@ -1477,7 +1477,7 @@
 .c3d-friendly-advanced-body > p {
   margin: 0;
   color: #6d7175;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.45;
 }
 .c3d-friendly-rule-form {
@@ -1502,13 +1502,13 @@
   border-radius: 999px;
   background: #dff2e5;
   color: #2f7145;
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 800;
 }
 .c3d-friendly-rule-help p {
   margin: 0;
   color: #5f6661;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .c3d-rule-human-sentence {
@@ -1519,14 +1519,14 @@
   background: #fff;
 }
 .c3d-rule-human-sentence span {
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
   color: #6d7175;
 }
 .c3d-rule-human-sentence strong {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: #303336;
 }
@@ -1535,7 +1535,7 @@
   cursor: pointer;
   background: #fafbfb;
   color: #6d7175;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
   border-bottom: 1px solid #eceeef;
 }
@@ -1550,7 +1550,7 @@
 }
 .c3d-friendly-rule-card .c3d-resource-empty a {
   color: #315f42;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   text-decoration: none;
 }
@@ -1623,7 +1623,7 @@
 .c3d-persona-goals header p {
   margin: 0;
   color: #6d7175;
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-persona-goal-grid {
   display: grid;
@@ -1648,18 +1648,18 @@
   border-color: #c9ddd0;
 }
 .c3d-persona-goal strong {
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.35;
 }
 .c3d-persona-goal small {
   color: #6d7175;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .c3d-persona-goal span {
   margin-top: 3px;
   color: #326547;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
 }
 .c3d-persona-glossary {
@@ -1675,11 +1675,11 @@
   background: #f5f6f6;
 }
 .c3d-persona-glossary strong {
-  font-size: 8px;
+  font-size: 12px;
 }
 .c3d-persona-glossary span {
   color: #6d7175;
-  font-size: 7px;
+  font-size: 12px;
   line-height: 1.35;
 }
 @media (max-width: 900px) {
@@ -1718,7 +1718,7 @@
   margin: 0;
   max-width: 700px;
   color: #6d7175;
-  font-size: 9px;
+  font-size: 12px;
   line-height: 1.45;
 }
 .c3d-setup-copilot-list {
@@ -1746,17 +1746,17 @@
   flex-wrap: wrap;
 }
 .c3d-setup-copilot-title > strong {
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-setup-copilot-copy > small {
   color: #6d7175;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.4;
 }
 .c3d-setup-copilot-preview > summary {
   cursor: pointer;
   color: #43634d;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 700;
 }
 .c3d-setup-copilot-preview > div {
@@ -1770,7 +1770,7 @@
   border-radius: 999px;
   background: #f1f5f2;
   color: #4f6255;
-  font-size: 7px;
+  font-size: 12px;
 }
 .c3d-setup-copilot-action {
   display: flex;
@@ -1783,7 +1783,7 @@
   background: #fff;
   color: #315d40;
   text-decoration: none;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
 }
 .c3d-setup-copilot-clear {
@@ -1803,7 +1803,7 @@
   border-radius: 50%;
   background: #dff4e5;
   color: #247143;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 }
 .c3d-setup-copilot-clear > div {
@@ -1811,10 +1811,10 @@
   gap: 2px;
 }
 .c3d-setup-copilot-clear strong {
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-setup-copilot-clear small {
-  font-size: 8px;
+  font-size: 12px;
   color: #6d7175;
 }
 @media (max-width: 720px) {
@@ -1849,7 +1849,7 @@
   margin: 0;
   max-width: 720px;
   color: #6d7175;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.55;
 }
 .c3d-personalization-flow {
@@ -1863,7 +1863,7 @@
   border-radius: 9px;
   background: #fff;
   color: #4a5963;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
 }
 .c3d-personalization-create {
@@ -1889,7 +1889,7 @@
 .c3d-personalization-zone-form label > span,
 .c3d-personalization-mini-form label > span,
 .c3d-personalization-layer-form label > span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 750;
   color: #62676b;
 }
@@ -1907,7 +1907,7 @@
   background: #fff;
   color: #202223;
   font: inherit;
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-personalization-zones {
   display: grid;
@@ -1934,7 +1934,7 @@
 .c3d-personalization-zone-head p {
   margin: 0;
   color: #6d7175;
-  font-size: 8px;
+  font-size: 12px;
 }
 .c3d-personalization-zone-actions {
   display: flex;
@@ -1963,13 +1963,13 @@
   gap: 10px;
 }
 .c3d-personalization-preview-label span {
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .c3d-personalization-preview-label small {
-  font-size: 7px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-personalization-stage {
@@ -2023,7 +2023,7 @@
   flex-wrap: wrap;
 }
 .c3d-personalization-preview-meta span {
-  font-size: 7px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-personalization-tools {
@@ -2042,14 +2042,14 @@
 .c3d-personalization-tools h4,
 .c3d-personalization-layer-list h4 {
   margin: 0;
-  font-size: 10px;
+  font-size: 12px;
 }
 .c3d-personalization-mini-form {
   display: grid;
   gap: 7px;
 }
 .c3d-personalization-mini-form > small {
-  font-size: 7px;
+  font-size: 12px;
   line-height: 1.4;
   color: #7a7f83;
 }
@@ -2094,10 +2094,10 @@
   gap: 2px;
 }
 .c3d-personalization-layer-summary strong {
-  font-size: 9px;
+  font-size: 12px;
 }
 .c3d-personalization-layer-summary small {
-  font-size: 7px;
+  font-size: 12px;
   color: #6d7175;
 }
 .c3d-personalization-layer-editor-body {
@@ -2128,10 +2128,10 @@
 }
 .c3d-personalization-alignments > span {
   margin-right: 3px;
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 800;
   color: #6d7175;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .c3d-personalization-alignments button {
   padding: 5px 7px;
@@ -2140,7 +2140,7 @@
   background: #fff;
   color: #4d5358;
   font: inherit;
-  font-size: 7px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2165,13 +2165,13 @@
   text-align: center;
 }
 .c3d-personalization-empty strong {
-  font-size: 10px;
+  font-size: 12px;
 }
 .c3d-personalization-empty span {
   max-width: 650px;
   margin: auto;
   color: #6d7175;
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.5;
 }
 @media (max-width: 1180px) {
@@ -2237,8 +2237,44 @@
   background: rgba(244, 248, 250, 0.9);
   color: #526876 !important;
   font: inherit !important;
-  font-size: 8px !important;
+  font-size: 12px !important;
   font-weight: 750;
   text-align: center;
   white-space: normal !important;
+}
+
+/* Shopify-aligned control density for Product Workspace. */
+.c3d-admin-shell
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(
+    [type="file"]
+  ),
+.c3d-admin-shell select,
+.c3d-admin-shell textarea {
+  min-height: 36px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.c3d-admin-shell textarea {
+  min-height: 88px;
+}
+.c3d-rule-inline-add button,
+.c3d-personalization-alignments button {
+  min-height: 32px;
+  border: 1px solid #c9cccf;
+  border-radius: 8px;
+  background: #fff;
+  color: #303030;
+  font-size: 13px;
+  font-weight: 600;
+}
+.c3d-rule-inline-add button:hover,
+.c3d-personalization-alignments button:hover {
+  background: #f1f1f1;
+  border-color: #8a8a8a;
+}
+.c3d-rule-chip button {
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
 }

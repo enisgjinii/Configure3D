@@ -708,7 +708,7 @@ export default function Index() {
 
   if (loadError) {
     return (
-      <s-page heading="Configure3D">
+      <s-page heading="Configure3D" inlineSize="large">
         <s-section>
           <s-banner
             tone="critical"
@@ -739,7 +739,7 @@ export default function Index() {
 
   if (!products.length) {
     return (
-      <s-page heading="Configure3D">
+      <s-page heading="Configure3D" inlineSize="large">
         <s-section accessibilityLabel="No products empty state">
           <s-grid gap="base" justifyItems="center" paddingBlock="large-400">
             <s-grid justifyItems="center" maxInlineSize="480px" gap="base">

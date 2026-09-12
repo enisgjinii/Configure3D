@@ -1684,7 +1684,7 @@ export default function ProductWorkspace() {
   const setupPercent = Math.round((setupComplete / setupSteps.length) * 100);
 
   return (
-    <s-page heading={data.product.title}>
+    <s-page heading={data.product.title} inlineSize="large">
       <s-badge slot="accessory" tone="info">
         Draft v{data.draft.versionNumber}
       </s-badge>

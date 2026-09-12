@@ -19,7 +19,8 @@
     "vite": "vite",
     "typecheck": "npm run typegen --workspace configure3d-pricing && react-router typegen && tsc --noEmit",
     "vercel-build": "prisma generate && npm run build:runtime && react-router build",
-    "build:runtime": "vite build --config vite.runtime.config.ts"
+    "build:runtime": "vite build --config vite.runtime.config.ts",
+    "audit:ui": "node scripts/audit-admin-ui.mjs"
   },
   "type": "module",
   "engines": {
