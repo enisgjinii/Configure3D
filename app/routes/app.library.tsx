@@ -352,13 +352,17 @@ export default function LibraryPage() {
           )}
           {data.canManage ? (
             <div className="c3d-library-setup-grid">
-              <section className="c3d-resource-card">
-                <div className="c3d-resource-eyebrow">Start here</div>
-                <h3>Create an organization</h3>
-                <p>
-                  Use this store as the organization owner. You can invite other
-                  Shopify stores afterwards.
-                </p>
+              <section className="c3d-resource-card c3d-library-setup-card">
+                <div className="c3d-resource-card-head">
+                  <div>
+                    <div className="c3d-resource-eyebrow">Start here</div>
+                    <h3>Create an organization</h3>
+                    <p>
+                      Use this store as the organization owner. You can invite
+                      other Shopify stores afterwards.
+                    </p>
+                  </div>
+                </div>
                 <Form method="post" className="c3d-developer-form">
                   <input
                     type="hidden"
@@ -374,13 +378,17 @@ export default function LibraryPage() {
                   </s-button>
                 </Form>
               </section>
-              <section className="c3d-resource-card">
-                <div className="c3d-resource-eyebrow">Already invited?</div>
-                <h3>Join an organization</h3>
-                <p>
-                  Paste the one-time invite code from the owner store. Codes
-                  expire after seven days and can be used once.
-                </p>
+              <section className="c3d-resource-card c3d-library-setup-card">
+                <div className="c3d-resource-card-head">
+                  <div>
+                    <div className="c3d-resource-eyebrow">Already invited?</div>
+                    <h3>Join an organization</h3>
+                    <p>
+                      Paste the one-time invite code from the owner store. Codes
+                      expire after seven days and can be used once.
+                    </p>
+                  </div>
+                </div>
                 <Form method="post" className="c3d-developer-form">
                   <input
                     type="hidden"
