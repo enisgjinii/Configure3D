@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   merchantAccount: {
@@ -10,10 +10,14 @@ const prismaMock = vi.hoisted(() => ({
 
 vi.mock("../db.server", () => ({ default: prismaMock }));
 
-import { ensureMerchantAccount } from "./merchant.server";
+import { ensureMerchantAccount, getBillingState } from "./merchant.server";
 
 describe("merchant install lifecycle", () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete process.env.CONFIGURE3D_DEV_BILLING_SHOPS;
+  });
 
   test("reactivates a previously uninstalled merchant on reinstall", async () => {
     const existing = {
@@ -61,5 +65,53 @@ describe("merchant install lifecycle", () => {
 
     expect(prismaMock.merchantAccount.update).not.toHaveBeenCalled();
     expect(result).toEqual(existing);
+  });
+  test("fails billing checks closed after five seconds without trusting a stored plan", async () => {
+    vi.useFakeTimers();
+    const existing = {
+      shop: "billing-timeout.myshopify.com",
+      status: "ACTIVE",
+      planKey: "GROWTH",
+      uninstalledAt: null,
+      lastSeenAt: new Date(),
+      contactEmail: null,
+    };
+    prismaMock.merchantAccount.findUnique.mockResolvedValue(existing);
+    const check = vi.fn(() => new Promise(() => {}));
+
+    const pending = getBillingState({
+      billing: { check },
+      shop: existing.shop,
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const state = await pending;
+
+    expect(state.active).toBe(false);
+    expect(state.planKey).toBe("GROWTH");
+    expect(state.billingError).toContain("timed out");
+    expect(check).toHaveBeenCalledOnce();
+  });
+
+  test("development billing stores still bypass the Shopify billing round-trip", async () => {
+    process.env.CONFIGURE3D_DEV_BILLING_SHOPS = "dev-billing.myshopify.com";
+    const existing = {
+      shop: "dev-billing.myshopify.com",
+      status: "ACTIVE",
+      planKey: "STARTER",
+      uninstalledAt: null,
+      lastSeenAt: new Date(),
+      contactEmail: null,
+    };
+    prismaMock.merchantAccount.findUnique.mockResolvedValue(existing);
+    const check = vi.fn();
+
+    const state = await getBillingState({
+      billing: { check },
+      shop: existing.shop,
+    });
+
+    expect(state.active).toBe(true);
+    expect(state.developmentAccess).toBe(true);
+    expect(check).not.toHaveBeenCalled();
   });
 });

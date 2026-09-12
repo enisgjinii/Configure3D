@@ -10,6 +10,26 @@ import {
 
 export const BILLING_TEST_MODE = process.env.SHOPIFY_BILLING_TEST === "true";
 
+const BILLING_CHECK_TIMEOUT_MS = 5_000;
+
+async function withBillingTimeout<T>(promise: Promise<T>) {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timeout = setTimeout(
+          () =>
+            reject(new Error("Shopify Billing check timed out. Try again.")),
+          BILLING_CHECK_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 function devBillingShopSet() {
   return new Set(
     (process.env.CONFIGURE3D_DEV_BILLING_SHOPS ?? "")
@@ -93,10 +113,12 @@ export async function getBillingState(input: {
   let result: any = { hasActivePayment: false, appSubscriptions: [] };
   let billingError: string | null = null;
   try {
-    result = await input.billing.check({
-      plans: BILLING_PLAN_NAMES,
-      isTest: BILLING_TEST_MODE,
-    });
+    result = await withBillingTimeout(
+      input.billing.check({
+        plans: BILLING_PLAN_NAMES,
+        isTest: BILLING_TEST_MODE,
+      }),
+    );
   } catch (caught) {
     billingError =
       caught instanceof Error ? caught.message : "Billing check failed";

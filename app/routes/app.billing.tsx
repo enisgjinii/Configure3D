@@ -26,11 +26,8 @@ function validPlan(value: string): value is PlanKey {
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { billing, session } = await authenticate.admin(request);
   await requireTeamPermission(session, "billing:manage");
-  const state = await getBillingState({
-    billing,
-    shop: session.shop,
-  });
-  const [usage, savedConfigurationUsage] = await Promise.all([
+  const [state, usage, savedConfigurationUsage] = await Promise.all([
+    getBillingState({ billing, shop: session.shop }),
     prisma.configuratorProduct.count({ where: { shop: session.shop } }),
     prisma.savedConfiguration.count({ where: { shop: session.shop } }),
   ]);
