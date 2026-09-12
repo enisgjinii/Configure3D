@@ -5,11 +5,13 @@ import {
   Outlet,
   PrefetchPageLinks,
   useLoaderData,
+  useLocation,
   useNavigation,
   useRouteError,
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
+import { animate } from "framer-motion/dom/mini";
 import "../admin-resource.css";
 
 const IDLE_PREFETCH_PAGES = [
@@ -59,7 +61,10 @@ export const shouldRevalidate = () => false;
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
+  const location = useLocation();
   const navigating = navigation.state !== "idle";
+  const routeMotionRef = useRef<HTMLDivElement | null>(null);
+  const pendingMotionRef = useRef<HTMLDivElement | null>(null);
   const navigationStartedAt = useRef<number | null>(null);
   const navigationTargetRef = useRef<string | null>(null);
   const navigationPrefetchedRef = useRef(false);
@@ -125,6 +130,43 @@ export default function App() {
     navigation.state,
     navigating,
   ]);
+
+  useEffect(() => {
+    const node = routeMotionRef.current;
+    if (!node) return;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduceMotion) {
+      node.style.opacity = "1";
+      node.style.transform = "none";
+      return;
+    }
+    const controls = animate(
+      node,
+      {
+        opacity: [0, 1],
+        transform: ["translateY(4px)", "translateY(0px)"],
+      },
+      { duration: 0.16, ease: [0.2, 0, 0, 1] },
+    );
+    return () => controls.stop();
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const node = pendingMotionRef.current;
+    if (!showPending || !node) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const controls = animate(
+      node,
+      {
+        opacity: [0, 1],
+        transform: ["translateY(-3px)", "translateY(0px)"],
+      },
+      { duration: 0.12, ease: "easeOut" },
+    );
+    return () => controls.stop();
+  }, [showPending]);
 
   useEffect(() => {
     const prefetchFromEvent = (event: Event) => {
@@ -201,13 +243,20 @@ export default function App() {
         <span />
       </div>
       {showPending && (
-        <div className="c3d-route-pending" role="status" aria-live="polite">
+        <div
+          ref={pendingMotionRef}
+          className="c3d-route-pending"
+          role="status"
+          aria-live="polite"
+        >
           <span className="c3d-route-pending-dot" />
           Loading workspace…
         </div>
       )}
       <div className="c3d-app-route" aria-busy={navigating}>
-        <Outlet />
+        <div ref={routeMotionRef} className="c3d-route-motion">
+          <Outlet />
+        </div>
       </div>
     </AppProvider>
   );

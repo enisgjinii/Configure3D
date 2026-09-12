@@ -2576,3 +2576,14 @@
 .c3d-app-route .c3d-next-step {
   padding: 12px 16px;
 }
+
+/* Framer Motion stays intentionally subtle inside Shopify Admin. */
+.c3d-route-motion {
+  min-width: 0;
+  will-change: opacity, transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .c3d-route-motion {
+    will-change: auto;
+  }
+}
