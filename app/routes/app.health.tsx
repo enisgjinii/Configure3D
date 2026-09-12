@@ -1,10 +1,14 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { Link, useLoaderData } from "react-router";
 import {
   productGraphSchema,
   runQa,
   type ProductGraph,
 } from "@configure3d/core";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { HelpLabel } from "../components/HelpTip";
@@ -33,7 +37,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           activeVersion: { select: { versionNumber: true, graph: true } },
         },
       }),
-    10_000,
+    30_000,
   );
   const products = cached.value;
 
@@ -87,6 +91,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     blocked: health.filter((item) => !item.valid).length,
   };
 };
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("health", () => serverLoader(), 15000, 90000);
 
 export default function Health() {
   const data = useLoaderData<typeof loader>();

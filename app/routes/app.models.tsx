@@ -1,5 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { Link, useLoaderData } from "react-router";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { HelpLabel } from "../components/HelpTip";
@@ -27,7 +31,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           configuratorProduct: { select: { id: true, title: true } },
         },
       }),
-    20_000,
+    60_000,
   );
   const assets = cached.value;
   return {
@@ -45,6 +49,9 @@ function fileSize(bytes: number | null) {
   const mb = bytes / 1024 / 1024;
   return mb < 0.1 ? `${Math.round(bytes / 1024)} KB` : `${mb.toFixed(1)} MB`;
 }
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("models", () => serverLoader(), 30000, 120000);
 
 export default function Models() {
   const data = useLoaderData<typeof loader>();

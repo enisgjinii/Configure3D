@@ -8,6 +8,7 @@ import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
 import { getServerCacheDiagnostics } from "../lib/server-cache";
+import { getClientRouteCacheDiagnostics } from "../lib/client-route-cache";
 import { getSessionStorageDiagnostics } from "../lib/fast-prisma-session-storage.server";
 
 function numberFromReport(report: unknown, key: string) {
@@ -233,6 +234,7 @@ type BrowserMetrics = {
 export default function PerformancePage() {
   const data = useLoaderData<typeof loader>();
   const [browser, setBrowser] = useState<BrowserMetrics | null>(null);
+  const clientCache = getClientRouteCacheDiagnostics();
 
   useEffect(() => {
     const resources = performance.getEntriesByType(
@@ -668,6 +670,16 @@ export default function PerformancePage() {
               <span>Decoded</span>
               <strong>{browser ? bytes(browser.decodedBytes) : "—"}</strong>
               <small>Decoded resource body size</small>
+            </div>
+            <div>
+              <HelpLabel help="Share of route loader reads served immediately from this tab's in-memory stale-while-revalidate cache.">
+                Route data cache
+              </HelpLabel>
+              <strong>{Math.round(clientCache.memoryHitRate * 100)}%</strong>
+              <small>
+                {clientCache.entries} entries ·{" "}
+                {clientCache.hits + clientCache.staleHits} memory hits
+              </small>
             </div>
             <div>
               <span>3D engine load</span>

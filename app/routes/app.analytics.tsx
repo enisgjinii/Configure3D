@@ -1,5 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { useLoaderData } from "react-router";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { ensureMerchantAccount } from "../saas/merchant.server";
@@ -61,7 +65,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           },
         }),
       ]),
-    5_000,
+    10_000,
   );
   const [groups, sessions, products, recent] = cached.value;
   const counts = Object.fromEntries(
@@ -97,6 +101,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
   };
 };
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("analytics", () => serverLoader(), 5000, 30000);
 
 export default function AnalyticsPage() {
   const data = useLoaderData<typeof loader>();

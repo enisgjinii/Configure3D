@@ -1,5 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { Link, useLoaderData } from "react-router";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
@@ -43,7 +47,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           },
         },
       }),
-    15_000,
+    60_000,
   );
   const products = cached.value;
 
@@ -67,6 +71,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ),
   };
 };
+
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("products", () => serverLoader(), 20000, 120000);
 
 export default function ProductsIndex() {
   const data = useLoaderData<typeof loader>();

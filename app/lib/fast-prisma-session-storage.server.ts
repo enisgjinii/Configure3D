@@ -27,7 +27,7 @@ const sessionCache =
 if (!globalThis.configure3dSessionCache)
   globalThis.configure3dSessionCache = sessionCache;
 
-const CACHE_TTL_MS = 15_000;
+const CACHE_TTL_MS = 5 * 60_000;
 const MAX_CACHE_ENTRIES = 100;
 
 function record(

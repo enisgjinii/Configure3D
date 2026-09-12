@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Form, Link, useActionData, useLoaderData } from "react-router";
 import "../product-workspace.css";
+import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
@@ -566,6 +568,9 @@ function flattenComponents(
 export default function ProductWorkspace() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as any;
+  useEffect(() => {
+    if (actionData?.ok) invalidateClientRouteCache();
+  }, [actionData]);
   const graph = data.graph as ProductGraph;
   const components = flattenComponents(graph.components);
   const basePrice =

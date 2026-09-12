@@ -7,12 +7,20 @@ import {
   useRef,
   useState,
 } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "react-router";
 import { data, redirect, useLoaderData, useRevalidator } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { ensureMerchantAccount } from "../saas/merchant.server";
+import {
+  invalidateClientRouteCache,
+  loadClientRouteData,
+} from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { getOrLoadServerCache } from "../lib/server-cache";
@@ -189,7 +197,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           }));
         return { currency, products };
       },
-      8_000,
+      30_000,
     );
 
     const { currency, products } = cached.value;
@@ -232,6 +240,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 };
 
+export const clientLoader = ({ serverLoader }: ClientLoaderFunctionArgs) =>
+  loadClientRouteData("studio", () => serverLoader(), 10000, 60000);
+
 function glbUrl(product: SelectedProduct | undefined) {
   return product?.model?.url ?? product?.modelUrl ?? null;
 }
@@ -259,6 +270,7 @@ async function apiPost(values: Record<string, string>) {
       : "";
     throw new Error(detail || payload.error || "Configure3D request failed.");
   }
+  invalidateClientRouteCache();
   return payload;
 }
 

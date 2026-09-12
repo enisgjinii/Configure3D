@@ -1,5 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type {
+  ClientLoaderFunctionArgs,
+  LoaderFunctionArgs,
+} from "react-router";
 import { useLoaderData } from "react-router";
+import { loadClientRouteData } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { productGraphSchema, type ProductGraph } from "../domain/product-graph";
@@ -31,7 +35,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           activeVersion: { select: { graph: true, versionNumber: true } },
         },
       }),
-    12_000,
+    30_000,
   );
   const products = cached.value;
   if (downloadId) {
@@ -73,6 +77,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       };
     }),
   };
+};
+
+export const clientLoader = ({
+  request,
+  serverLoader,
+}: ClientLoaderFunctionArgs) => {
+  if (new URL(request.url).searchParams.has("download")) return serverLoader();
+  return loadClientRouteData("production", () => serverLoader(), 15000, 90000);
 };
 
 export default function ProductionPage() {
