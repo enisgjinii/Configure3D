@@ -19,7 +19,6 @@ import {
   loadAdminRouteData,
 } from "../lib/admin-route-cache.server";
 import type { Prisma } from "@prisma/client";
-import { optimizeGlbBytes } from "../saas/model-optimizer.server";
 import {
   getShopifyGenericFile,
   uploadGlbToShopify,
@@ -130,6 +129,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 413 },
       );
     }
+    const { optimizeGlbBytes } = await import("../saas/model-optimizer.server");
     const optimized = await optimizeGlbBytes(input, { maxTextureSize: 2048 });
     if (!optimized.report.worthUsing) {
       await prisma.modelAsset.update({
