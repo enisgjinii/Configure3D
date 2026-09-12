@@ -8,3 +8,5 @@ export * from "./model-analysis";
 export * from "./decision-intelligence";
 
 export * from "./rule-diagnostics";
+
+export * from "./setup-assistance";

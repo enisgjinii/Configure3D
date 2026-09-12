@@ -1,4 +1,5 @@
 import type { ProductGraph } from "@configure3d/core";
+import { buildDecisionLens } from "@configure3d/core/decision-intelligence";
 
 type LegacyConfig = {
   productName?: string;
@@ -139,8 +140,72 @@ export function legacyConfigToGraph(input: {
   };
 }
 
+function flattenGraphComponents(
+  nodes: ProductGraph["components"],
+): ProductGraph["components"] {
+  return nodes.flatMap((node) => [
+    node,
+    ...flattenGraphComponents(node.children),
+  ]);
+}
+
+function buildStorefrontDecisionLens(graph: ProductGraph) {
+  const report = buildDecisionLens(graph);
+  const componentNames = new Map(
+    flattenGraphComponents(graph.components).map((component) => [
+      component.id,
+      component.name,
+    ]),
+  );
+  const labelTarget = (target: string) => componentNames.get(target) ?? target;
+
+  const attributes = report.attributes.slice(0, 12).map((attribute) => ({
+    id: attribute.attributeId,
+    label: attribute.attributeLabel,
+    choices: attribute.choices.slice(0, 12).map((choice) => {
+      const consequences: string[] = [];
+      for (const target of choice.requirementsAdded) {
+        consequences.push(`Requires ${labelTarget(target)}`);
+      }
+      for (const target of choice.requirementsRemoved) {
+        consequences.push(`No longer requires ${labelTarget(target)}`);
+      }
+      for (const effect of choice.effects) {
+        if (effect.kind === "visible") {
+          consequences.push(
+            `${effect.after ? "Shows" : "Hides"} ${labelTarget(effect.target)}`,
+          );
+        } else if (effect.kind === "enabled") {
+          consequences.push(
+            `${effect.after ? "Enables" : "Disables"} ${labelTarget(effect.target)}`,
+          );
+        }
+      }
+      if (choice.productionAdded.length || choice.productionRemoved.length) {
+        consequences.push("Changes the included production parts");
+      }
+      return {
+        id: choice.choiceId,
+        label: choice.choiceLabel,
+        priceDelta: choice.priceDelta,
+        priceAfter: choice.priceAfter,
+        consequences: [...new Set(consequences)].slice(0, 4),
+      };
+    }),
+  }));
+
+  return attributes.length
+    ? {
+        baselinePrice: report.baselinePrice,
+        currency: report.currency,
+        attributes,
+      }
+    : undefined;
+}
+
 export function graphToLegacyConfig(graph: ProductGraph) {
-  const meshes = graph.components.flatMap((component) => {
+  const allComponents = flattenGraphComponents(graph.components);
+  const meshes = allComponents.flatMap((component) => {
     if (component.kind !== "mesh_group") return [];
     return component.meshRefs.map((meshName) => ({
       name: meshName,
@@ -165,12 +230,68 @@ export function graphToLegacyConfig(graph: ProductGraph) {
   });
   const basePrice =
     graph.pricing.base.type === "literal" ? graph.pricing.base.value : 0;
+  const runtimeTypes = new Set([
+    "color",
+    "material",
+    "component",
+    "dropdown",
+    "buttons",
+    "image_swatches",
+    "text",
+    "number",
+    "checkbox",
+  ]);
+  const scalarValue = (value: unknown) =>
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean";
+  const customerChoices = graph.attributes
+    .filter(
+      (attribute) =>
+        runtimeTypes.has(attribute.type) &&
+        /^attributes\.[A-Za-z0-9_-]+$/.test(attribute.path),
+    )
+    .map((attribute) => ({
+      id: attribute.id,
+      label: attribute.label,
+      type: attribute.type,
+      path: attribute.path,
+      required: attribute.required === true,
+      defaultValue: scalarValue(attribute.defaultValue)
+        ? attribute.defaultValue
+        : undefined,
+      min: attribute.min,
+      max: attribute.max,
+      step: attribute.step,
+      unit: attribute.unit,
+      choices: (attribute.choices ?? [])
+        .filter((choice) => scalarValue(choice.value))
+        .map((choice) => ({
+          id: choice.id,
+          label: choice.label,
+          value: choice.value,
+          thumbnailUrl: choice.thumbnailUrl ?? null,
+        })),
+    }));
+  const componentTargets = Object.fromEntries(
+    allComponents
+      .filter((component) => component.meshRefs.length)
+      .map((component) => [component.id, component.meshRefs]),
+  );
+  const componentLabels = Object.fromEntries(
+    allComponents.map((component) => [component.id, component.name]),
+  );
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     productName: graph.product.name,
     basePrice,
     currency: graph.pricing.currency,
     modelFilename: graph.model.originalFilename ?? null,
+    decisionLens: buildStorefrontDecisionLens(graph),
+    customerChoices,
+    componentTargets,
+    componentLabels,
     meshes,
     features: {
       explode: graph.experience.explode,

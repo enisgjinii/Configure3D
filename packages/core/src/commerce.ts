@@ -79,11 +79,13 @@ export function evaluateCommerceSnapshot(
   });
 
   total = Math.max(0, Math.round(total * 100) / 100);
+  const lineBase = Math.min(base, total);
   return {
     currency: snapshot.currency,
     base,
+    lineBase,
     adjustments,
-    extra: Math.max(0, total - base),
+    extra: Math.max(0, total - lineBase),
     total,
   };
 }

@@ -11,6 +11,9 @@ const EVENT_TYPES = new Set([
   "configuration_shared",
   "add_to_cart",
   "runtime_error",
+  "decision_lens_opened",
+  "decision_lens_choice_previewed",
+  "customer_choice_changed",
 ]);
 
 const corsHeaders = {

@@ -14,7 +14,8 @@
     "./schema": "./src/schema.ts",
     "./model-analysis": "./src/model-analysis.ts",
     "./decision-intelligence": "./src/decision-intelligence.ts",
-    "./rule-diagnostics": "./src/rule-diagnostics.ts"
+    "./rule-diagnostics": "./src/rule-diagnostics.ts",
+    "./setup-assistance": "./src/setup-assistance.ts"
   },
   "dependencies": {
     "zod": "^4.1.5"

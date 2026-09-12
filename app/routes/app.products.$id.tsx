@@ -7,6 +7,11 @@ import {
   type DecisionGroupTrace,
 } from "@configure3d/core/decision-intelligence";
 import { analyzeRuleSet } from "@configure3d/core/rule-diagnostics";
+import {
+  buildSetupSuggestions,
+  getMaterialSlotCandidates,
+  getModelPartCandidates,
+} from "@configure3d/core/setup-assistance";
 import type { RuleOperator } from "@configure3d/core/types";
 import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import prisma from "../db.server";
@@ -33,9 +38,9 @@ const SECTIONS = [
   ["setup", "Setup Guide"],
   ["builder", "Builder"],
   ["3d", "3D"],
-  ["materials", "Materials"],
-  ["components", "Components"],
-  ["options", "Options"],
+  ["materials", "Finishes"],
+  ["components", "Parts"],
+  ["options", "Customer choices"],
   ["intelligence", "Decision Lens"],
   ["rules", "Rules"],
   ["pricing", "Pricing"],
@@ -92,19 +97,19 @@ const SECTION_DETAILS: Record<Section, { title: string; description: string }> =
         "Inspect geometry, materials, textures, and performance signals.",
     },
     materials: {
-      title: "Materials",
+      title: "Finishes & materials",
       description:
-        "Manage reusable finishes and map material slots to the model.",
+        "Choose the colors and finishes shoppers can see, without needing to understand 3D material internals.",
     },
     components: {
-      title: "Components",
+      title: "Parts",
       description:
-        "Organize meshes into the product structure customers configure.",
+        "Organize the visible pieces of the product that shoppers can show, hide, swap, or configure.",
     },
     options: {
-      title: "Options",
+      title: "Customer choices",
       description:
-        "Define the controls and choices exposed in the storefront experience.",
+        "Decide what shoppers can choose — colors, sizes, materials, text, uploads, add-ons, and more.",
     },
     intelligence: {
       title: "Decision Lens",
@@ -392,6 +397,181 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       if (!Number.isFinite(amount) || amount < 0)
         throw new Error("Base price must be zero or greater.");
       graph.pricing.base = { type: "literal", value: amount };
+    } else if (intent === "apply-setup-suggestion") {
+      const suggestionKind = String(form.get("suggestionKind") ?? "");
+      if (suggestionKind === "create_parts_from_model") {
+        const candidates = getModelPartCandidates(graph);
+        if (!candidates.length)
+          throw new Error("No unmapped model parts remain.");
+        if (candidates.length > 80) {
+          throw new Error(
+            "Review the model structure before creating more than 80 Parts in bulk.",
+          );
+        }
+        const stamp = Date.now().toString(36);
+        graph.components.push(
+          ...candidates.map((candidate, index) => ({
+            id: `component-${
+              candidate.meshRef
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "") || "part"
+            }-${stamp}-${index + 1}`,
+            name: candidate.name,
+            kind: "mesh_group" as const,
+            meshRefs: [candidate.meshRef],
+            configurable: true,
+            children: [],
+            metadata: {
+              defaultVisible: candidate.visible,
+              source: "model-analysis",
+            },
+          })),
+        );
+      } else if (suggestionKind === "create_finish_slots_from_model") {
+        const candidates = getMaterialSlotCandidates(graph);
+        if (!candidates.length)
+          throw new Error("No unmapped model materials remain.");
+        if (candidates.length > 40) {
+          throw new Error(
+            "Review the material structure before creating more than 40 Finish slots in bulk.",
+          );
+        }
+        const stamp = Date.now().toString(36);
+        const presets = await Promise.all(
+          candidates.map((candidate) =>
+            prisma.materialPreset.upsert({
+              where: {
+                shop_name_category: {
+                  shop: session.shop,
+                  name: candidate.name,
+                  category: "Imported model",
+                },
+              },
+              create: {
+                shop: session.shop,
+                name: candidate.name,
+                category: "Imported model",
+                kind: "PBR",
+                swatch: candidate.color ?? "#808080",
+                definition: {
+                  baseColor: candidate.color ?? "#808080",
+                  roughness: candidate.roughness ?? 0.45,
+                  metalness: candidate.metalness ?? 0,
+                  sourceMaterialName: candidate.sourceMaterialName,
+                },
+              },
+              update: {
+                swatch: candidate.color ?? "#808080",
+                definition: {
+                  baseColor: candidate.color ?? "#808080",
+                  roughness: candidate.roughness ?? 0.45,
+                  metalness: candidate.metalness ?? 0,
+                  sourceMaterialName: candidate.sourceMaterialName,
+                },
+              },
+              select: { id: true },
+            }),
+          ),
+        );
+        graph.materialSlots.push(
+          ...candidates.map((candidate, index) => ({
+            id: `material-slot-${
+              candidate.sourceMaterialName
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "") || "finish"
+            }-${stamp}-${index + 1}`,
+            name: candidate.name,
+            meshRefs: candidate.meshRefs,
+            allowedMaterialIds: [presets[index].id],
+            defaultMaterialId: presets[index].id,
+          })),
+        );
+      } else {
+        throw new Error(
+          "This Copilot suggestion requires merchant review instead of automatic application.",
+        );
+      }
+    } else if (intent === "add-friendly-option") {
+      const label = String(form.get("label") ?? "").trim();
+      const friendlyType = String(form.get("friendlyType") ?? "choice");
+      const choicesRaw = String(form.get("choices") ?? "").trim();
+      const required = form.get("required") === "on";
+      if (!label) throw new Error("Tell us what the customer is choosing.");
+      const baseSlug =
+        label
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "choice";
+      let slug = baseSlug;
+      let suffix = 2;
+      while (
+        graph.attributes.some((item) => item.path === `attributes.${slug}`)
+      ) {
+        slug = `${baseSlug}-${suffix}`;
+        suffix += 1;
+      }
+      const typeMap: Record<
+        string,
+        ProductGraph["attributes"][number]["type"]
+      > = {
+        choice: "buttons",
+        color: "color",
+        material: "material",
+        size: "buttons",
+        text: "text",
+        yesno: "checkbox",
+      };
+      const optionType = typeMap[friendlyType];
+      if (!optionType) {
+        throw new Error("Choose one of the supported easy option types.");
+      }
+      const choiceLabels = choicesRaw
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 50);
+      const needsChoices = ["choice", "color", "material", "size"].includes(
+        friendlyType,
+      );
+      if (needsChoices && choiceLabels.length < 2) {
+        throw new Error("Add at least two choices, separated by commas.");
+      }
+      const usedChoiceValues = new Set<string>();
+      const choices = needsChoices
+        ? choiceLabels.map((choiceLabel, index) => {
+            const baseValue =
+              choiceLabel
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-|-$/g, "") || `choice-${index + 1}`;
+            let value = baseValue;
+            let valueSuffix = 2;
+            while (usedChoiceValues.has(value)) {
+              value = `${baseValue}-${valueSuffix}`;
+              valueSuffix += 1;
+            }
+            usedChoiceValues.add(value);
+            return {
+              id: `${slug}-${value}-${index + 1}`,
+              label: choiceLabel,
+              value,
+            };
+          })
+        : undefined;
+      graph.attributes.push({
+        id: `${slug}-${Date.now().toString(36)}`,
+        label,
+        type: optionType,
+        path: `attributes.${slug}`,
+        required,
+        ...(choices?.length
+          ? { choices, defaultValue: choices[0].value }
+          : friendlyType === "yesno"
+            ? { defaultValue: false }
+            : {}),
+      });
     } else if (intent === "add-option") {
       const label = String(form.get("label") ?? "").trim();
       const type = String(form.get("optionType") ?? "buttons") as any;
@@ -413,6 +593,96 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       graph.attributes = graph.attributes.filter(
         (item) => item.id !== optionId,
       );
+    } else if (intent === "add-friendly-rule") {
+      const attributeId = String(form.get("attributeId") ?? "");
+      const attribute = graph.attributes.find(
+        (item) => item.id === attributeId,
+      );
+      if (!attribute) throw new Error("Choose a customer choice first.");
+      const valueRaw = String(form.get("choiceValue") ?? "").trim();
+      if (!valueRaw)
+        throw new Error("Tell us which customer choice triggers the rule.");
+      const effect = String(form.get("friendlyEffect") ?? "show-part");
+      const componentId = String(form.get("componentId") ?? "").trim();
+      const amount = Number(form.get("amount") ?? 0);
+      const component = flattenComponents(graph.components).find(
+        (item) => item.id === componentId,
+      );
+      let actions: ProductRule["actions"];
+      let consequenceLabel: string;
+      if (effect === "add-price" || effect === "discount-price") {
+        if (!Number.isFinite(amount) || amount <= 0) {
+          throw new Error("Enter a price amount greater than 0.");
+        }
+        const signedAmount = effect === "discount-price" ? -amount : amount;
+        actions = [{ type: "price_adjustment", amount: signedAmount }];
+        consequenceLabel = `${signedAmount >= 0 ? "add" : "discount"} ${Math.abs(signedAmount)} ${graph.pricing.currency}`;
+      } else {
+        if (!component)
+          throw new Error("Choose the product part affected by this rule.");
+        const actionType =
+          effect === "hide-part"
+            ? "hide"
+            : effect === "require-part"
+              ? "require"
+              : "show";
+        actions =
+          actionType === "require"
+            ? [
+                { type: "require", target: component.id },
+                { type: "show", target: component.id },
+              ]
+            : [{ type: actionType, target: component.id }];
+        consequenceLabel = `${actionType} ${component.name}`;
+      }
+      const choice = attribute.choices?.find(
+        (item) => String(item.value) === valueRaw || item.label === valueRaw,
+      );
+      let conditionValue: unknown;
+      let conditionLabel = valueRaw;
+      if (attribute.choices?.length) {
+        if (!choice) {
+          throw new Error(
+            `Choose a valid ${attribute.label} value: ${attribute.choices
+              .slice(0, 8)
+              .map((item) => item.label)
+              .join(", ")}.`,
+          );
+        }
+        conditionValue = choice.value;
+        conditionLabel = choice.label;
+      } else if (attribute.type === "checkbox") {
+        if (valueRaw !== "true" && valueRaw !== "false") {
+          throw new Error(`Choose true or false for ${attribute.label}.`);
+        }
+        conditionValue = valueRaw === "true";
+        conditionLabel = valueRaw === "true" ? "Yes" : "No";
+      } else {
+        throw new Error(
+          `${attribute.label} does not have preset values. Use the Advanced rule editor for this condition.`,
+        );
+      }
+      graph.rules.push({
+        id: `rule-${Date.now().toString(36)}`,
+        name:
+          String(form.get("name") ?? "").trim() ||
+          `When ${attribute.label} is ${conditionLabel}, ${consequenceLabel}`,
+        enabled: true,
+        priority: graph.rules.length * 10,
+        when: {
+          kind: "group",
+          operator: "AND",
+          conditions: [
+            {
+              kind: "condition",
+              field: attribute.path,
+              operator: "eq",
+              value: conditionValue,
+            },
+          ],
+        },
+        actions,
+      });
     } else if (intent === "add-rule") {
       const field = String(form.get("field") ?? "").trim();
       const operator = String(form.get("operator") ?? "eq") as RuleOperator;
@@ -722,6 +992,93 @@ function conditionSummary(entry: ProductRule["when"]["conditions"][number]) {
   return `${entry.field} ${entry.operator}${expected}`;
 }
 
+function friendlyOptionType(type: ProductGraph["attributes"][number]["type"]) {
+  const labels: Partial<
+    Record<ProductGraph["attributes"][number]["type"], string>
+  > = {
+    color: "Color choice",
+    material: "Finish / material",
+    component: "Part choice",
+    dropdown: "Choice list",
+    buttons: "Choice buttons",
+    image_swatches: "Visual choice",
+    text: "Customer text",
+    number: "Number",
+    dimensions: "Measurements",
+    checkbox: "Yes / no",
+    multi_select: "Multiple choices",
+    file_upload: "Customer upload",
+  };
+  return labels[type] ?? type;
+}
+
+function friendlyConditionSummary(
+  entry: ProductRule["when"]["conditions"][number],
+  graph: ProductGraph,
+) {
+  if (entry.kind === "group") {
+    return `${entry.operator === "AND" ? "All" : "Any"} of ${entry.conditions.length} conditions`;
+  }
+  const attribute = graph.attributes.find((item) => item.path === entry.field);
+  const fieldLabel =
+    attribute?.label ?? entry.field.replace(/^attributes\./, "");
+  const choice = attribute?.choices?.find(
+    (item) => String(item.value) === String(entry.value),
+  );
+  const valueLabel = choice?.label ?? decisionValue(entry.value);
+  const operatorLabel: Record<string, string> = {
+    eq: "is",
+    neq: "is not",
+    gt: "is greater than",
+    gte: "is at least",
+    lt: "is less than",
+    lte: "is at most",
+    contains: "contains",
+    truthy: "is on",
+    falsy: "is off",
+  };
+  return `${fieldLabel} ${operatorLabel[entry.operator] ?? entry.operator}${entry.value === undefined ? "" : ` ${valueLabel}`}`;
+}
+
+function friendlyActionSummary(
+  action: ProductRule["actions"][number],
+  graph: ProductGraph,
+) {
+  const parts = flattenComponents(graph.components);
+  if (action.type === "price_adjustment") {
+    const verb = action.amount >= 0 ? "add" : "discount";
+    return `${verb} ${Math.abs(action.amount)} ${graph.pricing.currency}`;
+  }
+  if (action.type === "remove_price") return "remove a price adjustment";
+  const part =
+    "target" in action
+      ? parts.find((item) => item.id === action.target)
+      : undefined;
+  const targetLabel =
+    part?.name ?? ("target" in action ? action.target : "selection");
+  if (action.type === "show") return `show ${targetLabel}`;
+  if (action.type === "hide") return `hide ${targetLabel}`;
+  if (action.type === "require") return `require ${targetLabel}`;
+  if (action.type === "enable") return `enable ${targetLabel}`;
+  if (action.type === "disable") return `disable ${targetLabel}`;
+  if (action.type === "set_value")
+    return `set ${targetLabel} to ${decisionValue(action.value)}`;
+  if (action.type === "set_material") return `change ${targetLabel} material`;
+  if (action.type === "set_component") return `change ${targetLabel} part`;
+  return "update selection";
+}
+
+function friendlyRuleSentence(rule: ProductRule, graph: ProductGraph) {
+  const conditions = rule.when.conditions.map((entry) =>
+    friendlyConditionSummary(entry, graph),
+  );
+  const actions = rule.actions.map((action) =>
+    friendlyActionSummary(action, graph),
+  );
+  const joiner = rule.when.operator === "AND" ? " and " : " or ";
+  return `When ${conditions.join(joiner) || "the condition matches"} → ${actions.join(", ") || "no change"}.`;
+}
+
 function flattenDecisionEvidence(
   group: DecisionGroupTrace,
   depth = 0,
@@ -768,7 +1125,26 @@ export default function ProductWorkspace() {
     () => (data.section === "rules" ? buildDecisionLens(graph).ruleTrace : []),
     [data.section, graph],
   );
+  const setupSuggestions = useMemo(() => buildSetupSuggestions(graph), [graph]);
+  const setupPartCandidates = useMemo(
+    () => getModelPartCandidates(graph),
+    [graph],
+  );
+  const setupMaterialCandidates = useMemo(
+    () => getMaterialSlotCandidates(graph),
+    [graph],
+  );
   const components = flattenComponents(graph.components);
+  const friendlyRuleAttributes = graph.attributes.filter(
+    (attribute) =>
+      attribute.type === "checkbox" ||
+      Boolean(
+        attribute.choices?.length &&
+        attribute.choices.every((choice) =>
+          ["string", "number", "boolean"].includes(typeof choice.value),
+        ),
+      ),
+  );
   const basePrice =
     graph.pricing.base.type === "literal" ? graph.pricing.base.value : 0;
   const sectionMeta = SECTION_DETAILS[data.section];
@@ -1195,6 +1571,198 @@ export default function ProductWorkspace() {
                 />
               </div>
 
+              <section className="c3d-persona-goals">
+                <header>
+                  <div>
+                    <div className="c3d-admin-eyebrow">
+                      Start from the business goal
+                    </div>
+                    <h3>I want to…</h3>
+                    <p>
+                      Pick the outcome you need. You do not need to know
+                      configurator terminology first.
+                    </p>
+                  </div>
+                </header>
+                <div className="c3d-persona-goal-grid">
+                  {[
+                    {
+                      title: "Let customers choose colors, sizes or finishes",
+                      detail:
+                        "Create simple storefront choices with normal labels.",
+                      href: `/app/products/${data.product.id}?section=options`,
+                      action: "Create choices",
+                    },
+                    {
+                      title: "Show or hide a part based on a choice",
+                      detail:
+                        "Example: choosing a motor shows the motor housing.",
+                      href: `/app/products/${data.product.id}?section=rules`,
+                      action: "Create a rule",
+                    },
+                    {
+                      title: "Charge more for an upgrade",
+                      detail:
+                        "Add or discount price when a customer selects an option.",
+                      href: `/app/products/${data.product.id}?section=rules`,
+                      action: "Set price logic",
+                    },
+                    {
+                      title: "Collect custom text from the customer",
+                      detail:
+                        "Useful for names, labels, signage and simple personalization. File/logo upload stays in the 2D personalization milestone until its production-file pipeline is ready.",
+                      href: `/app/products/${data.product.id}?section=options`,
+                      action: "Add custom text",
+                    },
+                    {
+                      title: "Send a customer a quote",
+                      detail:
+                        "Create a shareable quote with PDF, expiry and approval status.",
+                      href: "/app/quotes",
+                      action: "Open quotes",
+                    },
+                    {
+                      title: "Prepare what production needs",
+                      detail:
+                        "Review parts, SKUs and the generated production/BOM output.",
+                      href: "/app/production",
+                      action: "Open production",
+                    },
+                  ].map((goal) => (
+                    <Link
+                      key={goal.title}
+                      to={goal.href}
+                      prefetch="intent"
+                      className="c3d-persona-goal"
+                    >
+                      <strong>{goal.title}</strong>
+                      <small>{goal.detail}</small>
+                      <span>{goal.action} →</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+
+              <section className="c3d-persona-glossary">
+                <div>
+                  <strong>Parts</strong>
+                  <span>The physical pieces of the product.</span>
+                </div>
+                <div>
+                  <strong>Customer choices</strong>
+                  <span>What shoppers can change.</span>
+                </div>
+                <div>
+                  <strong>Rules</strong>
+                  <span>When this happens → do that.</span>
+                </div>
+                <div>
+                  <strong>Production</strong>
+                  <span>What needs to be built, cut, printed or ordered.</span>
+                </div>
+              </section>
+
+              <section className="c3d-setup-copilot">
+                <header className="c3d-setup-copilot-head">
+                  <div>
+                    <div className="c3d-admin-eyebrow">Setup Copilot</div>
+                    <h3>
+                      Recommended next actions from your actual product data
+                    </h3>
+                    <p>
+                      Deterministic and review-only. Copilot never silently
+                      changes a product and does not invent model structure.
+                    </p>
+                  </div>
+                  <span className="c3d-admin-pill is-info">
+                    Beta · evidence-based
+                  </span>
+                </header>
+                {setupSuggestions.length ? (
+                  <div className="c3d-setup-copilot-list">
+                    {setupSuggestions.map((suggestion) => {
+                      const previewItems =
+                        suggestion.kind === "create_parts_from_model"
+                          ? setupPartCandidates.map((item) => item.name)
+                          : suggestion.kind === "create_finish_slots_from_model"
+                            ? setupMaterialCandidates.map((item) => item.name)
+                            : [];
+                      return (
+                        <article
+                          className="c3d-setup-copilot-item"
+                          key={suggestion.id}
+                        >
+                          <div className="c3d-setup-copilot-copy">
+                            <div className="c3d-setup-copilot-title">
+                              <strong>{suggestion.title}</strong>
+                              <span
+                                className={`c3d-admin-pill ${suggestion.confidence === "high" ? "is-success" : ""}`}
+                              >
+                                {suggestion.confidence} confidence
+                              </span>
+                            </div>
+                            <small>{suggestion.detail}</small>
+                            {previewItems.length > 0 && (
+                              <details className="c3d-setup-copilot-preview">
+                                <summary>Review what will be created</summary>
+                                <div>
+                                  {previewItems.slice(0, 16).map((item) => (
+                                    <span key={item}>{item}</span>
+                                  ))}
+                                  {previewItems.length > 16 && (
+                                    <span>
+                                      +{previewItems.length - 16} more
+                                    </span>
+                                  )}
+                                </div>
+                              </details>
+                            )}
+                          </div>
+                          <div className="c3d-setup-copilot-action">
+                            {suggestion.actionable ? (
+                              <Form method="post">
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="apply-setup-suggestion"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="suggestionKind"
+                                  value={suggestion.kind}
+                                />
+                                <s-button type="submit" variant="primary">
+                                  Review & apply
+                                </s-button>
+                              </Form>
+                            ) : suggestion.hrefSection ? (
+                              <Link
+                                to={`/app/products/${data.product.id}?section=${suggestion.hrefSection}`}
+                                prefetch="intent"
+                                className="c3d-copilot-review-link"
+                              >
+                                Review →
+                              </Link>
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="c3d-setup-copilot-clear">
+                    <span>✓</span>
+                    <div>
+                      <strong>No deterministic setup gaps detected</strong>
+                      <small>
+                        Continue with QA, storefront preview, and publish
+                        review.
+                      </small>
+                    </div>
+                  </div>
+                )}
+              </section>
+
               {(() => {
                 const next = setupSteps.find((step) => !step.ready);
                 return next ? (
@@ -1612,56 +2180,136 @@ export default function ProductWorkspace() {
           )}
 
           {data.section === "options" && (
-            <s-section heading="Product options">
-              <Form method="post">
-                <input type="hidden" name="intent" value="add-option" />
-                <s-grid
-                  gridTemplateColumns="1fr 220px auto"
-                  gap="base"
-                  alignItems="end"
-                >
-                  <s-text-field
-                    name="label"
-                    label="Option label"
-                    placeholder="Frame color"
+            <div className="c3d-friendly-stack">
+              <section className="c3d-friendly-hero">
+                <div>
+                  <div className="c3d-admin-eyebrow">Easy setup</div>
+                  <h3>What should customers be able to choose?</h3>
+                  <p>
+                    Use normal business language. Configure3D creates the IDs,
+                    paths, defaults, and Product Graph structure automatically.
+                  </p>
+                </div>
+                <div className="c3d-friendly-hero-examples">
+                  <span>Color</span>
+                  <span>Size</span>
+                  <span>Finish</span>
+                  <span>Custom text</span>
+                  <span>Yes / no add-on</span>
+                </div>
+              </section>
+
+              <section className="c3d-friendly-builder-card">
+                <div className="c3d-friendly-builder-copy">
+                  <strong>Create a customer choice</strong>
+                  <small>
+                    Example: “Frame color” with Black, White, Anthracite.
+                  </small>
+                </div>
+                <Form method="post" className="c3d-friendly-option-form">
+                  <input
+                    type="hidden"
+                    name="intent"
+                    value="add-friendly-option"
                   />
-                  <s-select name="optionType" label="Type" value="buttons">
-                    <s-option value="color">Color</s-option>
-                    <s-option value="material">Material</s-option>
-                    <s-option value="component">Component</s-option>
-                    <s-option value="buttons">Buttons</s-option>
-                    <s-option value="dropdown">Dropdown</s-option>
-                    <s-option value="text">Text</s-option>
-                    <s-option value="number">Number</s-option>
-                    <s-option value="dimensions">Dimensions</s-option>
-                    <s-option value="checkbox">Checkbox</s-option>
-                    <s-option value="multi_select">Multi-select</s-option>
-                    <s-option value="file_upload">File upload</s-option>
-                  </s-select>
+                  <label>
+                    <span>What is the customer choosing?</span>
+                    <input name="label" placeholder="Frame color" required />
+                  </label>
+                  <label>
+                    <span>What kind of choice is it?</span>
+                    <select name="friendlyType" defaultValue="color">
+                      <option value="color">A color</option>
+                      <option value="size">A size</option>
+                      <option value="material">A finish / material</option>
+                      <option value="choice">A normal choice</option>
+                      <option value="text">Customer enters text</option>
+                      <option value="yesno">Simple yes / no</option>
+                    </select>
+                  </label>
+                  <label className="is-wide">
+                    <span>Available choices</span>
+                    <input
+                      name="choices"
+                      placeholder="Black, White, Anthracite"
+                    />
+                    <small>
+                      Separate choices with commas. Leave this empty for text,
+                      yes/no, or file upload.
+                    </small>
+                  </label>
+                  <label className="c3d-friendly-check">
+                    <input type="checkbox" name="required" />
+                    <span>Customer must choose this before adding to cart</span>
+                  </label>
                   <s-button type="submit" variant="primary">
-                    Add option
+                    Add customer choice
                   </s-button>
-                </s-grid>
-              </Form>
-              <s-box paddingBlockStart="base">
-                <s-grid gap="small-200">
-                  {graph.attributes.map((option) => (
-                    <s-box
-                      key={option.id}
-                      padding="base"
-                      border="base"
-                      borderRadius="base"
-                    >
-                      <s-grid
-                        gridTemplateColumns="1fr auto auto"
-                        gap="base"
-                        alignItems="center"
+                </Form>
+              </section>
+
+              <section className="c3d-friendly-existing">
+                <header>
+                  <div>
+                    <div className="c3d-admin-eyebrow">Storefront choices</div>
+                    <h3>{graph.attributes.length} customer choices</h3>
+                    <p>
+                      These are the controls shoppers will use while configuring
+                      the product.
+                    </p>
+                  </div>
+                </header>
+                {graph.attributes.length ? (
+                  <div className="c3d-friendly-option-list">
+                    {graph.attributes.map((option) => (
+                      <article
+                        className="c3d-friendly-option-card"
+                        key={option.id}
                       >
-                        <s-grid gap="small-100">
-                          <s-text type="strong">{option.label}</s-text>
-                          <s-text color="subdued">{option.path}</s-text>
-                        </s-grid>
-                        <s-badge>{option.type}</s-badge>
+                        <div className="c3d-friendly-option-main">
+                          <strong>{option.label}</strong>
+                          <small>{friendlyOptionType(option.type)}</small>
+                          {option.choices?.length ? (
+                            <div className="c3d-friendly-choice-pills">
+                              {option.choices.slice(0, 8).map((choice) => (
+                                <span key={choice.id}>{choice.label}</span>
+                              ))}
+                              {option.choices.length > 8 && (
+                                <span>+{option.choices.length - 8} more</span>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="c3d-friendly-choice-pills">
+                              <span>
+                                {option.type === "text"
+                                  ? "Customer types a value"
+                                  : option.type === "file_upload"
+                                    ? "Customer uploads a file"
+                                    : option.type === "checkbox"
+                                      ? "Yes / no"
+                                      : "No preset choices yet"}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="c3d-friendly-option-state">
+                          <span
+                            className={`c3d-admin-pill ${option.required ? "is-info" : ""}`}
+                          >
+                            {option.required ? "Required" : "Optional"}
+                          </span>
+                          {option.defaultValue !== undefined && (
+                            <span className="c3d-admin-pill">
+                              Default: {decisionValue(option.defaultValue)}
+                            </span>
+                          )}
+                        </div>
+                        <details className="c3d-friendly-technical-details">
+                          <summary>Technical details</summary>
+                          <code>{option.path}</code>
+                          <span>{option.type}</span>
+                          <span>ID: {option.id}</span>
+                        </details>
                         <Form method="post">
                           <input
                             type="hidden"
@@ -1681,12 +2329,65 @@ export default function ProductWorkspace() {
                             Remove
                           </s-button>
                         </Form>
-                      </s-grid>
-                    </s-box>
-                  ))}
-                </s-grid>
-              </s-box>
-            </s-section>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="c3d-resource-empty">
+                    <strong>No customer choices yet</strong>
+                    <span>
+                      Start with something simple like color or size. You can
+                      add rules and pricing after the choices exist.
+                    </span>
+                  </div>
+                )}
+              </section>
+
+              <details className="c3d-friendly-advanced">
+                <summary>Advanced option editor</summary>
+                <div className="c3d-friendly-advanced-body">
+                  <p>
+                    For developers and advanced product teams: create a raw
+                    attribute type directly. Configure3D still validates it
+                    before save and publish.
+                  </p>
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="add-option" />
+                    <s-grid
+                      gridTemplateColumns="1fr 220px auto"
+                      gap="base"
+                      alignItems="end"
+                    >
+                      <s-text-field
+                        name="label"
+                        label="Option label"
+                        placeholder="Frame color"
+                      />
+                      <s-select
+                        name="optionType"
+                        label="Attribute type"
+                        value="buttons"
+                      >
+                        <s-option value="color">Color</s-option>
+                        <s-option value="material">Material</s-option>
+                        <s-option value="component">Component</s-option>
+                        <s-option value="buttons">Buttons</s-option>
+                        <s-option value="dropdown">Dropdown</s-option>
+                        <s-option value="text">Text</s-option>
+                        <s-option value="number">Number</s-option>
+                        <s-option value="dimensions">Dimensions</s-option>
+                        <s-option value="checkbox">Checkbox</s-option>
+                        <s-option value="multi_select">Multi-select</s-option>
+                        <s-option value="file_upload">File upload</s-option>
+                      </s-select>
+                      <s-button type="submit" variant="tertiary">
+                        Add advanced option
+                      </s-button>
+                    </s-grid>
+                  </Form>
+                </div>
+              </details>
+            </div>
           )}
 
           {data.section === "intelligence" && decisionLens && (
@@ -2091,6 +2792,136 @@ export default function ProductWorkspace() {
                 </div>
               </section>
 
+              <section className="c3d-friendly-rule-card">
+                <div className="c3d-friendly-builder-copy">
+                  <div>
+                    <div className="c3d-admin-eyebrow">Easy rule</div>
+                    <strong>
+                      When a customer chooses something, what should happen?
+                    </strong>
+                    <small>
+                      No paths or IDs needed. Configure3D translates this into
+                      the same deterministic rule engine used in production.
+                    </small>
+                  </div>
+                </div>
+                {friendlyRuleAttributes.length ? (
+                  <Form method="post" className="c3d-friendly-rule-form">
+                    <input
+                      type="hidden"
+                      name="intent"
+                      value="add-friendly-rule"
+                    />
+                    <label>
+                      <span>When the customer is choosing…</span>
+                      <select
+                        name="attributeId"
+                        required
+                        defaultValue={graph.attributes[0]?.id ?? ""}
+                      >
+                        {graph.attributes.map((attribute) => (
+                          <option key={attribute.id} value={attribute.id}>
+                            {attribute.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>…and the choice is</span>
+                      <input
+                        name="choiceValue"
+                        list="c3d-friendly-rule-values"
+                        placeholder="Black"
+                        required
+                      />
+                    </label>
+                    <label>
+                      <span>Then</span>
+                      <select name="friendlyEffect" defaultValue="show-part">
+                        <option value="show-part">Show a product part</option>
+                        <option value="hide-part">Hide a product part</option>
+                        <option value="require-part">
+                          Require a product part
+                        </option>
+                        <option value="add-price">Add to the price</option>
+                        <option value="discount-price">
+                          Discount the price
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>Affected part</span>
+                      <select
+                        name="componentId"
+                        defaultValue={components[0]?.id ?? ""}
+                      >
+                        <option value="">Choose a part</option>
+                        {components.map((component) => (
+                          <option key={component.id} value={component.id}>
+                            {component.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Price amount ({graph.pricing.currency})</span>
+                      <input
+                        name="amount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="50"
+                      />
+                    </label>
+                    <label className="is-wide">
+                      <span>Rule name (optional)</span>
+                      <input
+                        name="name"
+                        placeholder="Configure3D can name it automatically"
+                      />
+                    </label>
+                    <datalist id="c3d-friendly-rule-values">
+                      {friendlyRuleAttributes.flatMap((attribute) =>
+                        (attribute.choices ?? []).map((choice) => (
+                          <option
+                            key={`${attribute.id}-${choice.id}`}
+                            value={String(choice.value)}
+                          >
+                            {attribute.label}: {choice.label}
+                          </option>
+                        )),
+                      )}
+                      <option value="true">Yes / enabled</option>
+                      <option value="false">No / disabled</option>
+                    </datalist>
+                    <div className="c3d-friendly-rule-help is-wide">
+                      <span>Tip</span>
+                      <p>
+                        For show/hide/require, choose a product part. For price
+                        changes, enter an amount — the part field is ignored.
+                      </p>
+                    </div>
+                    <s-button type="submit" variant="primary">
+                      Create simple rule
+                    </s-button>
+                  </Form>
+                ) : (
+                  <div className="c3d-resource-empty">
+                    <strong>Add a customer choice first</strong>
+                    <span>
+                      Rules become much easier when Configure3D can refer to
+                      choices like “Frame color” or “Size” by name.
+                    </span>
+                    <Link
+                      to={`/app/products/${data.product.id}?section=options`}
+                      prefetch="intent"
+                    >
+                      Create customer choices →
+                    </Link>
+                  </div>
+                )}
+              </section>
+
               {ruleDiagnostics.diagnostics.length > 0 && (
                 <section className="c3d-rule-diagnostics">
                   <div className="c3d-admin-eyebrow">Rule diagnostics</div>
@@ -2115,11 +2946,10 @@ export default function ProductWorkspace() {
                 </section>
               )}
 
-              <details
-                className="c3d-rule-create"
-                open={graph.rules.length === 0}
-              >
-                <summary>+ Create visual rule</summary>
+              <details className="c3d-rule-create c3d-friendly-advanced">
+                <summary>
+                  Advanced rule editor · IDs, paths & raw actions
+                </summary>
                 <Form method="post" className="c3d-rule-create-form">
                   <input type="hidden" name="intent" value="add-rule" />
                   <label className="c3d-rule-field c3d-rule-name">
@@ -2216,8 +3046,9 @@ export default function ProductWorkspace() {
                             <small>
                               Priority {rule.priority} · {rule.when.operator} ·{" "}
                               {rule.when.conditions.length} condition
-                              {rule.when.conditions.length === 1 ? "" : "s"} ·{" "}
-                              {rule.actions.length} action
+                              {rule.when.conditions.length === 1
+                                ? ""
+                                : "s"} · {rule.actions.length} action
                               {rule.actions.length === 1 ? "" : "s"}
                             </small>
                           </div>
@@ -2266,195 +3097,204 @@ export default function ProductWorkspace() {
                           </div>
                         </header>
 
-                        <div className="c3d-rule-canvas">
-                          <div className="c3d-rule-lane">
-                            <div className="c3d-rule-lane-head">
-                              <span className="c3d-rule-token is-if">IF</span>
-                              <Form
-                                method="post"
-                                className="c3d-rule-operator-form"
-                              >
-                                <input
-                                  type="hidden"
-                                  name="intent"
-                                  value="set-rule-operator"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="ruleId"
-                                  value={rule.id}
-                                />
-                                <select
-                                  name="groupOperator"
-                                  defaultValue={rule.when.operator}
-                                  onChange={(event) =>
-                                    event.currentTarget.form?.requestSubmit()
-                                  }
-                                >
-                                  <option value="AND">Match ALL</option>
-                                  <option value="OR">Match ANY</option>
-                                </select>
-                              </Form>
-                            </div>
-                            <div className="c3d-rule-chip-list">
-                              {rule.when.conditions.map((condition, index) => (
-                                <div
-                                  className="c3d-rule-chip"
-                                  key={`${rule.id}-condition-${index}`}
-                                >
-                                  <span>{conditionSummary(condition)}</span>
-                                  <Form method="post">
-                                    <input
-                                      type="hidden"
-                                      name="intent"
-                                      value="remove-rule-condition"
-                                    />
-                                    <input
-                                      type="hidden"
-                                      name="ruleId"
-                                      value={rule.id}
-                                    />
-                                    <input
-                                      type="hidden"
-                                      name="conditionIndex"
-                                      value={index}
-                                    />
-                                    <button
-                                      type="submit"
-                                      aria-label="Remove condition"
-                                    >
-                                      ×
-                                    </button>
-                                  </Form>
-                                </div>
-                              ))}
-                            </div>
-                            <details className="c3d-rule-inline-add">
-                              <summary>+ condition</summary>
-                              <Form method="post">
-                                <input
-                                  type="hidden"
-                                  name="intent"
-                                  value="add-rule-condition"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="ruleId"
-                                  value={rule.id}
-                                />
-                                <input
-                                  name="field"
-                                  placeholder="attributes.finish"
-                                  required
-                                />
-                                <select name="operator" defaultValue="eq">
-                                  <option value="eq">=</option>
-                                  <option value="neq">≠</option>
-                                  <option value="gt">&gt;</option>
-                                  <option value="gte">≥</option>
-                                  <option value="lt">&lt;</option>
-                                  <option value="lte">≤</option>
-                                  <option value="contains">contains</option>
-                                  <option value="truthy">truthy</option>
-                                  <option value="falsy">falsy</option>
-                                </select>
-                                <input name="value" placeholder="value" />
-                                <button type="submit">Add</button>
-                              </Form>
-                            </details>
-                          </div>
-
-                          <div className="c3d-rule-flow-arrow">→</div>
-
-                          <div className="c3d-rule-lane">
-                            <div className="c3d-rule-lane-head">
-                              <span className="c3d-rule-token is-then">
-                                THEN
-                              </span>
-                              <small>Applied by priority</small>
-                            </div>
-                            <div className="c3d-rule-chip-list">
-                              {rule.actions.map((ruleAction, index) => (
-                                <div
-                                  className="c3d-rule-chip is-action"
-                                  key={`${rule.id}-action-${index}`}
-                                >
-                                  <span>{actionSummary(ruleAction)}</span>
-                                  <Form method="post">
-                                    <input
-                                      type="hidden"
-                                      name="intent"
-                                      value="remove-rule-action"
-                                    />
-                                    <input
-                                      type="hidden"
-                                      name="ruleId"
-                                      value={rule.id}
-                                    />
-                                    <input
-                                      type="hidden"
-                                      name="actionIndex"
-                                      value={index}
-                                    />
-                                    <button
-                                      type="submit"
-                                      aria-label="Remove action"
-                                    >
-                                      ×
-                                    </button>
-                                  </Form>
-                                </div>
-                              ))}
-                            </div>
-                            <details className="c3d-rule-inline-add">
-                              <summary>+ action</summary>
-                              <Form method="post">
-                                <input
-                                  type="hidden"
-                                  name="intent"
-                                  value="add-rule-action"
-                                />
-                                <input
-                                  type="hidden"
-                                  name="ruleId"
-                                  value={rule.id}
-                                />
-                                <select
-                                  name="actionType"
-                                  defaultValue="require"
-                                >
-                                  <option value="show">show</option>
-                                  <option value="hide">hide</option>
-                                  <option value="enable">enable</option>
-                                  <option value="disable">disable</option>
-                                  <option value="require">require</option>
-                                  <option value="set_value">set value</option>
-                                  <option value="set_material">
-                                    set material
-                                  </option>
-                                  <option value="set_component">
-                                    set component
-                                  </option>
-                                  <option value="price_adjustment">
-                                    adjust price
-                                  </option>
-                                </select>
-                                <input name="target" placeholder="target" />
-                                <input
-                                  name="actionValue"
-                                  placeholder="value / ID"
-                                />
-                                <input
-                                  name="amount"
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="price"
-                                />
-                                <button type="submit">Add</button>
-                              </Form>
-                            </details>
-                          </div>
+                        <div className="c3d-rule-human-sentence">
+                          <span>In plain English</span>
+                          <strong>{friendlyRuleSentence(rule, graph)}</strong>
                         </div>
+                        <details className="c3d-rule-technical-canvas">
+                          <summary>View / edit technical logic</summary>
+                          <div className="c3d-rule-canvas">
+                            <div className="c3d-rule-lane">
+                              <div className="c3d-rule-lane-head">
+                                <span className="c3d-rule-token is-if">IF</span>
+                                <Form
+                                  method="post"
+                                  className="c3d-rule-operator-form"
+                                >
+                                  <input
+                                    type="hidden"
+                                    name="intent"
+                                    value="set-rule-operator"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="ruleId"
+                                    value={rule.id}
+                                  />
+                                  <select
+                                    name="groupOperator"
+                                    defaultValue={rule.when.operator}
+                                    onChange={(event) =>
+                                      event.currentTarget.form?.requestSubmit()
+                                    }
+                                  >
+                                    <option value="AND">Match ALL</option>
+                                    <option value="OR">Match ANY</option>
+                                  </select>
+                                </Form>
+                              </div>
+                              <div className="c3d-rule-chip-list">
+                                {rule.when.conditions.map(
+                                  (condition, index) => (
+                                    <div
+                                      className="c3d-rule-chip"
+                                      key={`${rule.id}-condition-${index}`}
+                                    >
+                                      <span>{conditionSummary(condition)}</span>
+                                      <Form method="post">
+                                        <input
+                                          type="hidden"
+                                          name="intent"
+                                          value="remove-rule-condition"
+                                        />
+                                        <input
+                                          type="hidden"
+                                          name="ruleId"
+                                          value={rule.id}
+                                        />
+                                        <input
+                                          type="hidden"
+                                          name="conditionIndex"
+                                          value={index}
+                                        />
+                                        <button
+                                          type="submit"
+                                          aria-label="Remove condition"
+                                        >
+                                          ×
+                                        </button>
+                                      </Form>
+                                    </div>
+                                  ),
+                                )}
+                              </div>
+                              <details className="c3d-rule-inline-add">
+                                <summary>+ condition</summary>
+                                <Form method="post">
+                                  <input
+                                    type="hidden"
+                                    name="intent"
+                                    value="add-rule-condition"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="ruleId"
+                                    value={rule.id}
+                                  />
+                                  <input
+                                    name="field"
+                                    placeholder="attributes.finish"
+                                    required
+                                  />
+                                  <select name="operator" defaultValue="eq">
+                                    <option value="eq">=</option>
+                                    <option value="neq">≠</option>
+                                    <option value="gt">&gt;</option>
+                                    <option value="gte">≥</option>
+                                    <option value="lt">&lt;</option>
+                                    <option value="lte">≤</option>
+                                    <option value="contains">contains</option>
+                                    <option value="truthy">truthy</option>
+                                    <option value="falsy">falsy</option>
+                                  </select>
+                                  <input name="value" placeholder="value" />
+                                  <button type="submit">Add</button>
+                                </Form>
+                              </details>
+                            </div>
+
+                            <div className="c3d-rule-flow-arrow">→</div>
+
+                            <div className="c3d-rule-lane">
+                              <div className="c3d-rule-lane-head">
+                                <span className="c3d-rule-token is-then">
+                                  THEN
+                                </span>
+                                <small>Applied by priority</small>
+                              </div>
+                              <div className="c3d-rule-chip-list">
+                                {rule.actions.map((ruleAction, index) => (
+                                  <div
+                                    className="c3d-rule-chip is-action"
+                                    key={`${rule.id}-action-${index}`}
+                                  >
+                                    <span>{actionSummary(ruleAction)}</span>
+                                    <Form method="post">
+                                      <input
+                                        type="hidden"
+                                        name="intent"
+                                        value="remove-rule-action"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="ruleId"
+                                        value={rule.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="actionIndex"
+                                        value={index}
+                                      />
+                                      <button
+                                        type="submit"
+                                        aria-label="Remove action"
+                                      >
+                                        ×
+                                      </button>
+                                    </Form>
+                                  </div>
+                                ))}
+                              </div>
+                              <details className="c3d-rule-inline-add">
+                                <summary>+ action</summary>
+                                <Form method="post">
+                                  <input
+                                    type="hidden"
+                                    name="intent"
+                                    value="add-rule-action"
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="ruleId"
+                                    value={rule.id}
+                                  />
+                                  <select
+                                    name="actionType"
+                                    defaultValue="require"
+                                  >
+                                    <option value="show">show</option>
+                                    <option value="hide">hide</option>
+                                    <option value="enable">enable</option>
+                                    <option value="disable">disable</option>
+                                    <option value="require">require</option>
+                                    <option value="set_value">set value</option>
+                                    <option value="set_material">
+                                      set material
+                                    </option>
+                                    <option value="set_component">
+                                      set component
+                                    </option>
+                                    <option value="price_adjustment">
+                                      adjust price
+                                    </option>
+                                  </select>
+                                  <input name="target" placeholder="target" />
+                                  <input
+                                    name="actionValue"
+                                    placeholder="value / ID"
+                                  />
+                                  <input
+                                    name="amount"
+                                    type="number"
+                                    step="0.01"
+                                    placeholder="price"
+                                  />
+                                  <button type="submit">Add</button>
+                                </Form>
+                              </details>
+                            </div>
+                          </div>
+                        </details>
                       </article>
                     );
                   })

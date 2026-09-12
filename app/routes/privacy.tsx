@@ -33,15 +33,21 @@ export default function Privacy() {
           intentionally collect customer names, email addresses, phone numbers,
           shipping addresses, payment details, or order histories. Storefront
           configuration selections may be attached to a cart line so Shopify can
-          preserve the selected configuration through cart and checkout.
-          Configure3D also records anonymous product-level usage events such as
-          configurator loads, first interaction, share actions, model
-          performance, and configured add-to-cart events. These events use an
-          anonymous browser-session identifier and do not include customer
-          names, emails, addresses, or payment information. Technical runtime
-          telemetry may also include coarse device class, device-pixel ratio,
-          browser-reported connection class, data-saver state, model-load time,
-          and first-render time so merchants can improve storefront performance.
+          preserve the selected configuration through cart and checkout. While a
+          shopper configures a published product, the current configuration
+          state may also be sent transiently to Configure3D to evaluate the
+          merchant’s canonical pricing and rule effects. That pricing endpoint
+          does not store the submitted configuration state. Configure3D also
+          records anonymous product-level usage events such as configurator
+          loads, first interaction, share actions, model performance, and
+          configured add-to-cart events. These events use an anonymous
+          browser-session identifier and do not include customer names, emails,
+          addresses, or payment information. Technical runtime telemetry may
+          also include coarse device class, device-pixel ratio, browser-reported
+          connection class, data-saver state, model-load time, and first-render
+          time so merchants can improve storefront performance.
+          Choice-interaction telemetry records the choice category and control
+          type, not the shopper-entered choice value or custom text.
         </p>
 
         <h2>Quote contact data</h2>

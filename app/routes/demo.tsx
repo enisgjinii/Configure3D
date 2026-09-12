@@ -45,7 +45,7 @@ export default function Demo() {
   useEffect(() => {
     if (document.querySelector("script[data-configure3d-demo-runtime]")) return;
     const script = document.createElement("script");
-    script.src = "/runtime/configure3d-runtime.v1.5.2.js";
+    script.src = "/runtime/configure3d-runtime.v1.5.3.js";
     script.async = true;
     script.dataset.configure3dDemoRuntime = "1";
     document.head.appendChild(script);
@@ -56,6 +56,42 @@ export default function Demo() {
     basePrice: 2499,
     currency: "USD",
     modelFilename: demo.file.split("/").pop(),
+    decisionLens: {
+      baselinePrice: 2499,
+      currency: "USD",
+      attributes: [
+        {
+          id: "demo-finish",
+          label: "Finish package",
+          choices: [
+            {
+              id: "standard",
+              label: "Standard",
+              priceDelta: 0,
+              priceAfter: 2499,
+              consequences: [],
+            },
+            {
+              id: "premium",
+              label: "Premium",
+              priceDelta: 180,
+              priceAfter: 2679,
+              consequences: [
+                "Shows premium trim",
+                "Changes the included production parts",
+              ],
+            },
+            {
+              id: "minimal",
+              label: "Minimal",
+              priceDelta: -90,
+              priceAfter: 2409,
+              consequences: ["Hides decorative trim"],
+            },
+          ],
+        },
+      ],
+    },
   });
 
   return (

@@ -16,6 +16,66 @@ type MeshConfig = {
   finish?: FinishPreset;
   requires?: string | null;
 };
+type StorefrontDecisionChoice = {
+  id: string;
+  label: string;
+  priceDelta: number;
+  priceAfter: number;
+  consequences: string[];
+};
+type StorefrontDecisionAttribute = {
+  id: string;
+  label: string;
+  choices: StorefrontDecisionChoice[];
+};
+type StorefrontDecisionLens = {
+  baselinePrice: number;
+  currency: string;
+  attributes: StorefrontDecisionAttribute[];
+};
+type RuntimeScalar = string | number | boolean | null;
+type CustomerChoiceConfig = {
+  id: string;
+  label: string;
+  type:
+    | "color"
+    | "material"
+    | "component"
+    | "dropdown"
+    | "buttons"
+    | "image_swatches"
+    | "text"
+    | "number"
+    | "checkbox";
+  path: string;
+  required?: boolean;
+  defaultValue?: RuntimeScalar;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  choices?: Array<{
+    id: string;
+    label: string;
+    value: RuntimeScalar;
+    thumbnailUrl?: string | null;
+  }>;
+};
+type RuntimeConfigurationState = {
+  attributes: Record<string, RuntimeScalar>;
+  components: Record<string, string | null>;
+  materials: Record<string, string | null>;
+  dimensions: Record<string, number>;
+  visibility: Record<string, boolean>;
+  quantities: Record<string, number>;
+};
+type RuntimePricingSnapshot = {
+  currency: string;
+  base: number;
+  lineBase: number;
+  extra: number;
+  total: number;
+};
 type ProductConfig = {
   schemaVersion?: number;
   productName?: string;
@@ -23,6 +83,10 @@ type ProductConfig = {
   currency?: string;
   meshes?: MeshConfig[];
   modelFilename?: string | null;
+  decisionLens?: StorefrontDecisionLens;
+  customerChoices?: CustomerChoiceConfig[];
+  componentTargets?: Record<string, string[]>;
+  componentLabels?: Record<string, string>;
   features?: {
     explode?: boolean;
     dimensions?: boolean;
@@ -115,7 +179,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.2.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.3.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -242,7 +306,7 @@ function mount(host: HTMLElement) {
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.2" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.3" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -257,7 +321,15 @@ function mount(host: HTMLElement) {
     <div class="c3d-panel">
       <div class="c3d-panel-head"><div><h3>${title}</h3><div class="c3d-muted">Interactive 3D configuration</div></div><span class="c3d-badge">LIVE 3D</span></div>
       <div class="c3d-native-variants" data-variants></div>
+      <div class="c3d-customer-choices" data-customer-choices hidden></div>
+      <div class="c3d-live-effects" data-live-effects hidden></div>
       <div class="c3d-options" data-options></div>
+      <div class="c3d-decision-lens" data-decision hidden>
+        <button class="c3d-decision-toggle" data-decision-toggle type="button" aria-expanded="false">
+          <span><strong>See what each choice changes</strong><small>Price and required parts before you choose</small></span><span class="c3d-decision-toggle-icon">+</span>
+        </button>
+        <div class="c3d-decision-body" data-decision-body hidden></div>
+      </div>
       <div class="c3d-total"><span>Configured total</span><span data-total></span></div>
       <div class="c3d-actions"><button class="c3d-button" data-add type="button">Add configuration to cart</button><button class="c3d-button secondary" data-share type="button" title="Copy shareable configuration link">↗</button></div>
       <div class="c3d-status" data-status></div>
@@ -267,7 +339,16 @@ function mount(host: HTMLElement) {
 
   const shell = host.querySelector<HTMLElement>("[data-shell]")!;
   const view = host.querySelector<HTMLElement>("[data-view]")!;
+  const customerChoicesEl = host.querySelector<HTMLElement>(
+    "[data-customer-choices]",
+  )!;
+  const liveEffectsEl = host.querySelector<HTMLElement>("[data-live-effects]")!;
   const options = host.querySelector<HTMLElement>("[data-options]")!;
+  const decisionEl = host.querySelector<HTMLElement>("[data-decision]")!;
+  const decisionToggle = host.querySelector<HTMLButtonElement>(
+    "[data-decision-toggle]",
+  )!;
+  const decisionBody = host.querySelector<HTMLElement>("[data-decision-body]")!;
   const variantsEl = host.querySelector<HTMLElement>("[data-variants]")!;
   const totalEl = host.querySelector<HTMLElement>("[data-total]")!;
   const addButton = host.querySelector<HTMLButtonElement>("[data-add]")!;
@@ -364,7 +445,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.2",
+    version: "1.5.3",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -390,6 +471,23 @@ function mount(host: HTMLElement) {
     // Storage can be unavailable in private or restricted browser contexts.
   }
   const restoreState = sharedState?.selection || savedState?.selection || null;
+  const restoredRuntimeState = sharedState?.state || savedState?.state || null;
+  const runtimeState: RuntimeConfigurationState = {
+    attributes:
+      restoredRuntimeState?.attributes &&
+      typeof restoredRuntimeState.attributes === "object"
+        ? { ...restoredRuntimeState.attributes }
+        : {},
+    components: {},
+    materials: {},
+    dimensions: {},
+    visibility: {},
+    quantities: {},
+  };
+  let canonicalPricing: RuntimePricingSnapshot | null = null;
+  let pricingRequestSerial = 0;
+  let pricingTimer = 0;
+  const ruleVisibilityOverrides = new Set<string>();
 
   function setCamera(direction: THREE.Vector3) {
     if (!bounds) return;
@@ -474,20 +572,27 @@ function mount(host: HTMLElement) {
     );
     row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  function updateTotal() {
+  function legacyPricingSnapshot(): RuntimePricingSnapshot {
     const extras = [...selected.entries()].reduce((sum, [name, state]) => {
       const rule = ruleMap.get(name);
       const available =
         !rule?.requires || Boolean(selected.get(rule.requires)?.visible);
       return sum + (state.visible && available ? state.price : 0);
     }, 0);
-    totalEl.textContent = money(basePrice + extras, currency);
-    persist();
+    return {
+      currency,
+      base: basePrice,
+      lineBase: basePrice,
+      extra: extras,
+      total: basePrice + extras,
+    };
   }
+
   function persist() {
     const payload = {
-      version: 1,
+      version: 2,
       model: modelUrl || "demo",
+      state: runtimeState,
       selection: Object.fromEntries(selected),
     };
     try {
@@ -496,6 +601,151 @@ function mount(host: HTMLElement) {
       // Storage can be unavailable in private or restricted browser contexts.
     }
   }
+
+  function updateTotal() {
+    const pricing = canonicalPricing ?? legacyPricingSnapshot();
+    totalEl.textContent = money(pricing.total, pricing.currency || currency);
+    totalEl.classList.toggle("c3d-price-confirmed", Boolean(canonicalPricing));
+    persist();
+  }
+
+  function componentMeshRefs(target: string) {
+    const mapped = config.componentTargets?.[target];
+    return mapped?.length ? mapped : [target];
+  }
+
+  function applyCanonicalEffects(effects: {
+    visible?: Record<string, boolean>;
+    enabled?: Record<string, boolean>;
+    required?: string[];
+  }) {
+    for (const meshName of ruleVisibilityOverrides) {
+      const mesh = meshMap.get(meshName);
+      const state = selected.get(meshName);
+      if (mesh && state) mesh.visible = state.visible;
+    }
+    ruleVisibilityOverrides.clear();
+    syncDependencies();
+
+    customerChoicesEl
+      .querySelectorAll<
+        HTMLInputElement | HTMLButtonElement | HTMLSelectElement
+      >("input,button,select")
+      .forEach((control) => {
+        control.disabled = false;
+      });
+
+    for (const [target, visible] of Object.entries(effects.visible ?? {})) {
+      for (const meshName of componentMeshRefs(target)) {
+        const mesh = meshMap.get(meshName);
+        if (!mesh) continue;
+        mesh.visible = visible;
+        ruleVisibilityOverrides.add(meshName);
+      }
+    }
+
+    for (const [target, enabled] of Object.entries(effects.enabled ?? {})) {
+      if (enabled) continue;
+      const selectors = [
+        `[data-attribute-id="${CSS.escape(target)}"]`,
+        `[data-attribute-path="${CSS.escape(target)}"]`,
+      ];
+      customerChoicesEl
+        .querySelectorAll<HTMLElement>(selectors.join(","))
+        .forEach((group) =>
+          group
+            .querySelectorAll<
+              HTMLInputElement | HTMLButtonElement | HTMLSelectElement
+            >("input,button,select")
+            .forEach((control) => {
+              control.disabled = true;
+            }),
+        );
+    }
+
+    const messages: string[] = [];
+    for (const target of effects.required ?? []) {
+      messages.push(`Requires ${config.componentLabels?.[target] ?? target}`);
+    }
+    for (const [target, visible] of Object.entries(effects.visible ?? {})) {
+      messages.push(
+        `${config.componentLabels?.[target] ?? target} is ${visible ? "shown" : "hidden"}`,
+      );
+    }
+    liveEffectsEl.replaceChildren();
+    if (!messages.length) {
+      liveEffectsEl.hidden = true;
+      return;
+    }
+    liveEffectsEl.hidden = false;
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = "This selection changes the product";
+    liveEffectsEl.append(titleEl);
+    [...new Set(messages)].slice(0, 6).forEach((message) => {
+      const row = document.createElement("span");
+      row.textContent = message;
+      liveEffectsEl.append(row);
+    });
+  }
+
+  async function requestRuntimeEvaluation() {
+    if (!shopDomain || !shopifyProductId) return;
+    const serial = ++pricingRequestSerial;
+    try {
+      const response = await fetch(
+        "https://configure3d.vercel.app/api/runtime-price",
+        {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=UTF-8" },
+          body: JSON.stringify({
+            shop: shopDomain,
+            productId: shopifyProductId,
+            state: runtimeState,
+          }),
+          mode: "cors",
+          credentials: "omit",
+        },
+      );
+      if (!response.ok || serial !== pricingRequestSerial) return;
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        pricing?: RuntimePricingSnapshot;
+        effects?: {
+          visible?: Record<string, boolean>;
+          enabled?: Record<string, boolean>;
+          required?: string[];
+        };
+      };
+      if (!payload.ok || !payload.pricing || serial !== pricingRequestSerial)
+        return;
+      canonicalPricing = payload.pricing;
+      applyCanonicalEffects(payload.effects ?? {});
+      updateTotal();
+    } catch {
+      // Shopify Functions still validate price authoritatively in cart.
+    }
+  }
+
+  function scheduleRuntimeEvaluation(delay = 140) {
+    pricingRequestSerial += 1;
+    canonicalPricing = null;
+    updateTotal();
+    if (!shopDomain || !shopifyProductId) return;
+    window.clearTimeout(pricingTimer);
+    pricingTimer = window.setTimeout(() => {
+      void requestRuntimeEvaluation();
+    }, delay);
+  }
+
+  function missingRequiredChoices() {
+    return (config.customerChoices ?? []).filter((choice) => {
+      if (!choice.required) return false;
+      const key = choice.path.replace(/^attributes\./, "");
+      const value = runtimeState.attributes[key];
+      return value === undefined || value === null || value === "";
+    });
+  }
+
   function setMeshColor(mesh: THREE.Mesh, color: string) {
     (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(
       (m) => {
@@ -565,6 +815,327 @@ function mount(host: HTMLElement) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
+  function customerChoiceStateKey(choice: CustomerChoiceConfig) {
+    return choice.path.replace(/^attributes\./, "");
+  }
+
+  function setCustomerChoice(
+    choice: CustomerChoiceConfig,
+    value: RuntimeScalar,
+    delay = 80,
+  ) {
+    runtimeState.attributes[customerChoiceStateKey(choice)] = value;
+    telemetry("first_interaction");
+    telemetry("customer_choice_changed", {
+      attribute: choice.label,
+      type: choice.type,
+    });
+    scheduleRuntimeEvaluation(delay);
+  }
+
+  function buildCustomerChoicesUi() {
+    customerChoicesEl.replaceChildren();
+    const choices = (config.customerChoices ?? []).filter((choice) => {
+      if (["text", "number", "checkbox"].includes(choice.type)) return true;
+      return Boolean(choice.choices?.length);
+    });
+    if (!choices.length) {
+      customerChoicesEl.hidden = true;
+      return;
+    }
+    customerChoicesEl.hidden = false;
+    const heading = document.createElement("div");
+    heading.className = "c3d-customer-choices-head";
+    const headingTitle = document.createElement("strong");
+    headingTitle.textContent = "Your choices";
+    const headingCopy = document.createElement("small");
+    headingCopy.textContent =
+      "Choose what works for you — price updates automatically.";
+    heading.append(headingTitle, headingCopy);
+    customerChoicesEl.append(heading);
+
+    choices.forEach((choice) => {
+      const key = customerChoiceStateKey(choice);
+      if (!Object.prototype.hasOwnProperty.call(runtimeState.attributes, key)) {
+        if (choice.defaultValue !== undefined) {
+          runtimeState.attributes[key] = choice.defaultValue;
+        } else if (choice.required && choice.choices?.length) {
+          runtimeState.attributes[key] = choice.choices[0].value;
+        } else if (choice.type === "checkbox") {
+          runtimeState.attributes[key] = false;
+        }
+      }
+      const currentValue = runtimeState.attributes[key];
+      const group = document.createElement("section");
+      group.className = "c3d-customer-choice";
+      group.dataset.attributeId = choice.id;
+      group.dataset.attributePath = choice.path;
+
+      const groupHead = document.createElement("div");
+      groupHead.className = "c3d-customer-choice-head";
+      const label = document.createElement("strong");
+      label.textContent = choice.label;
+      groupHead.append(label);
+      if (choice.required) {
+        const required = document.createElement("span");
+        required.textContent = "Required";
+        groupHead.append(required);
+      }
+      group.append(groupHead);
+
+      if (choice.type === "checkbox") {
+        const toggle = document.createElement("label");
+        toggle.className = "c3d-customer-toggle";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = currentValue === true;
+        const text = document.createElement("span");
+        text.textContent = input.checked ? "Yes" : "No";
+        input.onchange = () => {
+          text.textContent = input.checked ? "Yes" : "No";
+          setCustomerChoice(choice, input.checked);
+        };
+        toggle.append(input, text);
+        group.append(toggle);
+      } else if (choice.type === "text") {
+        const input = document.createElement("input");
+        input.className = "c3d-customer-input";
+        input.type = "text";
+        input.maxLength = 500;
+        input.placeholder = `Enter ${choice.label.toLowerCase()}`;
+        input.value = typeof currentValue === "string" ? currentValue : "";
+        input.oninput = () => setCustomerChoice(choice, input.value, 280);
+        group.append(input);
+      } else if (choice.type === "number") {
+        const wrap = document.createElement("div");
+        wrap.className = "c3d-customer-number";
+        const input = document.createElement("input");
+        input.className = "c3d-customer-input";
+        input.type = "number";
+        if (choice.min !== undefined) input.min = String(choice.min);
+        if (choice.max !== undefined) input.max = String(choice.max);
+        if (choice.step !== undefined) input.step = String(choice.step);
+        if (typeof currentValue === "number")
+          input.value = String(currentValue);
+        input.oninput = () => {
+          if (input.value === "") {
+            delete runtimeState.attributes[key];
+            scheduleRuntimeEvaluation(180);
+            return;
+          }
+          const value = Number(input.value);
+          if (Number.isFinite(value)) setCustomerChoice(choice, value, 180);
+        };
+        wrap.append(input);
+        if (choice.unit) {
+          const unit = document.createElement("span");
+          unit.textContent = choice.unit;
+          wrap.append(unit);
+        }
+        group.append(wrap);
+      } else if (
+        choice.type === "dropdown" ||
+        (choice.choices?.length ?? 0) > 8
+      ) {
+        const select = document.createElement("select");
+        select.className = "c3d-customer-select";
+        if (!choice.required && currentValue === undefined) {
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = "Choose…";
+          select.append(placeholder);
+        }
+        (choice.choices ?? []).forEach((item) => {
+          const option = document.createElement("option");
+          option.value = String(item.value ?? "");
+          option.textContent = item.label;
+          option.selected = String(item.value) === String(currentValue);
+          select.append(option);
+        });
+        select.onchange = () => {
+          const item = choice.choices?.find(
+            (candidate) => String(candidate.value ?? "") === select.value,
+          );
+          if (item) setCustomerChoice(choice, item.value);
+        };
+        group.append(select);
+      } else {
+        const buttons = document.createElement("div");
+        buttons.className = "c3d-customer-choice-buttons";
+        (choice.choices ?? []).forEach((item) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.classList.toggle(
+            "active",
+            String(item.value) === String(currentValue),
+          );
+          button.textContent = item.label;
+          button.onclick = () => {
+            buttons
+              .querySelectorAll("button")
+              .forEach((candidate) =>
+                candidate.classList.toggle("active", candidate === button),
+              );
+            setCustomerChoice(choice, item.value);
+          };
+          buttons.append(button);
+        });
+        group.append(buttons);
+      }
+      customerChoicesEl.append(group);
+    });
+    persist();
+  }
+
+  function renderDecisionChoice(
+    attribute: StorefrontDecisionAttribute,
+    choice: StorefrontDecisionChoice,
+    preview: HTMLElement,
+    buttons: HTMLElement,
+  ) {
+    preview.replaceChildren();
+    buttons
+      .querySelectorAll<HTMLButtonElement>("button")
+      .forEach((button) =>
+        button.classList.toggle(
+          "active",
+          button.dataset.choiceId === choice.id,
+        ),
+      );
+
+    const head = document.createElement("div");
+    head.className = "c3d-decision-preview-head";
+    const copy = document.createElement("span");
+    const kicker = document.createElement("small");
+    kicker.textContent = `If you choose ${choice.label}`;
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = attribute.label;
+    copy.append(kicker, titleEl);
+
+    const price = document.createElement("span");
+    price.className = `c3d-decision-price${
+      choice.priceDelta > 0 ? " is-up" : choice.priceDelta < 0 ? " is-down" : ""
+    }`;
+    price.textContent =
+      choice.priceDelta === 0
+        ? "Price stays the same"
+        : choice.priceDelta > 0
+          ? `Adds ${money(choice.priceDelta, config.decisionLens?.currency || currency)}`
+          : `Saves ${money(Math.abs(choice.priceDelta), config.decisionLens?.currency || currency)}`;
+    head.append(copy, price);
+    preview.append(head);
+
+    const result = document.createElement("div");
+    result.className = "c3d-decision-result";
+    const resultLabel = document.createElement("span");
+    resultLabel.textContent = "Resulting price";
+    const resultValue = document.createElement("strong");
+    resultValue.textContent = money(
+      choice.priceAfter,
+      config.decisionLens?.currency || currency,
+    );
+    result.append(resultLabel, resultValue);
+    preview.append(result);
+
+    const consequences = document.createElement("div");
+    consequences.className = "c3d-decision-consequences";
+    if (choice.consequences.length) {
+      choice.consequences.forEach((item) => {
+        const row = document.createElement("span");
+        row.textContent = item;
+        consequences.append(row);
+      });
+    } else {
+      const row = document.createElement("span");
+      row.textContent = "No extra parts or visibility changes.";
+      consequences.append(row);
+    }
+    preview.append(consequences);
+
+    const note = document.createElement("small");
+    note.className = "c3d-decision-note";
+    note.textContent =
+      "Calculated from this product’s rules before you make the choice.";
+    preview.append(note);
+    telemetry("first_interaction");
+    telemetry("decision_lens_choice_previewed", {
+      attribute: attribute.label,
+      priceDirection:
+        choice.priceDelta > 0 ? "up" : choice.priceDelta < 0 ? "down" : "same",
+      consequenceCount: choice.consequences.length,
+    });
+  }
+
+  function buildDecisionLensUi() {
+    const lens = config.decisionLens;
+    const attributes = lens?.attributes?.filter(
+      (attribute) => attribute.choices?.length,
+    );
+    if (!lens || !attributes?.length) {
+      decisionEl.hidden = true;
+      return;
+    }
+
+    decisionEl.hidden = false;
+    decisionBody.replaceChildren();
+    attributes.forEach((attribute) => {
+      const group = document.createElement("section");
+      group.className = "c3d-decision-group";
+
+      const groupHead = document.createElement("div");
+      groupHead.className = "c3d-decision-group-head";
+      const label = document.createElement("strong");
+      label.textContent = attribute.label;
+      const helper = document.createElement("small");
+      helper.textContent = "Preview the impact before choosing";
+      groupHead.append(label, helper);
+
+      const choiceButtons = document.createElement("div");
+      choiceButtons.className = "c3d-decision-choice-buttons";
+      const preview = document.createElement("div");
+      preview.className = "c3d-decision-preview";
+      const empty = document.createElement("span");
+      empty.className = "c3d-decision-empty";
+      empty.textContent = "Tap a choice to see what changes.";
+      preview.append(empty);
+
+      attribute.choices.forEach((choice) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.choiceId = choice.id;
+        const choiceLabel = document.createElement("span");
+        choiceLabel.textContent = choice.label;
+        const delta = document.createElement("small");
+        delta.textContent =
+          choice.priceDelta === 0
+            ? "No price change"
+            : `${choice.priceDelta > 0 ? "+" : "−"}${money(
+                Math.abs(choice.priceDelta),
+                lens.currency,
+              )}`;
+        button.append(choiceLabel, delta);
+        button.onclick = () =>
+          renderDecisionChoice(attribute, choice, preview, choiceButtons);
+        choiceButtons.append(button);
+      });
+
+      group.append(groupHead, choiceButtons, preview);
+      decisionBody.append(group);
+    });
+
+    decisionToggle.onclick = () => {
+      const open = decisionBody.hidden;
+      decisionBody.hidden = !open;
+      decisionToggle.setAttribute("aria-expanded", String(open));
+      decisionToggle.classList.toggle("active", open);
+      const icon = decisionToggle.querySelector<HTMLElement>(
+        ".c3d-decision-toggle-icon",
+      );
+      if (icon) icon.textContent = open ? "−" : "+";
+      if (open) telemetry("decision_lens_opened");
+    };
+  }
+
   function buildOptions() {
     options.innerHTML = "";
     selected.clear();
@@ -593,6 +1164,8 @@ function mount(host: HTMLElement) {
         requires: rule.requires ?? null,
       };
       selected.set(rule.name, state);
+      runtimeState.visibility[rule.name] = state.visible;
+      runtimeState.materials[rule.name] = state.finish;
       if (mesh) {
         mesh.visible = state.visible;
         if (state.color) setMeshColor(mesh, state.color);
@@ -670,8 +1243,9 @@ function mount(host: HTMLElement) {
       finish.value = state.finish;
       finish.addEventListener("change", () => {
         state.finish = finish.value as FinishPreset;
+        runtimeState.materials[rule.name] = state.finish;
         if (mesh) applyFinish(mesh, state.finish);
-        persist();
+        scheduleRuntimeEvaluation();
       });
       controlsRow.append(finish);
       const price = document.createElement("span");
@@ -689,20 +1263,20 @@ function mount(host: HTMLElement) {
       }
       check.addEventListener("change", () => {
         state.visible = check.checked;
-        if (mesh) mesh.visible = state.visible;
         syncDependencies();
-        updateTotal();
+        scheduleRuntimeEvaluation();
       });
       options.appendChild(row);
     });
     syncDependencies();
-    updateTotal();
+    scheduleRuntimeEvaluation(0);
   }
   function syncDependencies() {
     ruleMap.forEach((rule, name) => {
-      if (!rule.requires) return;
-      const available = Boolean(selected.get(rule.requires)?.visible);
       const state = selected.get(name);
+      if (!state) return;
+      const available =
+        !rule.requires || Boolean(selected.get(rule.requires)?.visible);
       const mesh = meshMap.get(name);
       const row = options.querySelector<HTMLElement>(
         `[data-mesh="${CSS.escape(name)}"]`,
@@ -711,11 +1285,14 @@ function mount(host: HTMLElement) {
         'input[type="checkbox"]',
       );
       row?.classList.toggle("locked", !available);
-      if (checkbox) checkbox.disabled = !available;
-      if (!available && state?.visible) {
-        state.visible = false;
-        if (checkbox) checkbox.checked = false;
-        if (mesh) mesh.visible = false;
+      if (checkbox) {
+        checkbox.disabled = !available;
+        checkbox.checked = state.visible;
+      }
+      const effectiveVisible = state.visible && available;
+      runtimeState.visibility[name] = effectiveVisible;
+      if (mesh && !ruleVisibilityOverrides.has(name)) {
+        mesh.visible = effectiveVisible;
       }
     });
   }
@@ -766,6 +1343,9 @@ function mount(host: HTMLElement) {
     animationPlaying = true;
     animationToggle.textContent = "Pause";
   }
+
+  buildCustomerChoicesUi();
+  buildDecisionLensUi();
 
   if (modelUrl) {
     const modelLoadStartedAt = performance.now();
@@ -973,7 +1553,11 @@ function mount(host: HTMLElement) {
   });
 
   shareButton.onclick = async () => {
-    const payload = { version: 1, selection: Object.fromEntries(selected) };
+    const payload = {
+      version: 2,
+      state: runtimeState,
+      selection: Object.fromEntries(selected),
+    };
     const url = new URL(location.href);
     url.searchParams.set("c3d", safeBase64Encode(payload));
     try {
@@ -999,6 +1583,16 @@ function mount(host: HTMLElement) {
   };
 
   addButton.addEventListener("click", async () => {
+    const missing = missingRequiredChoices();
+    if (missing.length) {
+      status.classList.add("c3d-error");
+      status.textContent = `Choose ${missing.map((choice) => choice.label).join(", ")} before adding to cart.`;
+      const first = customerChoicesEl.querySelector<HTMLElement>(
+        `[data-attribute-id="${CSS.escape(missing[0].id)}"]`,
+      );
+      first?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (!variantId) {
       status.textContent = "No Shopify variant is available.";
       status.classList.add("c3d-error");
@@ -1007,15 +1601,12 @@ function mount(host: HTMLElement) {
     addButton.disabled = true;
     status.classList.remove("c3d-error");
     status.textContent = "Adding configuration…";
-    const extra = [...selected.entries()].reduce((sum, [name, state]) => {
-      const rule = ruleMap.get(name);
-      const available =
-        !rule?.requires || Boolean(selected.get(rule.requires)?.visible);
-      return sum + (state.visible && available ? state.price : 0);
-    }, 0);
+    await requestRuntimeEvaluation();
+    const pricing = canonicalPricing ?? legacyPricingSnapshot();
     const payload = {
-      version: 3,
+      version: 4,
       model: modelUrl || "demo",
+      state: runtimeState,
       selection: Object.fromEntries(selected),
     };
     try {
@@ -1032,9 +1623,9 @@ function mount(host: HTMLElement) {
               quantity: 1,
               properties: {
                 _Configure3D: JSON.stringify(payload),
-                _Configure3DBase: basePrice.toFixed(2),
-                _Configure3DExtra: extra.toFixed(2),
-                _Configure3DTotal: (basePrice + extra).toFixed(2),
+                _Configure3DBase: pricing.lineBase.toFixed(2),
+                _Configure3DExtra: pricing.extra.toFixed(2),
+                _Configure3DTotal: pricing.total.toFixed(2),
               },
             },
           ],
@@ -1042,7 +1633,10 @@ function mount(host: HTMLElement) {
       });
       if (!response.ok) throw new Error("Cart request failed");
       status.textContent = "Configuration added to cart.";
-      telemetry("add_to_cart", { total: basePrice + extra, currency });
+      telemetry("add_to_cart", {
+        total: pricing.total,
+        currency: pricing.currency || currency,
+      });
     } catch {
       status.textContent = "Could not add this configuration to cart.";
       status.classList.add("c3d-error");

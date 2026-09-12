@@ -169,6 +169,45 @@ describe("Configure3D core", () => {
     expect(result.total).toBe(2275);
   });
 
+  test("commerce snapshot represents discounts without a negative fee line", () => {
+    const discounted: ProductGraph = structuredClone(graph);
+    discounted.rules = [
+      {
+        id: "discount",
+        name: "Discount",
+        enabled: true,
+        priority: 0,
+        when: {
+          kind: "group",
+          operator: "AND",
+          conditions: [
+            {
+              kind: "condition",
+              field: "attributes.promo",
+              operator: "eq",
+              value: true,
+            },
+          ],
+        },
+        actions: [{ type: "price_adjustment", amount: -150 }],
+      },
+    ];
+    discounted.pricing = {
+      currency: "EUR",
+      base: { type: "literal", value: 1000 },
+      rules: [],
+    };
+    const snapshot = compileCommerceSnapshot(discounted);
+    const result = evaluateCommerceSnapshot(snapshot, {
+      ...state,
+      attributes: { promo: true },
+    });
+    expect(result.base).toBe(1000);
+    expect(result.lineBase).toBe(850);
+    expect(result.extra).toBe(0);
+    expect(result.total).toBe(850);
+  });
+
   test("QA produces actionable model warnings", () => {
     const heavy: ProductGraph = structuredClone(graph);
     heavy.model.report = {
@@ -319,5 +358,69 @@ describe("rule diagnostics", () => {
     expect(
       report.diagnostics.some((item) => item.title === "Conflicting actions"),
     ).toBe(true);
+  });
+});
+
+describe("deterministic setup assistance", () => {
+  test("suggests model-backed parts and finish slots without mutating the graph", async () => {
+    const {
+      buildSetupSuggestions,
+      getModelPartCandidates,
+      getMaterialSlotCandidates,
+    } = await import("./setup-assistance");
+    const candidateGraph = structuredClone(graph);
+    candidateGraph.components = [];
+    candidateGraph.materialSlots = [];
+    candidateGraph.attributes = [];
+    candidateGraph.pricing.base = { type: "literal", value: 0 };
+    candidateGraph.model.report = {
+      meshes: 2,
+      materials: 1,
+      triangles: 1200,
+      animations: 0,
+      meshDetails: [
+        {
+          name: "center_support",
+          vertices: 100,
+          triangles: 200,
+          materialNames: ["powder_black"],
+          hasUv: true,
+          visible: true,
+        },
+        {
+          name: "roof_panel",
+          vertices: 400,
+          triangles: 1000,
+          materialNames: ["powder_black"],
+          hasUv: true,
+          visible: true,
+        },
+      ],
+      materialDetails: [
+        {
+          name: "powder_black",
+          meshRefs: ["center_support", "roof_panel"],
+        },
+      ],
+    };
+    const before = JSON.stringify(candidateGraph);
+    expect(getModelPartCandidates(candidateGraph)).toHaveLength(2);
+    expect(getMaterialSlotCandidates(candidateGraph)).toHaveLength(1);
+    const suggestions = buildSetupSuggestions(candidateGraph);
+    expect(
+      suggestions.some((item) => item.kind === "create_parts_from_model"),
+    ).toBe(true);
+    expect(
+      suggestions.some(
+        (item) => item.kind === "create_finish_slots_from_model",
+      ),
+    ).toBe(true);
+    expect(
+      suggestions.some((item) => item.kind === "add_customer_choices"),
+    ).toBe(true);
+    expect(suggestions.some((item) => item.kind === "set_base_price")).toBe(
+      true,
+    );
+    expect(JSON.stringify(candidateGraph)).toBe(before);
   });
 });

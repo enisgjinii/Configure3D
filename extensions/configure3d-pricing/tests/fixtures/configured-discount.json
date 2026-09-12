@@ -1,0 +1,84 @@
+{
+  "payload": {
+    "export": "cart-transform-run",
+    "target": "cart.transform.run",
+    "input": {
+      "presentmentCurrencyRate": "1.0",
+      "cart": {
+        "lines": [
+          {
+            "id": "gid://shopify/CartLine/discount",
+            "quantity": 1,
+            "configure3dMarker": {
+              "value": "{\"version\":4,\"state\":{\"attributes\":{\"promo\":true},\"components\":{},\"materials\":{},\"dimensions\":{},\"visibility\":{},\"quantities\":{}}}"
+            },
+            "configure3dBase": { "value": "9999.00" },
+            "configure3dExtra": { "value": "9999.00" },
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "id": "gid://shopify/ProductVariant/100",
+              "title": "Default Title",
+              "product": {
+                "commerceSnapshot": {
+                  "jsonValue": {
+                    "schemaVersion": 1,
+                    "currency": "EUR",
+                    "base": { "type": "literal", "value": 1000 },
+                    "pricingRules": [],
+                    "rulePriceAdjustments": [
+                      {
+                        "id": "promo:0",
+                        "name": "Promotion",
+                        "when": {
+                          "kind": "group",
+                          "operator": "AND",
+                          "conditions": [
+                            {
+                              "kind": "condition",
+                              "field": "attributes.promo",
+                              "operator": "eq",
+                              "value": true
+                            }
+                          ]
+                        },
+                        "amount": -150
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "cartTransform": {
+        "configuration": {
+          "jsonValue": {
+            "feeVariantId": "gid://shopify/ProductVariant/200"
+          }
+        }
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "lineExpand": {
+            "cartLineId": "gid://shopify/CartLine/discount",
+            "title": "Default Title",
+            "expandedCartItems": [
+              {
+                "merchandiseId": "gid://shopify/ProductVariant/100",
+                "quantity": 1,
+                "price": {
+                  "adjustment": {
+                    "fixedPricePerUnit": { "amount": "850.00" }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

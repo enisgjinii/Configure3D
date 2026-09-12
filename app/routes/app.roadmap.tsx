@@ -44,7 +44,7 @@ const COLUMNS: Array<{
       {
         title: "Guided product setup",
         description:
-          "Product-level seven-step setup guide with live readiness, next recommended action, rule integrity, QA, and publish-state gates.",
+          "Merchant-first setup with business-goal shortcuts, plain-language Customer Choices, Easy Rules, hidden advanced IDs/paths, live readiness, QA, and publish gates.",
         impact: "High",
         effort: "Medium",
         tag: "Onboarding",
@@ -79,18 +79,20 @@ const COLUMNS: Array<{
       {
         title: "Storefront Decision Lens",
         description:
-          "Expose deterministic pre-click consequences to shoppers: price delta, compatibility, requirements, and production implications before they choose an option.",
+          "Beta pre-click shopper guidance generated from the canonical Product Graph: price delta, resulting total, required parts, and visibility consequences without a second browser pricing engine.",
         impact: "High",
         effort: "Medium",
         tag: "Decision AI",
+        status: "Beta",
       },
       {
-        title: "AI setup copilot",
+        title: "Setup Copilot",
         description:
-          "Suggest components, material slots, rules, option labels, and optimization tasks from deterministic model analysis. Suggestions stay review-only.",
+          "Beta evidence-based assistant that finds unmapped model parts, detected finish slots, missing customer choices, pricing gaps, rule issues, and model risks. Safe mappings are review-and-apply; nothing changes silently.",
         impact: "High",
         effort: "High",
-        tag: "AI",
+        tag: "Copilot",
+        status: "Beta",
       },
       {
         title: "2D personalization canvas",
@@ -222,9 +224,9 @@ export default function RoadmapPage() {
               3 capabilities live
             </span>
             <span className="c3d-resource-pill is-info">
-              2 capabilities in beta
+              4 capabilities in beta
             </span>
-            <span className="c3d-resource-pill">11 planned next</span>
+            <span className="c3d-resource-pill">9 planned next</span>
           </div>
         </header>
 
@@ -286,12 +288,12 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Harden the beta workflows, then bring Decision Lens to shoppers"
-          description="Visual Rules, Guided Setup, and Analytics Explorer are live. Validate optimizer derivatives and Quote v2 on real merchant data next, then expose deterministic pre-click consequences in the storefront."
-          href="/app/models"
-          action="Review optimizer"
-          secondaryHref="/app/quotes"
-          secondaryAction="Review Quote v2"
+          title="Harden merchant-first Beta flows, then expand personalization"
+          description="Storefront Decision Lens and Setup Copilot now sit beside Optimizer and Quote v2 in Beta. The next expansion should keep the same non-technical-first rule: 2D personalization with safe zones, uploads, layers, and production-ready output — advanced controls only when needed."
+          href="/demo"
+          action="Preview Decision Lens"
+          secondaryHref="/app/roadmap"
+          secondaryAction="Review next milestones"
         />
       </div>
     </s-page>

@@ -73,7 +73,7 @@ function authoritativePrice(
     if (!Number.isFinite(result.base) || !Number.isFinite(result.extra))
       return null;
     return {
-      base: Math.max(0, result.base),
+      base: Math.max(0, result.lineBase ?? result.base),
       extra: Math.max(0, result.extra),
     };
   } catch {
