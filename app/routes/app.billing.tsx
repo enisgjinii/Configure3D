@@ -24,13 +24,56 @@ function validPlan(value: string): value is PlanKey {
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const startedAt = performance.now();
   const { billing, session } = await authenticate.admin(request);
+  console.info("[billing-loader] authenticated", {
+    shop: session.shop,
+    ms: Math.round(performance.now() - startedAt),
+  });
+
   await requireTeamPermission(session, "billing:manage");
+  console.info("[billing-loader] permission-ok", {
+    shop: session.shop,
+    ms: Math.round(performance.now() - startedAt),
+  });
+
+  const statePromise = getBillingState({ billing, shop: session.shop }).then(
+    (state) => {
+      console.info("[billing-loader] state-ok", {
+        shop: session.shop,
+        ms: Math.round(performance.now() - startedAt),
+        developmentAccessAvailable: state.developmentAccessAvailable,
+      });
+      return state;
+    },
+  );
+  const usagePromise = prisma.configuratorProduct
+    .count({ where: { shop: session.shop } })
+    .then((value) => {
+      console.info("[billing-loader] product-usage-ok", {
+        shop: session.shop,
+        ms: Math.round(performance.now() - startedAt),
+      });
+      return value;
+    });
+  const savedUsagePromise = prisma.savedConfiguration
+    .count({ where: { shop: session.shop } })
+    .then((value) => {
+      console.info("[billing-loader] saved-usage-ok", {
+        shop: session.shop,
+        ms: Math.round(performance.now() - startedAt),
+      });
+      return value;
+    });
   const [state, usage, savedConfigurationUsage] = await Promise.all([
-    getBillingState({ billing, shop: session.shop }),
-    prisma.configuratorProduct.count({ where: { shop: session.shop } }),
-    prisma.savedConfiguration.count({ where: { shop: session.shop } }),
+    statePromise,
+    usagePromise,
+    savedUsagePromise,
   ]);
+  console.info("[billing-loader] complete", {
+    shop: session.shop,
+    ms: Math.round(performance.now() - startedAt),
+  });
   return {
     active: state.active,
     planKey: state.planKey,
