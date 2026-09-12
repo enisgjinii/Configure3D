@@ -14,6 +14,9 @@ export const TEAM_PERMISSIONS = [
   "publish",
   "production",
   "quotes",
+  "approval:request",
+  "pricing:approve",
+  "publish:approve",
   "team:manage",
   "developers:manage",
   "billing:manage",
@@ -24,8 +27,14 @@ export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<TeamRole, ReadonlySet<TeamPermission>> = {
   OWNER: new Set(TEAM_PERMISSIONS),
-  DESIGNER: new Set(["view", "design"]),
-  PRICING: new Set(["view", "pricing", "quotes"]),
+  DESIGNER: new Set(["view", "design", "approval:request"]),
+  PRICING: new Set([
+    "view",
+    "pricing",
+    "quotes",
+    "approval:request",
+    "pricing:approve",
+  ]),
   PRODUCTION: new Set(["view", "production"]),
   VIEWER: new Set(["view"]),
 };
@@ -37,16 +46,17 @@ export const TEAM_ROLE_COPY: Record<
   OWNER: {
     label: "Owner",
     description:
-      "Full access, publishing, billing, team roles, and developer integrations.",
+      "Full access, publish approvals, billing, team roles, and developer integrations.",
   },
   DESIGNER: {
     label: "Designer",
     description:
-      "Models, parts, finishes, customer choices, personalization, and storefront experience.",
+      "Models, parts, finishes, customer choices, personalization, storefront experience, and review requests.",
   },
   PRICING: {
     label: "Pricing",
-    description: "Pricing, rules, commerce logic, and quote workflows.",
+    description:
+      "Pricing, rules, commerce logic, quote workflows, and pricing approvals.",
   },
   PRODUCTION: {
     label: "Production",

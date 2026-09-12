@@ -1,4 +1,9 @@
 import { randomBytes } from "node:crypto";
+import {
+  assertPublishApprovalStateInTransaction,
+  consumeApprovedApprovals,
+  markApprovalsStaleForDraft,
+} from "../../saas/approval.server";
 import type { Prisma } from "@prisma/client";
 import prisma from "../../db.server";
 import {
@@ -178,6 +183,10 @@ export async function saveDraftGraph(input: {
         },
       });
     }
+    await markApprovalsStaleForDraft(tx, {
+      versionId: draft.id,
+      graph: parsed,
+    });
     return { draft, qa };
   });
 }
@@ -202,6 +211,13 @@ export async function publishDraft(input: {
     const qa = runQa(graph);
     if (!qa.valid)
       return { ok: false as const, qa, production: null, nextDraft: draft };
+
+    await assertPublishApprovalStateInTransaction(tx, {
+      shop: input.shop,
+      productId: product.id,
+      versionId: draft.id,
+      graph,
+    });
 
     await tx.merchantBackup.create({
       data: {
@@ -251,6 +267,7 @@ export async function publishDraft(input: {
       where: { id: product.id },
       data: { activeVersionId: production.id },
     });
+    await consumeApprovedApprovals(tx, draft.id);
     await tx.auditLog.create({
       data: {
         shop: input.shop,

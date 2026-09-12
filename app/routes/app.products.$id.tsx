@@ -27,6 +27,7 @@ import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
 import { uploadImageToShopify } from "../saas/shopify-file.server";
 import { dispatchDeveloperWebhook } from "../saas/developer-platform.server";
+import { assertPublishApprovalState } from "../saas/approval.server";
 import { ensureTeamMember, requireTeamPermission } from "../saas/team.server";
 import {
   roleHasPermission,
@@ -363,6 +364,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
         canPrice: roleHasPermission(teamMember.role, "pricing"),
         canPublish: roleHasPermission(teamMember.role, "publish"),
         canProduction: roleHasPermission(teamMember.role, "production"),
+        canRequestApproval: roleHasPermission(
+          teamMember.role,
+          "approval:request",
+        ),
       },
       graph,
       qa,
@@ -1209,6 +1214,12 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
           { ok: false, error: "Fix QA errors before publishing.", qa },
           { status: 422 },
         );
+      await assertPublishApprovalState({
+        shop: session.shop,
+        productId: id,
+        versionId: workspace.draft.id,
+        graph,
+      });
       await writeShopifyProductionMetafields(
         admin,
         workspace.product.shopifyProductId,
@@ -1698,6 +1709,15 @@ export default function ProductWorkspace() {
       >
         Preview runtime
       </s-button>
+      {data.team.canRequestApproval && (
+        <s-button
+          slot="secondary-actions"
+          href={`/app/approvals?productId=${data.product.id}`}
+          variant="tertiary"
+        >
+          Request review
+        </s-button>
+      )}
 
       {data.team.canPublish && (
         <s-modal id="publish-confirm" heading="Publish configurator">

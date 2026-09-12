@@ -20,6 +20,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     developerWebhooks,
     developerWebhookDeliveries,
     teamMembers,
+    approvalRequests,
   ] = await Promise.all([
     prisma.merchantAccount.findUnique({ where: { shop } }),
     prisma.configuratorProduct.findMany({
@@ -104,6 +105,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         updatedAt: true,
       },
     }),
+    prisma.approvalRequest.findMany({
+      where: { shop },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
+    }),
   ]);
   return new Response(
     JSON.stringify(
@@ -123,6 +129,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         developerWebhooks,
         developerWebhookDeliveries,
         teamMembers,
+        approvalRequests,
       },
       null,
       2,

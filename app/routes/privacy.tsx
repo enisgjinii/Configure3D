@@ -71,6 +71,15 @@ export default function Privacy() {
           does not expose the customer email or internal sales notes.
         </p>
 
+        <h2>Approval workflow</h2>
+        <p>
+          When a merchant uses pricing or publish review, Configure3D stores the
+          product/draft identifiers, approval type and status, a one-way Product
+          Graph fingerprint, requester/reviewer labels, optional review notes,
+          and decision timestamps. The fingerprint is used to invalidate an
+          approval automatically when the underlying draft changes.
+        </p>
+
         <h2>Team permissions</h2>
         <p>
           Configure3D can use Shopify online staff-session identity to assign

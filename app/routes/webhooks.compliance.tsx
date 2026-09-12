@@ -50,6 +50,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         db.savedConfiguration.deleteMany({ where: { shop } }),
         db.auditLog.deleteMany({ where: { shop } }),
         db.materialPreset.deleteMany({ where: { shop } }),
+        db.approvalRequest.deleteMany({ where: { shop } }),
         db.configuratorProduct.deleteMany({ where: { shop } }),
         db.teamMember.deleteMany({ where: { shop } }),
         db.merchantAccount.deleteMany({ where: { shop } }),

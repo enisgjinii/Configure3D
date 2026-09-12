@@ -141,7 +141,7 @@ const COLUMNS: Array<{
       {
         title: "Teams & permissions",
         description:
-          "Beta Shopify-staff RBAC with Owner, Designer, Pricing, Production, and Viewer roles enforced server-side across publishing, pricing, design, production, billing, exports, and developer integrations.",
+          "Beta Shopify-staff RBAC plus fingerprint-bound pricing and publish approval workflows. Owner, Designer, Pricing, Production, and Viewer roles are enforced server-side across critical actions.",
         impact: "High",
         effort: "High",
         tag: "Enterprise",
@@ -293,7 +293,7 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Harden the Beta platform on real merchant integrations"
+          title="Validate approval flows and enterprise operations on real teams"
           description="Templates and the Developer Platform now sit beside Personalization, AR, Decision Lens, Setup Copilot, Optimizer, and Quote v2. The next work is real merchant validation, delivery reliability, then team permissions and multi-store libraries."
           href="/demo"
           action="Preview storefront"

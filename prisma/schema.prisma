@@ -284,3 +284,27 @@ model TeamMember {
   @@index([shop, role])
   @@index([shop, lastSeenAt])
 }
+
+model ApprovalRequest {
+  id                     String    @id @default(cuid())
+  shop                   String
+  configuratorProductId  String
+  configurationVersionId String
+  kind                   String
+  status                 String    @default("PENDING")
+  graphHash              String
+  requestedByMemberId    String?
+  requestedByLabel       String?
+  requestNote            String?
+  requestedAt            DateTime  @default(now())
+  resolvedByMemberId     String?
+  resolvedByLabel        String?
+  resolutionNote         String?
+  resolvedAt             DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([shop, status, createdAt])
+  @@index([configuratorProductId, configurationVersionId, kind, createdAt])
+  @@index([configurationVersionId, status])
+}
