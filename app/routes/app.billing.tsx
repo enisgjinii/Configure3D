@@ -1,5 +1,11 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Form, redirect, useActionData, useLoaderData } from "react-router";
+import {
+  data,
+  Form,
+  redirect,
+  useActionData,
+  useLoaderData,
+} from "react-router";
 import { authenticate } from "../shopify.server";
 import { requireTeamPermission } from "../saas/team.server";
 import prisma from "../db.server";
@@ -23,77 +29,140 @@ function validPlan(value: string): value is PlanKey {
   return PLAN_KEYS.includes(value as PlanKey);
 }
 
+async function withRouteTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const startedAt = performance.now();
-  const { billing, session } = await authenticate.admin(request);
-  console.info("[billing-loader] authenticated", {
-    shop: session.shop,
-    ms: Math.round(performance.now() - startedAt),
-  });
+  let authenticated: Awaited<ReturnType<typeof authenticate.admin>>;
+  try {
+    authenticated = await withRouteTimeout(
+      authenticate.admin(request),
+      8_000,
+      "Shopify admin authentication",
+    );
+  } catch (caught) {
+    console.error("[billing-loader] authentication failed", caught);
+    throw new Response(
+      "Configure3D could not verify this Shopify admin session. Reload the app and try again.",
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 
-  await requireTeamPermission(session, "billing:manage");
-  console.info("[billing-loader] permission-ok", {
-    shop: session.shop,
-    ms: Math.round(performance.now() - startedAt),
-  });
+  const { billing, session } = authenticated;
+  const authMs = performance.now() - startedAt;
+  try {
+    await withRouteTimeout(
+      requireTeamPermission(session, "billing:manage"),
+      6_000,
+      "Billing permission check",
+    );
+  } catch (caught) {
+    if (caught instanceof Response) throw caught;
+    console.error("[billing-loader] permission check failed", caught);
+    throw new Response(
+      "Configure3D could not verify billing permissions. Reload the app and try again.",
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const permissionMs = performance.now() - startedAt - authMs;
 
-  const statePromise = getBillingState({ billing, shop: session.shop }).then(
-    (state) => {
-      console.info("[billing-loader] state-ok", {
-        shop: session.shop,
-        ms: Math.round(performance.now() - startedAt),
-        developmentAccessAvailable: state.developmentAccessAvailable,
-      });
-      return state;
-    },
-  );
-  const usagePromise = prisma.configuratorProduct
-    .count({ where: { shop: session.shop } })
-    .then((value) => {
-      console.info("[billing-loader] product-usage-ok", {
-        shop: session.shop,
-        ms: Math.round(performance.now() - startedAt),
-      });
-      return value;
-    });
-  const savedUsagePromise = prisma.savedConfiguration
-    .count({ where: { shop: session.shop } })
-    .then((value) => {
-      console.info("[billing-loader] saved-usage-ok", {
-        shop: session.shop,
-        ms: Math.round(performance.now() - startedAt),
-      });
-      return value;
-    });
-  const [state, usage, savedConfigurationUsage] = await Promise.all([
-    statePromise,
-    usagePromise,
-    savedUsagePromise,
-  ]);
+  let state: Awaited<ReturnType<typeof getBillingState>>;
+  let usage = 0;
+  let savedConfigurationUsage = 0;
+  let dataError: string | null = null;
+  const dataStartedAt = performance.now();
+  try {
+    [state, usage, savedConfigurationUsage] = await withRouteTimeout(
+      Promise.all([
+        getBillingState({ billing, shop: session.shop }),
+        prisma.configuratorProduct.count({ where: { shop: session.shop } }),
+        prisma.savedConfiguration.count({ where: { shop: session.shop } }),
+      ]),
+      8_000,
+      "Billing data load",
+    );
+  } catch (caught) {
+    console.error("[billing-loader] data load failed", caught);
+    dataError =
+      caught instanceof Error
+        ? caught.message
+        : "Billing data could not be loaded.";
+    const account = await withRouteTimeout(
+      ensureMerchantAccount({ shop: session.shop }),
+      4_000,
+      "Merchant account fallback",
+    ).catch(() => null);
+    const fallbackPlanKey = validPlan(String(account?.planKey ?? ""))
+      ? (account?.planKey as PlanKey)
+      : null;
+    state = {
+      account,
+      active: false,
+      subscription: null,
+      planKey: fallbackPlanKey,
+      plan: fallbackPlanKey ? PLANS[fallbackPlanKey] : null,
+      billingError: dataError,
+      isTest: BILLING_TEST_MODE,
+      developmentAccess: false,
+      developmentAccessAvailable: hasDevelopmentBillingAccess(session.shop),
+    } as Awaited<ReturnType<typeof getBillingState>>;
+  }
+
+  const dataMs = performance.now() - dataStartedAt;
+  const totalMs = performance.now() - startedAt;
   console.info("[billing-loader] complete", {
     shop: session.shop,
-    ms: Math.round(performance.now() - startedAt),
+    authMs: Math.round(authMs),
+    permissionMs: Math.round(permissionMs),
+    dataMs: Math.round(dataMs),
+    totalMs: Math.round(totalMs),
+    degraded: Boolean(dataError),
   });
-  return {
-    active: state.active,
-    planKey: state.planKey,
-    subscription: state.subscription
-      ? {
-          id: state.subscription.id,
-          name: state.subscription.name,
-          status: state.subscription.status,
-          trialDays: state.subscription.trialDays ?? null,
-          currentPeriodEnd: state.subscription.currentPeriodEnd ?? null,
-        }
-      : null,
-    usage,
-    savedConfigurationUsage,
-    isTest: state.isTest,
-    billingError: state.billingError,
-    developmentAccess: state.developmentAccess,
-    developmentAccessAvailable: state.developmentAccessAvailable,
-    plans: PLAN_KEYS.map((key) => PLANS[key]),
-  };
+
+  return data(
+    {
+      active: state.active,
+      planKey: state.planKey,
+      subscription: state.subscription
+        ? {
+            id: state.subscription.id,
+            name: state.subscription.name,
+            status: state.subscription.status,
+            trialDays: state.subscription.trialDays ?? null,
+            currentPeriodEnd: state.subscription.currentPeriodEnd ?? null,
+          }
+        : null,
+      usage,
+      savedConfigurationUsage,
+      isTest: state.isTest,
+      billingError: dataError ?? state.billingError,
+      developmentAccess: state.developmentAccess,
+      developmentAccessAvailable: state.developmentAccessAvailable,
+      plans: PLAN_KEYS.map((key) => PLANS[key]),
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, permission;dur=${permissionMs.toFixed(1)}, data;dur=${dataMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
+      },
+    },
+  );
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
