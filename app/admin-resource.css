@@ -2914,3 +2914,399 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Advanced app recovery surface — informative, calm, and Shopify-admin aligned. */
+.c3d-root-error {
+  min-height: 70vh;
+  padding: 36px 24px 56px;
+  background: #f6f6f7;
+  color: #303030;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+.c3d-recovery-shell {
+  position: relative;
+  width: min(940px, 100%);
+  overflow: hidden;
+  border: 1px solid #dedede;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.06);
+}
+.c3d-recovery-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: #c4320a;
+}
+.c3d-recovery-shell.is-permission::before,
+.c3d-recovery-shell.is-request::before,
+.c3d-recovery-shell.is-throttled::before {
+  background: #c87800;
+}
+.c3d-recovery-shell.is-not_found::before {
+  background: #6d7175;
+}
+.c3d-recovery-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 20px 22px;
+  border-bottom: 1px solid #ececec;
+}
+.c3d-recovery-hero-copy {
+  min-width: 0;
+}
+.c3d-recovery-kicker {
+  margin-bottom: 4px;
+  color: #616161;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.c3d-recovery-hero h1 {
+  margin: 0;
+  color: #202223;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+.c3d-recovery-hero p {
+  max-width: 640px;
+  margin: 6px 0 0;
+  color: #616161;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.c3d-recovery-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.c3d-recovery-pill {
+  display: inline-flex;
+  min-height: 26px;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f1f1f1;
+  color: #4a4a4a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.c3d-recovery-pill.is-safe {
+  background: #e8f3eb;
+  color: #1f6b3b;
+}
+.c3d-recovery-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: 16px;
+  padding: 20px 22px;
+}
+.c3d-recovery-main {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.c3d-recovery-panel {
+  padding: 14px;
+  border: 1px solid #e4e4e4;
+  border-radius: 12px;
+  background: #fff;
+}
+.c3d-recovery-panel-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.c3d-recovery-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 8px;
+  background: #edf3ff;
+  color: #2c6ecb;
+  font-size: 14px;
+  font-weight: 700;
+}
+.c3d-recovery-icon.is-success {
+  background: #e8f3eb;
+  color: #1f6b3b;
+}
+.c3d-recovery-panel h2 {
+  margin: 1px 0 3px;
+  color: #303030;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.c3d-recovery-panel p {
+  margin: 0;
+  color: #616161;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.c3d-recovery-status-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0 38px;
+  color: #616161;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.c3d-recovery-status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #8a8a8a;
+}
+.c3d-recovery-status-dot.is-live {
+  background: #2c6ecb;
+  animation: c3d-pending-pulse 0.9s ease-in-out infinite;
+}
+.c3d-recovery-aside {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  background: #fafafa;
+}
+.c3d-recovery-summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-bottom: 1px solid #e5e5e5;
+  background: #fff;
+}
+.c3d-recovery-summary-head > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.c3d-recovery-summary-head span {
+  color: #616161;
+  font-size: 12px;
+}
+.c3d-recovery-summary-head strong {
+  overflow: hidden;
+  color: #303030;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c3d-recovery-summary-head button {
+  min-height: 32px;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid #c9c9c9;
+  border-radius: 8px;
+  background: #fff;
+  color: #303030;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.c3d-recovery-summary-head button:hover {
+  background: #f1f1f1;
+}
+.c3d-recovery-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 4px 14px 10px;
+}
+.c3d-recovery-summary-grid > div {
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid #e8e8e8;
+}
+.c3d-recovery-summary-grid > div:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+.c3d-recovery-summary-grid dt {
+  color: #616161;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.c3d-recovery-summary-grid dd {
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: #303030;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c3d-recovery-message {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid #e5e5e5;
+  background: #fff;
+}
+.c3d-recovery-message > span {
+  color: #616161;
+  font-size: 12px;
+}
+.c3d-recovery-message code {
+  max-height: 78px;
+  overflow: auto;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: #f3f3f3;
+  color: #4a4a4a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.c3d-root-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+.c3d-root-error-actions button,
+.c3d-root-error-actions a {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid #c9c9c9;
+  border-radius: 8px;
+  background: #fff;
+  color: #303030;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.c3d-root-error-actions button:hover,
+.c3d-root-error-actions a:hover {
+  background: #f1f1f1;
+}
+.c3d-root-error-actions .is-primary,
+.c3d-root-error-actions button.is-primary {
+  border-color: #303030;
+  background: #303030;
+  color: #fff;
+}
+.c3d-root-error-actions .is-primary:hover,
+.c3d-root-error-actions button.is-primary:hover {
+  background: #1f1f1f;
+}
+.c3d-recovery-technical {
+  border-top: 1px solid #ececec;
+  background: #fafafa;
+}
+.c3d-recovery-technical summary {
+  padding: 13px 22px;
+  color: #303030;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.c3d-recovery-technical[open] summary {
+  border-bottom: 1px solid #e5e5e5;
+}
+.c3d-recovery-technical-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px 22px 18px;
+}
+.c3d-recovery-technical-body dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 0;
+}
+.c3d-recovery-technical-body dl > div {
+  min-width: 0;
+}
+.c3d-recovery-technical-body dt {
+  color: #616161;
+  font-size: 12px;
+}
+.c3d-recovery-technical-body dd {
+  margin: 3px 0 0;
+  color: #303030;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.c3d-recovery-technical-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.c3d-recovery-technical-body p {
+  margin: 0;
+  color: #616161;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .c3d-root-error {
+    padding: 20px 12px 36px;
+  }
+  .c3d-recovery-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 16px;
+  }
+  .c3d-recovery-badges {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .c3d-recovery-grid {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .c3d-recovery-summary-grid,
+  .c3d-recovery-technical-body dl {
+    grid-template-columns: 1fr;
+  }
+  .c3d-recovery-summary-grid > div:nth-last-child(-n + 2) {
+    border-bottom: 1px solid #e8e8e8;
+  }
+  .c3d-recovery-summary-grid > div:last-child {
+    border-bottom: 0;
+  }
+  .c3d-root-error-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .c3d-root-error-actions button,
+  .c3d-root-error-actions a {
+    justify-content: center;
+    text-align: center;
+  }
+  .c3d-recovery-technical summary,
+  .c3d-recovery-technical-body {
+    padding-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c3d-recovery-status-dot.is-live {
+    animation: none;
+  }
+}

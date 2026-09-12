@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { HeadersFunction } from "react-router";
 import {
-  isRouteErrorResponse,
   Outlet,
   PrefetchPageLinks,
   useLoaderData,
   useLocation,
   useNavigation,
-  useRouteError,
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { animate } from "framer-motion/dom/mini";
+import { AppRecoveryBoundary } from "../components/AppRecoveryBoundary";
+import {
+  LAST_SAFE_ROUTE_KEY,
+  markRecoverySuccess,
+  routeRecoveryContext,
+} from "../lib/error-recovery";
 import "../admin-resource.css";
 
 const IDLE_PREFETCH_PAGES = [
@@ -169,6 +173,25 @@ export default function App() {
   }, [showPending]);
 
   useEffect(() => {
+    if (navigation.state !== "idle") return;
+    try {
+      const context = routeRecoveryContext(location.pathname);
+      const safePath = `${location.pathname}${location.search}`;
+      sessionStorage.setItem(
+        LAST_SAFE_ROUTE_KEY,
+        JSON.stringify({
+          path: safePath,
+          label: context.area,
+          at: Date.now(),
+        }),
+      );
+      markRecoverySuccess(safePath);
+    } catch {
+      // Safe-route memory is best-effort and never blocks navigation.
+    }
+  }, [location.pathname, location.search, navigation.state]);
+
+  useEffect(() => {
     const prefetchFromEvent = (event: Event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -263,36 +286,7 @@ export default function App() {
 }
 
 export function ErrorBoundary() {
-  const error = useRouteError();
-  const message = isRouteErrorResponse(error)
-    ? typeof error.data === "string"
-      ? error.data
-      : error.statusText || `Request failed (${error.status})`
-    : error instanceof Error
-      ? error.message
-      : "Configure3D could not load this workspace.";
-
-  return (
-    <div className="c3d-root-error" role="alert">
-      <div className="c3d-root-error-card">
-        <div className="c3d-root-error-mark">!</div>
-        <div className="c3d-resource-eyebrow">Recoverable app error</div>
-        <h1>Configure3D hit a problem</h1>
-        <p>
-          The Shopify admin is still available. Retry this view or jump to a
-          safe Configure3D section.
-        </p>
-        <code>{message}</code>
-        <div className="c3d-root-error-actions">
-          <button type="button" onClick={() => window.location.reload()}>
-            Retry current view
-          </button>
-          <a href="/app">Studio</a>
-          <a href="/app/health">Health</a>
-        </div>
-      </div>
-    </div>
-  );
+  return <AppRecoveryBoundary />;
 }
 
 export const headers: HeadersFunction = (headersArgs) =>
