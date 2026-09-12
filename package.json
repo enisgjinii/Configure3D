@@ -23,7 +23,7 @@
     "audit:ui": "node scripts/audit-admin-ui.mjs",
     "audit:launch": "node scripts/audit-launch.mjs",
     "smoke:production": "node scripts/smoke-production.mjs",
-    "test:launch": "vitest run app/lib/database-url.test.ts app/lib/shopify-http.server.test.ts app/lib/error-recovery.test.ts app/saas/developer-platform.test.ts app/saas/team.test.ts app/saas/approval.test.ts app/saas/library.test.ts app/saas/plans.test.ts app/saas/merchant.test.ts app/saas/saved-configurations-route.test.ts",
+    "test:launch": "vitest run app/lib/database-url.test.ts app/lib/admin-auth-deadline.server.test.ts app/lib/shopify-http.server.test.ts app/lib/error-recovery.test.ts app/saas/developer-platform.test.ts app/saas/team.test.ts app/saas/approval.test.ts app/saas/library.test.ts app/saas/plans.test.ts app/saas/merchant.test.ts app/saas/saved-configurations-route.test.ts",
     "test:quality": "npm test --workspace @configure3d/core && npm test --workspace configure3d-pricing -- --run && npm run test:launch"
   },
   "type": "module",

@@ -211,6 +211,7 @@ const packageJson = JSON.parse(read("package.json"));
 const launchTests = packageJson.scripts?.["test:launch"] ?? "";
 for (const testFile of [
   "app/lib/database-url.test.ts",
+  "app/lib/admin-auth-deadline.server.test.ts",
   "app/lib/shopify-http.server.test.ts",
   "app/lib/error-recovery.test.ts",
   "app/saas/developer-platform.test.ts",

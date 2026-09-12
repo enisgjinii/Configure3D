@@ -8,6 +8,7 @@ import {
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
 import prisma from "./db.server";
+import { withAdminAuthDeadline } from "./lib/admin-auth-deadline.server";
 import { createTimedShopifyFetch } from "./lib/shopify-http.server";
 import { FastPrismaSessionStorage } from "./lib/fast-prisma-session-storage.server";
 import { PLAN_GROWTH, PLAN_SCALE, PLAN_STARTER } from "./saas/plans";
@@ -69,7 +70,14 @@ const shopify = shopifyApp({
 export default shopify;
 export const apiVersion = ApiVersion.July26;
 export const addDocumentResponseHeaders = shopify.addDocumentResponseHeaders;
-export const authenticate = shopify.authenticate;
+const rawAuthenticate = shopify.authenticate;
+const boundedAdminAuthenticate: typeof rawAuthenticate.admin = (request) =>
+  withAdminAuthDeadline(rawAuthenticate.admin(request));
+
+export const authenticate = {
+  ...rawAuthenticate,
+  admin: boundedAdminAuthenticate,
+};
 export const unauthenticated = shopify.unauthenticated;
 export const login = shopify.login;
 export const registerWebhooks = shopify.registerWebhooks;
