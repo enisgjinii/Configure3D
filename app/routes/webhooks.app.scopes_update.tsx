@@ -1,21 +1,30 @@
 import type { ActionFunctionArgs } from "react-router";
-import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { authenticate } from "../shopify.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-    const { payload, session, topic, shop } = await authenticate.webhook(request);
-    console.log(`Received ${topic} webhook for ${shop}`);
+  const { payload, session, topic, shop } = await authenticate.webhook(request);
+  const current = Array.isArray(payload.current)
+    ? payload.current.filter(
+        (scope): scope is string => typeof scope === "string",
+      )
+    : [];
 
-    const current = payload.current as string[];
-    if (session) {
-        await db.session.update({   
-            where: {
-                id: session.id
-            },
-            data: {
-                scope: current.toString(),
-            },
-        });
-    }
-    return new Response();
+  if (session) {
+    // Scope updates can arrive after a session was rotated, expired, or removed.
+    // updateMany keeps the webhook idempotent and avoids failing Shopify delivery
+    // just because there is no matching local session left to update.
+    await db.session.updateMany({
+      where: { id: session.id },
+      data: { scope: current.join(",") },
+    });
+  }
+
+  console.info("Configure3D webhook processed", {
+    topic,
+    shop,
+    scopeCount: current.length,
+    sessionMatched: Boolean(session),
+  });
+  return new Response(null, { status: 200 });
 };
