@@ -1335,3 +1335,118 @@
     border-bottom: 0 !important;
   }
 }
+
+.c3d-performance-score-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.c3d-performance-score-line span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #174ea6;
+  font-size: 10px;
+  font-weight: 700;
+}
+.c3d-route-profiler {
+  display: grid;
+}
+.c3d-route-profiler-row {
+  display: grid;
+  grid-template-columns: 10px minmax(220px, 1fr) 90px 90px 90px auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-top: 1px solid #eceef0;
+}
+.c3d-route-profiler-row:first-child {
+  border-top: 0;
+}
+.c3d-route-profiler-path {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.c3d-route-profiler-path strong {
+  font-size: 11px;
+  color: #202223;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c3d-route-profiler-path small,
+.c3d-route-profiler-row > span > small {
+  font-size: 9px;
+  color: #8c9196;
+}
+.c3d-route-profiler-row > span > strong {
+  display: block;
+  font-size: 10px;
+  color: #202223;
+}
+.c3d-route-history {
+  border-top: 1px solid #eceef0;
+  padding: 0 14px;
+}
+.c3d-route-history summary {
+  padding: 11px 0;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  color: #5c5f62;
+}
+.c3d-route-history > div {
+  display: grid;
+  padding: 0 0 12px;
+}
+.c3d-route-history > div > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 90px;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px dashed #eceef0;
+}
+.c3d-route-history code {
+  font-size: 9px;
+  color: #4b4f52;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c3d-route-history strong {
+  font-size: 9px;
+  color: #202223;
+}
+.c3d-route-history small {
+  font-size: 8px;
+  color: #8c9196;
+}
+@media (max-width: 900px) {
+  .c3d-route-profiler-row {
+    grid-template-columns: 10px minmax(0, 1fr) 70px 70px;
+  }
+  .c3d-route-profiler-row > span:nth-of-type(4),
+  .c3d-route-profiler-row > span:nth-of-type(6) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .c3d-route-profiler-row {
+    grid-template-columns: 10px minmax(0, 1fr) 68px;
+  }
+  .c3d-route-profiler-row > span:nth-of-type(3) {
+    display: none;
+  }
+  .c3d-route-history > div > span {
+    grid-template-columns: minmax(0, 1fr) 70px;
+  }
+  .c3d-route-history small {
+    display: none;
+  }
+}

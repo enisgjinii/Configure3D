@@ -7,6 +7,7 @@ import { PERFORMANCE_BUDGETS } from "../performance-budgets";
 import { HelpLabel } from "../components/HelpTip";
 import { NextStepCard } from "../components/NextStepCard";
 import { loadAdminRouteData } from "../lib/admin-route-cache.server";
+import { getServerCacheDiagnostics } from "../lib/server-cache";
 import { getSessionStorageDiagnostics } from "../lib/fast-prisma-session-storage.server";
 
 function numberFromReport(report: unknown, key: string) {
@@ -32,6 +33,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const authMs = performance.now() - authStartedAt;
   const sessionStorage = getSessionStorageDiagnostics();
 
+  const dbPingPromise = (async () => {
+    const started = performance.now();
+    await prisma.$queryRaw`SELECT 1`;
+    return performance.now() - started;
+  })();
+
+  const dbStartedAt = performance.now();
   const dbPromise = loadAdminRouteData(
     session.shop,
     "performance-db-probe",
@@ -65,6 +73,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     10_000,
   );
 
+  const shopifyStartedAt = performance.now();
   const shopifyPromise = loadAdminRouteData(
     session.shop,
     "performance-shopify-probe",
@@ -86,12 +95,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     10_000,
   );
 
-  const [dbCached, shopifyCached] = await Promise.all([
+  const [dbPingMs, dbCached, shopifyCached] = await Promise.all([
+    dbPingPromise,
     dbPromise,
     shopifyPromise,
   ]);
+  const dbRequestMs = performance.now() - dbStartedAt;
+  const shopifyRequestMs = performance.now() - shopifyStartedAt;
   const db = dbCached.value;
   const shopify = shopifyCached.value;
+  const serverCache = getServerCacheDiagnostics();
   const knownBytes = db.models.reduce(
     (sum, model) => sum + (model.sizeBytes ?? 0),
     0,
@@ -124,11 +137,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           "Shopify Admin API round-trip is above 500 ms. Keep route loaders lightweight and avoid duplicate Shopify queries.",
         ]
       : []),
-    ...(db.ms > PERFORMANCE_BUDGETS.databaseMs
+    ...(dbPingMs > PERFORMANCE_BUDGETS.databaseMs
       ? [
-          "Database aggregate probe is above 250 ms. Review indexes and keep list routes on narrow selects.",
+          "Database round-trip latency is above 250 ms. Check region/connection pooling before optimizing individual queries.",
         ]
-      : []),
+      : db.ms > PERFORMANCE_BUDGETS.databaseMs
+        ? [
+            "Database connection is healthy, but the aggregate workload is above 250 ms. Keep list routes on narrow selects and cached aggregates.",
+          ]
+        : []),
     ...(heavyModels > 0
       ? [
           `${heavyModels} model${heavyModels === 1 ? "" : "s"} exceed the preferred storefront payload/geometry budget.`,
@@ -146,11 +163,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       server: {
         totalMs,
         authMs,
-        dbMs: db.ms,
-        shopifyMs: shopify.ms,
+        dbMs: dbRequestMs,
+        dbPingMs,
+        dbFreshMs: db.ms,
+        shopifyMs: shopifyRequestMs,
+        shopifyFreshMs: shopify.ms,
         dbCache: dbCached.status,
         shopifyCache: shopifyCached.status,
         sessionStorage,
+        cache: serverCache,
       },
       store: {
         name: shopify.shopName,
@@ -171,10 +192,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     },
     {
       headers: {
-        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopify.ms.toFixed(1)};desc="${shopifyCached.status}", db;dur=${db.ms.toFixed(1)};desc="${dbCached.status}", loader;dur=${totalMs.toFixed(1)}`,
+        "Server-Timing": `auth;dur=${authMs.toFixed(1)}, shopify;dur=${shopifyRequestMs.toFixed(1)};desc="${shopifyCached.status}", db;dur=${dbRequestMs.toFixed(1)};desc="${dbCached.status}", dbping;dur=${dbPingMs.toFixed(1)}, loader;dur=${totalMs.toFixed(1)}`,
       },
     },
   );
+};
+
+type RouteTimingSample = {
+  path: string;
+  duration: number;
+  at: number;
+  prefetched?: boolean;
+};
+
+type RouteTimingAggregate = {
+  path: string;
+  count: number;
+  averageMs: number;
+  p95Ms: number;
+  lastMs: number;
+  prefetchedRate: number;
 };
 
 type BrowserMetrics = {
@@ -189,6 +226,8 @@ type BrowserMetrics = {
   spaAverageMs: number | null;
   spaP95Ms: number | null;
   spaSamples: number;
+  routeAggregates: RouteTimingAggregate[];
+  recentRoutes: RouteTimingSample[];
 };
 
 export default function PerformancePage() {
@@ -227,21 +266,53 @@ export default function PerformancePage() {
           0,
         )
       : null;
-    let routeDurations: number[] = [];
+    let routeSamples: RouteTimingSample[] = [];
     try {
       const stored = JSON.parse(
         sessionStorage.getItem("configure3d:route-timings:v2") ?? "[]",
-      ) as Array<{ duration?: number }>;
+      ) as RouteTimingSample[];
       const cutoff = Date.now() - 15 * 60_000;
-      routeDurations = stored
-        .filter((entry: any) => Number(entry.at ?? 0) >= cutoff)
-        .map((entry) => Number(entry.duration))
-        .filter(
-          (value) => Number.isFinite(value) && value >= 0 && value <= 10_000,
-        );
+      routeSamples = stored.filter(
+        (entry) =>
+          Number(entry.at ?? 0) >= cutoff &&
+          Number.isFinite(Number(entry.duration)) &&
+          Number(entry.duration) >= 0 &&
+          Number(entry.duration) <= 10_000,
+      );
     } catch {
-      routeDurations = [];
+      routeSamples = [];
     }
+    const routeDurations = routeSamples.map((entry) => entry.duration);
+    const normalizePath = (path: string) => {
+      const clean = path.split("?")[0] || path;
+      return clean.replace(/^\/app\/products\/[^/]+$/, "/app/products/:id");
+    };
+    const grouped = new Map<string, RouteTimingSample[]>();
+    for (const sample of routeSamples) {
+      const key = normalizePath(sample.path);
+      grouped.set(key, [...(grouped.get(key) ?? []), sample]);
+    }
+    const routeAggregates: RouteTimingAggregate[] = [...grouped.entries()]
+      .map(([path, samples]) => {
+        const values = samples
+          .map((entry) => entry.duration)
+          .sort((a, b) => a - b);
+        const index = Math.min(
+          values.length - 1,
+          Math.ceil(values.length * 0.95) - 1,
+        );
+        return {
+          path,
+          count: samples.length,
+          averageMs:
+            values.reduce((sum, value) => sum + value, 0) / values.length,
+          p95Ms: values[index] ?? 0,
+          lastMs: samples.at(-1)?.duration ?? 0,
+          prefetchedRate:
+            samples.filter((entry) => entry.prefetched).length / samples.length,
+        };
+      })
+      .sort((a, b) => b.p95Ms - a.p95Ms);
     const sortedRoutes = [...routeDurations].sort((a, b) => a - b);
     const p95Index = sortedRoutes.length
       ? Math.min(
@@ -272,6 +343,8 @@ export default function PerformancePage() {
         : null,
       spaP95Ms: p95Index >= 0 ? sortedRoutes[p95Index] : null,
       spaSamples: routeDurations.length,
+      routeAggregates,
+      recentRoutes: routeSamples.slice(-8).reverse(),
     });
   }, []);
 
@@ -298,10 +371,10 @@ export default function PerformancePage() {
       target: `≤ ${PERFORMANCE_BUDGETS.shopifyApiMs} ms`,
     },
     {
-      label: "Database",
-      value: data.server.dbMs,
+      label: "Database round-trip",
+      value: data.server.dbPingMs,
       budget: PERFORMANCE_BUDGETS.databaseMs,
-      display: ms(data.server.dbMs),
+      display: ms(data.server.dbPingMs),
       target: `≤ ${PERFORMANCE_BUDGETS.databaseMs} ms`,
     },
     {
@@ -356,6 +429,31 @@ export default function PerformancePage() {
         }, 0) / scoredRows.length,
       )
     : null;
+  const performanceGrade =
+    performanceScore === null
+      ? "—"
+      : performanceScore >= 95
+        ? "A+"
+        : performanceScore >= 90
+          ? "A"
+          : performanceScore >= 80
+            ? "B"
+            : performanceScore >= 70
+              ? "C"
+              : performanceScore >= 60
+                ? "D"
+                : "E";
+  const performanceLabel =
+    performanceScore === null
+      ? "Collecting"
+      : performanceScore >= 90
+        ? "Excellent"
+        : performanceScore >= 80
+          ? "Good"
+          : performanceScore >= 70
+            ? "Needs tuning"
+            : "Needs attention";
+
   const bottlenecks = budgetRows
     .filter((row) => row.value !== null)
     .map((row) => ({ ...row, ratio: Number(row.value) / row.budget }))
@@ -394,8 +492,13 @@ export default function PerformancePage() {
         <section className="c3d-performance-summary">
           <div className="c3d-performance-score">
             <span>Performance score</span>
-            <strong>{performanceScore ?? "—"}</strong>
-            <small>{scoredRows.length} measured budgets</small>
+            <div className="c3d-performance-score-line">
+              <strong>{performanceScore ?? "—"}</strong>
+              <span>{performanceGrade}</span>
+            </div>
+            <small>
+              {performanceLabel} · {scoredRows.length} measured budgets
+            </small>
           </div>
           <div className="c3d-performance-diagnosis">
             <span>Primary diagnosis</span>
@@ -409,9 +512,12 @@ export default function PerformancePage() {
           <div className="c3d-performance-cache-state">
             <span>Probe cache</span>
             <strong>
-              {data.server.shopifyCache} / {data.server.dbCache}
+              {Math.round(data.server.cache.hitRate * 100)}% hit rate
             </strong>
-            <small>Shopify / database</small>
+            <small>
+              {data.server.cache.entries} warm entries ·{" "}
+              {data.server.cache.hits}/{data.server.cache.total} hits
+            </small>
           </div>
         </section>
 
@@ -443,8 +549,9 @@ export default function PerformancePage() {
                 {ms(data.server.shopifyMs)} · {data.server.shopifyCache}
               </strong>
               <p>
-                Admin GraphQL network time. Short-lived probe caching prevents
-                repeated requests while preserving a recent measured value.
+                Current route cost. Last fresh Shopify probe:{" "}
+                {ms(data.server.shopifyFreshMs)}. Cache hits reuse that probe
+                without paying the network round-trip again.
               </p>
             </div>
             <div>
@@ -453,9 +560,10 @@ export default function PerformancePage() {
                 {ms(data.server.dbMs)} · {data.server.dbCache}
               </strong>
               <p>
-                Prisma/Postgres probe time. Product, model, health, material,
-                quote, production, and workspace data now use bounded per-shop
-                caches with mutation invalidation.
+                Current aggregate route cost. Live DB round-trip:{" "}
+                {ms(data.server.dbPingMs)}; last fresh aggregate:{" "}
+                {ms(data.server.dbFreshMs)}. This separates connection latency
+                from query workload.
               </p>
             </div>
             <div>
@@ -487,14 +595,17 @@ export default function PerformancePage() {
               Shopify API
             </HelpLabel>
             <strong>{ms(data.server.shopifyMs)}</strong>
-            <small>Live Admin GraphQL probe</small>
+            <small>
+              {data.server.shopifyCache} · fresh{" "}
+              {ms(data.server.shopifyFreshMs)}
+            </small>
           </div>
           <div className="c3d-resource-kpi">
             <HelpLabel help="Time spent on the parallel Prisma aggregate probe against Configure3D data.">
               Database
             </HelpLabel>
-            <strong>{ms(data.server.dbMs)}</strong>
-            <small>Parallel Prisma aggregate probe</small>
+            <strong>{ms(data.server.dbPingMs)}</strong>
+            <small>round-trip · aggregate {ms(data.server.dbFreshMs)}</small>
           </div>
           <div className="c3d-resource-kpi">
             <HelpLabel help="Time required to validate the embedded Shopify admin session before protected route work begins.">
@@ -581,6 +692,84 @@ export default function PerformancePage() {
               <small>Total transfer across lazy 3D engine chunks</small>
             </div>
           </div>
+        </section>
+
+        <section className="c3d-resource-card">
+          <div className="c3d-resource-card-head">
+            <div>
+              <div className="c3d-resource-eyebrow">Navigation profiler</div>
+              <h3>Slowest in-app routes</h3>
+              <p>
+                Fresh GET navigations from the last 15 minutes, grouped by
+                route.
+              </p>
+            </div>
+            <span className="c3d-resource-pill">
+              {browser?.spaSamples ?? 0} samples
+            </span>
+          </div>
+          {browser?.routeAggregates.length ? (
+            <div className="c3d-route-profiler">
+              {browser.routeAggregates.slice(0, 6).map((route) => {
+                const ratio = route.p95Ms / PERFORMANCE_BUDGETS.spaNavigationMs;
+                return (
+                  <div className="c3d-route-profiler-row" key={route.path}>
+                    <span
+                      className={`c3d-admin-status-dot ${ratio <= 1 ? "is-good" : ratio <= 2 ? "is-warning" : "is-danger"}`}
+                    />
+                    <span className="c3d-route-profiler-path">
+                      <strong>{route.path}</strong>
+                      <small>
+                        {route.count} sample{route.count === 1 ? "" : "s"} ·{" "}
+                        {Math.round(route.prefetchedRate * 100)}% prefetched
+                      </small>
+                    </span>
+                    <span>
+                      <small>Avg</small>
+                      <strong>{ms(route.averageMs)}</strong>
+                    </span>
+                    <span>
+                      <small>p95</small>
+                      <strong>{ms(route.p95Ms)}</strong>
+                    </span>
+                    <span>
+                      <small>Last</small>
+                      <strong>{ms(route.lastMs)}</strong>
+                    </span>
+                    <span
+                      className={`c3d-resource-pill ${ratio <= 1 ? "is-success" : "is-warning"}`}
+                    >
+                      {ratio <= 1 ? "Healthy" : `${ratio.toFixed(1)}× budget`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="c3d-resource-empty">
+              <strong>Collecting route samples</strong>
+              <span>
+                Navigate between Configure3D pages a few times to populate
+                route-level p95 data.
+              </span>
+            </div>
+          )}
+          {browser?.recentRoutes.length ? (
+            <details className="c3d-route-history">
+              <summary>Recent navigation samples</summary>
+              <div>
+                {browser.recentRoutes.map((sample, index) => (
+                  <span key={`${sample.at}-${index}`}>
+                    <code>{sample.path}</code>
+                    <strong>{ms(sample.duration)}</strong>
+                    <small>
+                      {sample.prefetched ? "prefetched" : "cold intent"}
+                    </small>
+                  </span>
+                ))}
+              </div>
+            </details>
+          ) : null}
         </section>
 
         <section className="c3d-resource-card">

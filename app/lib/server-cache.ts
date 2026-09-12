@@ -11,9 +11,17 @@ type CacheResult<T> = {
   status: CacheStatus;
 };
 
+type ServerCacheDiagnostics = {
+  hits: number;
+  misses: number;
+  deduped: number;
+};
+
 declare global {
   // eslint-disable-next-line no-var
   var configure3dServerCache: Map<string, ServerEntry<unknown>> | undefined;
+  // eslint-disable-next-line no-var
+  var configure3dServerCacheDiagnostics: ServerCacheDiagnostics | undefined;
 }
 
 const serverCache =
@@ -21,6 +29,15 @@ const serverCache =
 
 if (!globalThis.configure3dServerCache) {
   globalThis.configure3dServerCache = serverCache;
+}
+
+const cacheDiagnostics = globalThis.configure3dServerCacheDiagnostics ?? {
+  hits: 0,
+  misses: 0,
+  deduped: 0,
+};
+if (!globalThis.configure3dServerCacheDiagnostics) {
+  globalThis.configure3dServerCacheDiagnostics = cacheDiagnostics;
 }
 
 function pruneServerCache() {
@@ -47,11 +64,14 @@ export async function getOrLoadServerCache<T>(
   const now = Date.now();
   const existing = serverCache.get(key) as ServerEntry<T> | undefined;
   if (existing?.value !== undefined && existing.expiresAt > now) {
+    cacheDiagnostics.hits += 1;
     return { value: existing.value, status: "hit" };
   }
   if (existing?.pending) {
+    cacheDiagnostics.deduped += 1;
     return { value: await existing.pending, status: "deduped" };
   }
+  cacheDiagnostics.misses += 1;
 
   const pending = loader()
     .then((value) => {
@@ -78,4 +98,15 @@ export function invalidateServerCachePrefix(prefix: string) {
   for (const key of serverCache.keys()) {
     if (key.startsWith(prefix)) serverCache.delete(key);
   }
+}
+
+export function getServerCacheDiagnostics() {
+  const total =
+    cacheDiagnostics.hits + cacheDiagnostics.misses + cacheDiagnostics.deduped;
+  return {
+    ...cacheDiagnostics,
+    total,
+    hitRate: total ? cacheDiagnostics.hits / total : 0,
+    entries: serverCache.size,
+  };
 }

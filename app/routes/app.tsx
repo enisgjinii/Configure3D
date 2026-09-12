@@ -12,6 +12,12 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import "../admin-resource.css";
 
+const IDLE_PREFETCH_PAGES = [
+  "/app/products",
+  "/app/models",
+  "/app/health",
+] as const;
+
 const NAV_ITEMS = [
   ["/app/onboarding", "Get Started"],
   ["/app", "Studio"],
@@ -42,6 +48,8 @@ export default function App() {
   const navigating = navigation.state !== "idle";
   const navigationStartedAt = useRef<number | null>(null);
   const navigationTargetRef = useRef<string | null>(null);
+  const navigationPrefetchedRef = useRef(false);
+  const prefetchedPagesRef = useRef(new Set<string>());
   const [prefetchPages, setPrefetchPages] = useState<string[]>([]);
   const [showPending, setShowPending] = useState(false);
 
@@ -62,13 +70,18 @@ export default function App() {
     if (isGetNavigation && navigationStartedAt.current === null) {
       navigationStartedAt.current = performance.now();
       navigationTargetRef.current = `${navigation.location!.pathname}${navigation.location!.search}`;
+      navigationPrefetchedRef.current = prefetchedPagesRef.current.has(
+        navigation.location!.pathname,
+      );
       return;
     }
     if (!navigating && navigationStartedAt.current !== null) {
       const startedAt = navigationStartedAt.current;
       const target = navigationTargetRef.current;
       navigationStartedAt.current = null;
+      const wasPrefetched = navigationPrefetchedRef.current;
       navigationTargetRef.current = null;
+      navigationPrefetchedRef.current = false;
       window.requestAnimationFrame(() => {
         const duration = performance.now() - startedAt;
         if (!target || duration > 10_000) return;
@@ -82,9 +95,10 @@ export default function App() {
               at: number;
             }>
           ).filter((entry) => now - entry.at < 15 * 60_000);
-          const next = [...existing, { path: target, duration, at: now }].slice(
-            -20,
-          );
+          const next = [
+            ...existing,
+            { path: target, duration, at: now, prefetched: wasPrefetched },
+          ].slice(-20);
           sessionStorage.setItem(key, JSON.stringify(next));
         } catch {
           // Navigation metrics are best-effort and never block the app.
@@ -105,6 +119,8 @@ export default function App() {
       const link = target.closest("s-link, a[href]");
       const href = link?.getAttribute("href");
       if (href?.startsWith("/app")) {
+        const normalized = href.split("?")[0] || href;
+        prefetchedPagesRef.current.add(normalized);
         setPrefetchPages((current) =>
           current.includes(href) ? current : [...current, href].slice(-6),
         );
@@ -118,6 +134,30 @@ export default function App() {
       document.removeEventListener("pointerover", prefetchFromEvent);
       document.removeEventListener("focusin", prefetchFromEvent);
     };
+  }, []);
+
+  useEffect(() => {
+    const warm = () => {
+      for (const page of IDLE_PREFETCH_PAGES) {
+        prefetchedPagesRef.current.add(page);
+      }
+      setPrefetchPages((current) =>
+        [...new Set([...current, ...IDLE_PREFETCH_PAGES])].slice(-6),
+      );
+    };
+    const idleWindow = window as Window & {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(warm, { timeout: 1800 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timeout = window.setTimeout(warm, 900);
+    return () => window.clearTimeout(timeout);
   }, []);
 
   return (
