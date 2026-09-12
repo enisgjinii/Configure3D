@@ -13,7 +13,7 @@ export function getPath(source: unknown, path: string): unknown {
   }, source);
 }
 
-function compare(condition: RuleCondition, actual: unknown) {
+export function evaluateCondition(condition: RuleCondition, actual: unknown) {
   const expected = condition.value;
   switch (condition.operator) {
     case "eq":
@@ -47,7 +47,7 @@ export function evaluateGroup(group: RuleGroup, context: unknown): boolean {
   const results = group.conditions.map((entry) =>
     entry.kind === "group"
       ? evaluateGroup(entry, context)
-      : compare(entry, getPath(context, entry.field)),
+      : evaluateCondition(entry, getPath(context, entry.field)),
   );
   return group.operator === "AND"
     ? results.every(Boolean)

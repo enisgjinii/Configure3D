@@ -1,7 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { data, Form, Link, useActionData, useLoaderData } from "react-router";
 import "../product-workspace.css";
+import {
+  buildDecisionLens,
+  type DecisionGroupTrace,
+} from "@configure3d/core/decision-intelligence";
 import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
@@ -29,6 +33,7 @@ const SECTIONS = [
   ["materials", "Materials"],
   ["components", "Components"],
   ["options", "Options"],
+  ["intelligence", "Decision Lens"],
   ["rules", "Rules"],
   ["pricing", "Pricing"],
   ["commerce", "Commerce"],
@@ -45,7 +50,7 @@ const SECTION_GROUPS = [
   },
   {
     label: "Logic & commerce",
-    items: ["rules", "pricing", "commerce"],
+    items: ["intelligence", "rules", "pricing", "commerce"],
   },
   {
     label: "Operations",
@@ -84,6 +89,11 @@ const SECTION_DETAILS: Record<Section, { title: string; description: string }> =
       title: "Options",
       description:
         "Define the controls and choices exposed in the storefront experience.",
+    },
+    intelligence: {
+      title: "Decision Lens",
+      description:
+        "Simulate every choice before a shopper clicks it and explain pricing, rules, production, and variant consequences.",
     },
     rules: {
       title: "Rules",
@@ -565,6 +575,46 @@ function flattenComponents(
   ]);
 }
 
+function decisionValue(value: unknown) {
+  if (value === undefined) return "undefined";
+  if (value === null) return "null";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean")
+    return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function flattenDecisionEvidence(
+  group: DecisionGroupTrace,
+  depth = 0,
+): Array<{
+  depth: number;
+  field: string;
+  operator: string;
+  expected: unknown;
+  actual: unknown;
+  passed: boolean;
+}> {
+  return group.conditions.flatMap((condition) =>
+    condition.kind === "group"
+      ? flattenDecisionEvidence(condition, depth + 1)
+      : [
+          {
+            depth,
+            field: condition.field,
+            operator: condition.operator,
+            expected: condition.expected,
+            actual: condition.actual,
+            passed: condition.passed,
+          },
+        ],
+  );
+}
+
 export default function ProductWorkspace() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as any;
@@ -572,6 +622,10 @@ export default function ProductWorkspace() {
     if (actionData?.ok) invalidateClientRouteCache();
   }, [actionData]);
   const graph = data.graph as ProductGraph;
+  const decisionLens = useMemo(
+    () => (data.section === "intelligence" ? buildDecisionLens(graph) : null),
+    [data.section, graph],
+  );
   const components = flattenComponents(graph.components);
   const basePrice =
     graph.pricing.base.type === "literal" ? graph.pricing.base.value : 0;
@@ -831,6 +885,16 @@ export default function ProductWorkspace() {
                     >
                       <strong>Review pricing</strong>
                       <span>Check base price and dynamic adjustments.</span>
+                    </a>
+                    <a
+                      className="c3d-quick-action"
+                      href={`/app/products/${data.product.id}?section=intelligence`}
+                    >
+                      <strong>Open Decision Lens</strong>
+                      <span>
+                        Preview price, rule, BOM, and variant consequences
+                        before shoppers click.
+                      </span>
                     </a>
                     <a
                       className="c3d-quick-action"
@@ -1293,6 +1357,370 @@ export default function ProductWorkspace() {
                 </s-grid>
               </s-box>
             </s-section>
+          )}
+
+          {data.section === "intelligence" && decisionLens && (
+            <div className="c3d-decision-stack">
+              <section className="c3d-decision-hero">
+                <div>
+                  <div className="c3d-admin-eyebrow">
+                    Predictive configuration intelligence
+                  </div>
+                  <h3>See the consequence before the click</h3>
+                  <p>
+                    Decision Lens runs deterministic what-if simulations against
+                    the same Product Graph, rule engine, pricing engine,
+                    production rules, and Shopify mappings used by Configure3D.
+                    It does not invent AI answers.
+                  </p>
+                </div>
+                <div className="c3d-decision-hero-side">
+                  <span className="c3d-admin-pill is-success">
+                    Deterministic
+                  </span>
+                  <span className="c3d-admin-pill">Explainable</span>
+                  <strong>
+                    {new Intl.NumberFormat(undefined, {
+                      style: "currency",
+                      currency: decisionLens.currency,
+                    }).format(decisionLens.baselinePrice)}
+                  </strong>
+                  <small>Default-state baseline</small>
+                  <a
+                    className="c3d-decision-passport-link"
+                    href={`/app/products/${data.product.id}/passport`}
+                  >
+                    Download Configuration Passport ↓
+                  </a>
+                </div>
+              </section>
+
+              <div className="c3d-kpi-grid">
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Choices simulated</div>
+                  <div className="c3d-kpi-value">
+                    {decisionLens.totals.choicesAnalyzed}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    Across options with defined choices
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Price consequences</div>
+                  <div className="c3d-kpi-value">
+                    {decisionLens.totals.choicesWithPriceImpact}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    Choices that change authoritative price
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Rule consequences</div>
+                  <div className="c3d-kpi-value">
+                    {decisionLens.totals.choicesWithRuleImpact}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    Choices that trigger or release rules
+                  </div>
+                </div>
+                <div className="c3d-kpi-card">
+                  <div className="c3d-kpi-label">Production consequences</div>
+                  <div className="c3d-kpi-value">
+                    {decisionLens.totals.choicesWithProductionImpact}
+                  </div>
+                  <div className="c3d-kpi-meta">
+                    Choices that change conditional BOM output
+                  </div>
+                </div>
+              </div>
+
+              <s-section heading="Pricing evidence">
+                <div className="c3d-decision-price-trace">
+                  <div className="c3d-decision-price-row">
+                    <span>
+                      <strong>Base expression</strong>
+                      <small>{decisionLens.pricingTrace.base.type}</small>
+                    </span>
+                    <strong>
+                      {new Intl.NumberFormat(undefined, {
+                        style: "currency",
+                        currency: decisionLens.currency,
+                      }).format(decisionLens.pricingTrace.base.value)}
+                    </strong>
+                  </div>
+                  {decisionLens.pricingTrace.pricingRules.map((rule) => (
+                    <div className="c3d-decision-price-row" key={rule.id}>
+                      <span>
+                        <strong>{rule.name}</strong>
+                        <small>
+                          {rule.matched
+                            ? `Matched · ${rule.mode}`
+                            : "Not matched"}
+                        </small>
+                      </span>
+                      <span
+                        className={`c3d-admin-pill ${rule.matched ? "is-success" : ""}`}
+                      >
+                        {rule.matched
+                          ? `${rule.delta >= 0 ? "+" : ""}${new Intl.NumberFormat(undefined, { style: "currency", currency: decisionLens.currency }).format(rule.delta)}`
+                          : "No effect"}
+                      </span>
+                    </div>
+                  ))}
+                  {decisionLens.pricingTrace.ruleActionAdjustments.map(
+                    (adjustment) => (
+                      <div
+                        className="c3d-decision-price-row"
+                        key={`${adjustment.ruleId}-${adjustment.amount}`}
+                      >
+                        <span>
+                          <strong>{adjustment.ruleName}</strong>
+                          <small>Rule action price adjustment</small>
+                        </span>
+                        <span className="c3d-admin-pill is-info">
+                          {adjustment.amount >= 0 ? "+" : ""}
+                          {new Intl.NumberFormat(undefined, {
+                            style: "currency",
+                            currency: decisionLens.currency,
+                          }).format(adjustment.amount)}
+                        </span>
+                      </div>
+                    ),
+                  )}
+                </div>
+              </s-section>
+
+              {decisionLens.attributes.length ? (
+                decisionLens.attributes.map((attribute) => (
+                  <section
+                    className="c3d-decision-attribute"
+                    key={attribute.attributeId}
+                  >
+                    <header>
+                      <div>
+                        <div className="c3d-admin-eyebrow">
+                          Option simulation
+                        </div>
+                        <h3>{attribute.attributeLabel}</h3>
+                        <code>{attribute.path}</code>
+                      </div>
+                      <span className="c3d-admin-pill">
+                        {attribute.choices.length} what-if states
+                      </span>
+                    </header>
+                    <div className="c3d-decision-choice-list">
+                      {attribute.choices.map((choice) => {
+                        const impactCount =
+                          choice.rulesTriggered.length +
+                          choice.rulesReleased.length +
+                          choice.requirementsAdded.length +
+                          choice.requirementsRemoved.length +
+                          choice.productionAdded.length +
+                          choice.productionRemoved.length +
+                          choice.effects.length;
+                        const variantChanged =
+                          JSON.stringify(choice.variantMatchesBefore) !==
+                          JSON.stringify(choice.variantMatchesAfter);
+                        return (
+                          <details
+                            className="c3d-decision-choice"
+                            key={choice.choiceId}
+                          >
+                            <summary>
+                              <span className="c3d-decision-choice-main">
+                                <strong>{choice.choiceLabel}</strong>
+                                <small>
+                                  {impactCount
+                                    ? `${impactCount} deterministic consequences`
+                                    : "No side effects from the default state"}
+                                </small>
+                              </span>
+                              <span
+                                className={`c3d-decision-delta ${choice.priceDelta > 0 ? "is-up" : choice.priceDelta < 0 ? "is-down" : ""}`}
+                              >
+                                {choice.priceDelta === 0
+                                  ? "No price change"
+                                  : `${choice.priceDelta > 0 ? "+" : ""}${new Intl.NumberFormat(undefined, { style: "currency", currency: decisionLens.currency }).format(choice.priceDelta)}`}
+                              </span>
+                              <span className="c3d-decision-total">
+                                <small>Result</small>
+                                <strong>
+                                  {new Intl.NumberFormat(undefined, {
+                                    style: "currency",
+                                    currency: decisionLens.currency,
+                                  }).format(choice.priceAfter)}
+                                </strong>
+                              </span>
+                              <span className="c3d-decision-chevron">⌄</span>
+                            </summary>
+                            <div className="c3d-decision-choice-body">
+                              <div className="c3d-decision-impact-grid">
+                                <div>
+                                  <span>Rules triggered</span>
+                                  <strong>
+                                    {choice.rulesTriggered.length}
+                                  </strong>
+                                  <small>
+                                    {choice.rulesTriggered
+                                      .map((rule) => rule.name)
+                                      .join(", ") || "None"}
+                                  </small>
+                                </div>
+                                <div>
+                                  <span>Rules released</span>
+                                  <strong>{choice.rulesReleased.length}</strong>
+                                  <small>
+                                    {choice.rulesReleased
+                                      .map((rule) => rule.name)
+                                      .join(", ") || "None"}
+                                  </small>
+                                </div>
+                                <div>
+                                  <span>Requirements</span>
+                                  <strong>
+                                    {choice.requirementsAdded.length +
+                                      choice.requirementsRemoved.length}
+                                  </strong>
+                                  <small>
+                                    {[
+                                      ...choice.requirementsAdded.map(
+                                        (item) => `+ ${item}`,
+                                      ),
+                                      ...choice.requirementsRemoved.map(
+                                        (item) => `− ${item}`,
+                                      ),
+                                    ].join(", ") || "No change"}
+                                  </small>
+                                </div>
+                                <div>
+                                  <span>Production/BOM</span>
+                                  <strong>
+                                    {choice.productionAdded.length +
+                                      choice.productionRemoved.length}
+                                  </strong>
+                                  <small>
+                                    {[
+                                      ...choice.productionAdded.map(
+                                        (item) => `+ ${item.sku ?? item.label}`,
+                                      ),
+                                      ...choice.productionRemoved.map(
+                                        (item) => `− ${item.sku ?? item.label}`,
+                                      ),
+                                    ].join(", ") || "No change"}
+                                  </small>
+                                </div>
+                                <div>
+                                  <span>Shopify mapping</span>
+                                  <strong>
+                                    {variantChanged ? "Changes" : "Stable"}
+                                  </strong>
+                                  <small>
+                                    {choice.variantMatchesAfter.length
+                                      ? `${choice.variantMatchesAfter.length} matching variant mapping(s)`
+                                      : "No matching mapping"}
+                                  </small>
+                                </div>
+                                <div>
+                                  <span>UI / state effects</span>
+                                  <strong>{choice.effects.length}</strong>
+                                  <small>
+                                    {choice.effects
+                                      .slice(0, 3)
+                                      .map(
+                                        (effect) =>
+                                          `${effect.kind}:${effect.target}`,
+                                      )
+                                      .join(", ") || "No side effects"}
+                                  </small>
+                                </div>
+                              </div>
+
+                              {choice.explanation.length ? (
+                                <div className="c3d-decision-evidence">
+                                  <div className="c3d-admin-eyebrow">
+                                    Why this happens
+                                  </div>
+                                  {choice.explanation
+                                    .slice(0, 6)
+                                    .map((rule) => (
+                                      <div
+                                        className="c3d-decision-rule"
+                                        key={rule.id}
+                                      >
+                                        <div className="c3d-decision-rule-head">
+                                          <span>
+                                            <strong>{rule.name}</strong>
+                                            <small>
+                                              priority {rule.priority} ·{" "}
+                                              {rule.actions.length} action
+                                              {rule.actions.length === 1
+                                                ? ""
+                                                : "s"}
+                                            </small>
+                                          </span>
+                                          <span
+                                            className={`c3d-admin-pill ${rule.matched ? "is-success" : "is-warning"}`}
+                                          >
+                                            {rule.matched
+                                              ? "Matched"
+                                              : "Released"}
+                                          </span>
+                                        </div>
+                                        <div className="c3d-decision-condition-list">
+                                          {flattenDecisionEvidence(
+                                            rule.when,
+                                          ).map((condition, index) => (
+                                            <div
+                                              className="c3d-decision-condition"
+                                              key={`${rule.id}-${condition.field}-${index}`}
+                                              style={{
+                                                paddingInlineStart: `${condition.depth * 12}px`,
+                                              }}
+                                            >
+                                              <span
+                                                className={`c3d-admin-status-dot ${condition.passed ? "is-good" : "is-warning"}`}
+                                              />
+                                              <code>{condition.field}</code>
+                                              <span>{condition.operator}</span>
+                                              <span>
+                                                <small>actual</small>
+                                                {decisionValue(
+                                                  condition.actual,
+                                                )}
+                                              </span>
+                                              <span>
+                                                <small>expected</small>
+                                                {decisionValue(
+                                                  condition.expected,
+                                                )}
+                                              </span>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          </details>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))
+              ) : (
+                <s-section heading="Decision Lens">
+                  <div className="c3d-resource-empty">
+                    <strong>No choice-based options to simulate yet</strong>
+                    <span>
+                      Add button, dropdown, color, material, component, or
+                      image-swatch choices in Options. Decision Lens will
+                      automatically simulate their consequences.
+                    </span>
+                  </div>
+                </s-section>
+              )}
+            </div>
           )}
 
           {data.section === "rules" && (

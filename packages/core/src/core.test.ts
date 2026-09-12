@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  buildDecisionLens,
   compileCommerceSnapshot,
   evaluateCommerceSnapshot,
   evaluatePricing,
@@ -34,7 +35,19 @@ const graph: ProductGraph = {
   },
   components: [],
   materialSlots: [],
-  attributes: [],
+  attributes: [
+    {
+      id: "width-choice",
+      label: "Width",
+      type: "buttons",
+      path: "dimensions.width",
+      defaultValue: 4,
+      choices: [
+        { id: "w3", label: "3 m", value: 3 },
+        { id: "w4", label: "4 m", value: 4 },
+      ],
+    },
+  ],
   rules: [
     {
       id: "support-rule",
@@ -82,8 +95,51 @@ const graph: ProductGraph = {
       },
     ],
   },
-  commerce: { variantMappings: [], marketAware: true, b2bAware: false },
-  production: { bomRules: [], metadata: {} },
+  commerce: {
+    variantMappings: [
+      {
+        id: "variant-wide",
+        shopifyVariantId: "gid://shopify/ProductVariant/4",
+        when: {
+          kind: "group",
+          operator: "AND",
+          conditions: [
+            {
+              kind: "condition",
+              field: "dimensions.width",
+              operator: "gte",
+              value: 4,
+            },
+          ],
+        },
+      },
+    ],
+    marketAware: true,
+    b2bAware: false,
+  },
+  production: {
+    bomRules: [
+      {
+        id: "wide-support",
+        sku: "SUPPORT-4M",
+        label: "Center support",
+        quantity: { type: "literal", value: 1 },
+        when: {
+          kind: "group",
+          operator: "AND",
+          conditions: [
+            {
+              kind: "condition",
+              field: "dimensions.width",
+              operator: "gte",
+              value: 4,
+            },
+          ],
+        },
+      },
+    ],
+    metadata: {},
+  },
   experience: {
     defaultCamera: "iso",
     explode: true,
@@ -168,18 +224,60 @@ describe("Configure3D core", () => {
       duplicateMaterialGroups: [["PowdercoatA", "PowdercoatB"]],
     });
 
-    expect(report.warnings).toContain("Model exceeds the 15 MB storefront target.");
+    expect(report.warnings).toContain(
+      "Model exceeds the 15 MB storefront target.",
+    );
     expect(report.warnings).toContain("Scene exceeds 500k triangles.");
     expect(
       report.suggestions?.some(
         (suggestion) =>
-          suggestion.kind === "component" && suggestion.meshRefs?.includes("Frame"),
+          suggestion.kind === "component" &&
+          suggestion.meshRefs?.includes("Frame"),
       ),
     ).toBe(true);
     expect(
       report.suggestions?.some(
-        (suggestion) => suggestion.id === "merge-materials:PowdercoatA|PowdercoatB",
+        (suggestion) =>
+          suggestion.id === "merge-materials:PowdercoatA|PowdercoatB",
       ),
     ).toBe(true);
+  });
+  test("Decision Lens explains counterfactual option impact", () => {
+    const lens = buildDecisionLens(graph, state);
+    expect(lens.baselinePrice).toBe(2275);
+    expect(lens.totals.choicesAnalyzed).toBe(2);
+
+    const width = lens.attributes.find(
+      (attribute) => attribute.attributeId === "width-choice",
+    );
+    const narrow = width?.choices.find((choice) => choice.choiceId === "w3");
+    expect(narrow?.priceAfter).toBe(1750);
+    expect(narrow?.priceDelta).toBe(-525);
+    expect(narrow?.rulesReleased).toEqual([
+      { id: "support-rule", name: "Large roof support" },
+    ]);
+    expect(narrow?.requirementsRemoved).toContain("center-support");
+    expect(
+      narrow?.productionRemoved.some((item) => item.sku === "SUPPORT-4M"),
+    ).toBe(true);
+    expect(narrow?.variantMatchesBefore).toContain(
+      "gid://shopify/ProductVariant/4",
+    );
+    expect(narrow?.variantMatchesAfter).toHaveLength(0);
+  });
+
+  test("Decision Lens exposes actual-vs-expected rule evidence", () => {
+    const lens = buildDecisionLens(graph, state);
+    const supportRule = lens.ruleTrace.find(
+      (rule) => rule.id === "support-rule",
+    );
+    const condition = supportRule?.when.conditions[0];
+    expect(supportRule?.matched).toBe(true);
+    expect(condition?.kind).toBe("condition");
+    if (condition?.kind === "condition") {
+      expect(condition.actual).toBe(4);
+      expect(condition.expected).toBe(4);
+      expect(condition.passed).toBe(true);
+    }
   });
 });
