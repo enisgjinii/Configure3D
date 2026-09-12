@@ -88,7 +88,14 @@ check(
   "Saved configuration capacity enforcement helper is missing.",
 );
 
-for (const route of ["privacy", "terms", "support", "demo", "health"]) {
+for (const route of [
+  "privacy",
+  "terms",
+  "support",
+  "demo",
+  "early-access",
+  "health",
+]) {
   const found =
     exists(`app/routes/${route}.tsx`) || exists(`app/routes/${route}.ts`);
   check(found, `Required public route missing: ${route}`);

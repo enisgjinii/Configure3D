@@ -7,6 +7,7 @@ const cases = [
   ["/terms", [200]],
   ["/support", [200]],
   ["/demo", [200]],
+  ["/early-access", [200]],
   ["/api/v1/products", [401]],
   ["/app/settings", [410]],
 ];
