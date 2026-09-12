@@ -207,13 +207,30 @@ check(
   `Embedded admin must not depend on localStorage: ${localStorageUsers.map((f) => path.relative(root, f)).join(", ")}`,
 );
 
+const packageJson = JSON.parse(read("package.json"));
+const launchTests = packageJson.scripts?.["test:launch"] ?? "";
+for (const testFile of [
+  "app/lib/database-url.test.ts",
+  "app/lib/error-recovery.test.ts",
+  "app/saas/developer-platform.test.ts",
+  "app/saas/team.test.ts",
+  "app/saas/approval.test.ts",
+  "app/saas/library.test.ts",
+  "app/saas/plans.test.ts",
+  "app/saas/merchant.test.ts",
+  "app/saas/saved-configurations-route.test.ts",
+])
+  check(launchTests.includes(testFile), `Launch test suite missing: ${testFile}`);
+check(
+  packageJson.scripts?.["test:quality"]?.includes("npm run test:launch"),
+  "test:quality must include the launch test suite.",
+);
+
 const ci = read(".github/workflows/ci.yml");
 for (const command of [
   "npm run audit:ui",
   "npm run audit:launch",
-  "app/saas/plans.test.ts",
-  "app/saas/developer-platform.test.ts",
-  "app/saas/merchant.test.ts",
+  "npm run test:quality",
   "npm run build --workspace configure3d-pricing",
 ])
   check(ci.includes(command), `CI launch gate missing: ${command}`);

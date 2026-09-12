@@ -23,9 +23,9 @@
 - [x] Shopify-admin UI audit (`npm run audit:ui`)
 - [x] Production smoke script (`npm run smoke:production`)
 - [x] CI gates for UI, launch consistency, core, pricing, security, RBAC, approvals, libraries, and plan limits
-- [ ] Release the current Shopify app version after the final launch-readiness commit
-- [ ] Verify the released compliance subscriptions from Shopify after deployment
-- [ ] Send a non-destructive signed test webhook (for example `customers/data_request`) after release
+- [x] Release the current Shopify app version after the final launch-readiness commit — Shopify 1.6.2 active
+- [x] Verify the released compliance subscriptions from Shopify after deployment
+- [x] Send a non-destructive signed test webhook (`customers/data_request`) after release
 
 ## Merchant QA before broad public launch
 

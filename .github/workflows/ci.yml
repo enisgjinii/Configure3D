@@ -27,9 +27,7 @@ jobs:
       - run: npm run audit:launch
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test --workspace @configure3d/core
-      - run: npm test --workspace configure3d-pricing -- --run
-      - run: npx vitest run app/lib/error-recovery.test.ts app/saas/developer-platform.test.ts app/saas/team.test.ts app/saas/approval.test.ts app/saas/library.test.ts app/saas/plans.test.ts app/saas/merchant.test.ts
+      - run: npm run test:quality
       - run: npm run build --workspace configure3d-pricing
       - run: npm run build
       - run: npm run build:runtime
