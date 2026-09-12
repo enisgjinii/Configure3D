@@ -145,7 +145,7 @@ export default function OnboardingPage() {
   const percent = Math.round((doneCount / steps.length) * 100);
   return (
     <s-page heading="Get started" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-standard">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Merchant onboarding</div>

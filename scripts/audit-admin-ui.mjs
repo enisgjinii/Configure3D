@@ -74,6 +74,29 @@ for (const entry of fs.readdirSync(routeDir)) {
       `${file}: page must use the shared ${requiredShell} shell so Shopify-admin spacing and typography remain consistent`,
     );
   }
+
+  const requiredTier = shellByRoute.has(entry)
+    ? "c3d-layout-workbench"
+    : [
+          "app.analytics.tsx",
+          "app.approvals.tsx",
+          "app.developers.tsx",
+          "app.library.tsx",
+          "app.materials.tsx",
+          "app.models.tsx",
+          "app.performance.tsx",
+          "app.production.tsx",
+          "app.quotes.tsx",
+          "app.roadmap.tsx",
+          "app.templates.tsx",
+        ].includes(entry)
+      ? "c3d-layout-wide"
+      : "c3d-layout-standard";
+  if (!source.includes(requiredTier)) {
+    failures.push(
+      `${file}: page must declare ${requiredTier} so composition geometry remains intentional across the app`,
+    );
+  }
 }
 
 const appShell = fs.readFileSync("app/routes/app.tsx", "utf8");

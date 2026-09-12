@@ -330,7 +330,7 @@ export default function Models() {
       <s-button slot="primary-action" href="/app" variant="primary">
         Open Studio
       </s-button>
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-wide">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">3D assets</div>

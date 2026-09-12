@@ -197,7 +197,7 @@ export default function AnalyticsPage() {
   const conversion = views ? ((carts / views) * 100).toFixed(1) : "0.0";
   return (
     <s-page heading="Analytics" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-wide">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Storefront intelligence</div>

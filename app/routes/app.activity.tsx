@@ -38,7 +38,7 @@ export default function Activity() {
   const data = useLoaderData<typeof loader>();
   return (
     <s-page heading="Activity" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-standard">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Audit trail</div>

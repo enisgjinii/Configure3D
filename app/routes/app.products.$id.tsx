@@ -1772,7 +1772,7 @@ export default function ProductWorkspace() {
         </s-banner>
       ) : null}
 
-      <div className="c3d-admin-shell">
+      <div className="c3d-admin-shell c3d-layout-workbench">
         <aside className="c3d-admin-sidebar">
           <div className="c3d-admin-sidebar-head">
             <div className="c3d-admin-eyebrow">Product configurator</div>

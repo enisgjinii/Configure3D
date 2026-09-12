@@ -102,7 +102,7 @@ export default function Settings() {
         Live demo
       </s-button>
 
-      <div className="c3d-settings-shell">
+      <div className="c3d-settings-shell c3d-layout-workbench">
         <aside className="c3d-settings-nav-wrap">
           <div className="c3d-settings-nav-head">
             <span>Configure3D</span>

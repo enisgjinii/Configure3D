@@ -109,7 +109,7 @@ export default function ProductionPage() {
   const data = useLoaderData<typeof loader>();
   return (
     <s-page heading="Production & BOM" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-wide">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Manufacturing output</div>

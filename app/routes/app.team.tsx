@@ -116,7 +116,7 @@ export default function TeamPage() {
     { ok: boolean; message?: string; error?: string } | undefined;
   return (
     <s-page heading="Team & permissions" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-standard">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">Shopify staff roles</div>

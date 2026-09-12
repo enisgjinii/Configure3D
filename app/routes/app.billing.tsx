@@ -151,7 +151,7 @@ export default function BillingPage() {
     { error?: string } | undefined;
   return (
     <s-page heading="Billing & plans" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-standard">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">SaaS subscription</div>

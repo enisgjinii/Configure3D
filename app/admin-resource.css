@@ -3846,3 +3846,189 @@
     justify-content: flex-start;
   }
 }
+
+/* ========================================================================== */
+/* Composition geometry contract                                               */
+/* Standard = focused task pages; Wide = grids/data; Workbench = multi-pane.  */
+/* ========================================================================== */
+.c3d-app-route {
+  --c3d-layout-standard: 1120px;
+  --c3d-layout-wide: 1280px;
+  --c3d-layout-workbench: 1360px;
+  --c3d-layout-gutter: 16px;
+}
+.c3d-app-route .c3d-layout-standard {
+  width: min(100%, var(--c3d-layout-standard));
+  max-width: var(--c3d-layout-standard);
+  margin-inline: auto;
+}
+.c3d-app-route .c3d-layout-wide {
+  width: min(100%, var(--c3d-layout-wide));
+  max-width: var(--c3d-layout-wide);
+  margin-inline: auto;
+}
+.c3d-app-route .c3d-layout-workbench {
+  width: min(100%, var(--c3d-layout-workbench));
+  max-width: var(--c3d-layout-workbench);
+  margin-inline: auto;
+}
+
+/* Every page starts with the same visual anchor. */
+.c3d-app-route
+  :is(
+    .c3d-resource-head,
+    .c3d-studio-header,
+    .c3d-settings-head,
+    .c3d-admin-pagehead
+  ) {
+  min-height: 96px;
+  box-sizing: border-box;
+  align-items: center;
+}
+.c3d-app-route
+  :is(
+    .c3d-resource-head-actions,
+    .c3d-studio-header-actions,
+    .c3d-settings-head-meta,
+    .c3d-admin-pagehead-status
+  ) {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Resource pages share one 16px composition rhythm. */
+.c3d-app-route .c3d-resource-page {
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.c3d-app-route .c3d-resource-kpis {
+  border-radius: var(--c3d-ui-radius-surface);
+}
+.c3d-app-route .c3d-resource-card {
+  border-radius: var(--c3d-ui-radius-surface);
+}
+
+/* Wide two-column browse/integration pages use the same grid math. */
+.c3d-app-route
+  :is(
+    .c3d-template-grid,
+    .c3d-developer-grid,
+    .c3d-library-setup-grid,
+    .c3d-approval-product-grid
+  ) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+/* Template cards align their action footers per row instead of ending randomly. */
+.c3d-app-route .c3d-template-card {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  align-self: stretch;
+  height: 100%;
+  box-sizing: border-box;
+}
+.c3d-app-route .c3d-template-options {
+  align-content: start;
+}
+.c3d-app-route .c3d-template-apply {
+  align-self: end;
+}
+
+/* Developer columns use the same internal header/body rhythm. */
+.c3d-app-route .c3d-developer-grid > .c3d-resource-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-self: stretch;
+}
+.c3d-app-route
+  .c3d-developer-grid
+  > .c3d-resource-card
+  > .c3d-developer-list:last-child {
+  margin-top: auto;
+}
+
+/* Onboarding progress belongs to the same rhythm as the hero and checklist. */
+.c3d-app-route .c3d-onboarding-progress {
+  height: 6px;
+  margin: -4px 0 0;
+  border-radius: 999px;
+}
+.c3d-app-route .c3d-onboarding-step {
+  min-height: 64px;
+}
+
+/* Products and Studio metric strips now share the same visual height. */
+.c3d-app-route :is(.c3d-resource-kpis, .c3d-studio-kpis) {
+  min-height: 82px;
+}
+.c3d-app-route :is(.c3d-resource-kpi, .c3d-studio-kpi) {
+  align-content: center;
+}
+
+/* Workbench layouts get room without making sidebars visually dominant. */
+.c3d-app-route .c3d-settings-shell {
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 16px;
+}
+.c3d-app-route .c3d-admin-shell {
+  grid-template-columns: 208px minmax(0, 1fr);
+  gap: 16px;
+}
+.c3d-app-route .c3d-studio-workbench {
+  grid-template-columns: minmax(240px, 288px) minmax(500px, 1fr) minmax(
+      280px,
+      328px
+    );
+  gap: 16px;
+}
+.c3d-app-route :is(.c3d-settings-main, .c3d-admin-main) {
+  gap: 16px;
+}
+
+/* Section action footers are consistent across Settings/Templates/etc. */
+.c3d-app-route
+  :is(.c3d-settings-actions, .c3d-settings-card-actions, .c3d-template-apply) {
+  min-height: 56px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1100px) {
+  .c3d-app-route .c3d-studio-workbench {
+    grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+  }
+  .c3d-app-route .c3d-studio-right {
+    grid-column: 1 / -1;
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 900px) {
+  .c3d-app-route
+    :is(
+      .c3d-template-grid,
+      .c3d-developer-grid,
+      .c3d-library-setup-grid,
+      .c3d-approval-product-grid
+    ) {
+    grid-template-columns: 1fr;
+  }
+  .c3d-app-route
+    :is(.c3d-layout-standard, .c3d-layout-wide, .c3d-layout-workbench) {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 620px) {
+  .c3d-app-route
+    :is(
+      .c3d-resource-head,
+      .c3d-studio-header,
+      .c3d-settings-head,
+      .c3d-admin-pagehead
+    ) {
+    min-height: 0;
+  }
+}

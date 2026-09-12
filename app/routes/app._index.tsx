@@ -808,7 +808,7 @@ export default function Index() {
         Live demo
       </s-button>
 
-      <div className="c3d-studio-dashboard">
+      <div className="c3d-studio-dashboard c3d-layout-workbench">
         <header className="c3d-studio-header">
           <div className="c3d-studio-titleblock">
             <div className="c3d-studio-eyebrow">Product studio</div>
