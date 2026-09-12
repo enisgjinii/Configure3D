@@ -18,6 +18,11 @@ api_version = "2026-07"
 [auth]
 redirect_urls = ["https://configure3d.vercel.app/auth/callback"]
 
+[app_proxy]
+url = "https://configure3d.vercel.app/apps/configure3d"
+subpath = "configure3d"
+prefix = "apps"
+
 [[webhooks.subscriptions]]
 topics = ["app/uninstalled"]
 uri = "/webhooks/app/uninstalled"

@@ -465,3 +465,60 @@ describe("2D personalization", () => {
     expect(svg).toContain("stroke-dasharray");
   });
 });
+
+describe("customer artwork personalization", () => {
+  test("keeps customer upload slots deterministic and renders supplied artwork", async () => {
+    const { buildPersonalizationProductionSummary, renderPersonalizationSvg } =
+      await import("./personalization");
+    const candidate = structuredClone(graph);
+    candidate.personalization = {
+      zones: [
+        {
+          id: "sign-face",
+          name: "Sign face",
+          widthMm: 200,
+          heightMm: 100,
+          bleedMm: 3,
+          dpi: 300,
+          safeArea: { topMm: 5, rightMm: 5, bottomMm: 5, leftMm: 5 },
+          targetMeshRefs: ["Face"],
+          layers: [
+            {
+              id: "customer-logo",
+              type: "customer_image",
+              label: "Upload your logo",
+              xMm: 20,
+              yMm: 15,
+              widthMm: 160,
+              heightMm: 70,
+              rotationDeg: 0,
+              opacity: 1,
+              zIndex: 1,
+              fit: "contain",
+              maxFileSizeBytes: 8 * 1024 * 1024,
+            },
+          ],
+        },
+      ],
+    };
+    const summary = buildPersonalizationProductionSummary(candidate);
+    expect(summary[0].layers[0]).toMatchObject({
+      type: "customer_image",
+      customerUpload: true,
+      maxFileSizeBytes: 8 * 1024 * 1024,
+    });
+    const withoutArtwork = renderPersonalizationSvg(
+      candidate.personalization.zones[0],
+    );
+    expect(withoutArtwork).not.toContain("customer-logo.png");
+    const withArtwork = renderPersonalizationSvg(
+      candidate.personalization.zones[0],
+      {
+        values: {
+          "customer-logo": "https://cdn.shopify.com/customer-logo.png",
+        },
+      },
+    );
+    expect(withArtwork).toContain("https://cdn.shopify.com/customer-logo.png");
+  });
+});

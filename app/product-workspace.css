@@ -1874,10 +1874,9 @@
 }
 .c3d-personalization-zone-form {
   display: grid;
-  grid-template-columns: minmax(160px, 1.1fr) repeat(
-      5,
-      minmax(90px, 0.6fr)
-    ) minmax(150px, 0.9fr) auto;
+  grid-template-columns:
+    minmax(160px, 1.1fr) repeat(5, minmax(90px, 0.6fr))
+    minmax(150px, 0.9fr) auto;
   gap: 8px;
   align-items: end;
 }
@@ -2227,4 +2226,19 @@
   .c3d-personalization-mini-row {
     grid-template-columns: 1fr;
   }
+}
+.c3d-personalization-upload-placeholder {
+  display: grid !important;
+  place-items: center;
+  width: 100% !important;
+  height: 100%;
+  padding: 6px !important;
+  border: 1px dashed rgba(55, 93, 119, 0.4);
+  background: rgba(244, 248, 250, 0.9);
+  color: #526876 !important;
+  font: inherit !important;
+  font-size: 8px !important;
+  font-weight: 750;
+  text-align: center;
+  white-space: normal !important;
 }

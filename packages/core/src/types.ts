@@ -99,8 +99,18 @@ export type PersonalizationImageLayer = PersonalizationPlacement & {
   fit: "contain" | "cover";
 };
 
+export type PersonalizationCustomerImageLayer = PersonalizationPlacement & {
+  id: string;
+  type: "customer_image";
+  label: string;
+  fit: "contain" | "cover";
+  maxFileSizeBytes: number;
+};
+
 export type PersonalizationLayer =
-  PersonalizationTextLayer | PersonalizationImageLayer;
+  | PersonalizationTextLayer
+  | PersonalizationImageLayer
+  | PersonalizationCustomerImageLayer;
 
 export type PersonalizationZone = {
   id: string;

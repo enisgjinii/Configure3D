@@ -51,9 +51,12 @@ export default function Privacy() {
           merchant enables personalization, shopper-entered personalization text
           can be kept in the shopper’s browser autosave/share state and attached
           to the cart configuration so the merchant can fulfill the customized
-          order. Merchant-uploaded logo and artwork files are stored in Shopify
-          Files/CDN; Configure3D stores only their Shopify reference, URL, and
-          production placement metadata in the versioned Product Graph.
+          order. Merchant-uploaded logo/artwork and shopper-uploaded artwork are
+          stored in Shopify Files/CDN. Shopper artwork uses a signed Shopify app
+          proxy to request a staged target, then the browser sends file bytes
+          directly to Shopify storage. Configure3D stores the resulting Shopify
+          URL in the shopper configuration and does not put artwork file bytes
+          in Configure3D database records.
         </p>
 
         <h2>Quote contact data</h2>
@@ -71,9 +74,10 @@ export default function Privacy() {
         <h2>Storage and subprocessors</h2>
         <p>
           Application hosting is provided through Vercel. App session data is
-          stored in a managed PostgreSQL database. Merchant-uploaded GLB files
-          are stored through Shopify Files/CDN. Shopify remains responsible for
-          Shopify-hosted commerce data.
+          stored in a managed PostgreSQL database. Merchant-uploaded GLB files,
+          personalization artwork, and shopper artwork uploads are stored
+          through Shopify Files/CDN. Shopify remains responsible for
+          Shopify-hosted commerce and media data.
         </p>
 
         <h2>Retention and deletion</h2>

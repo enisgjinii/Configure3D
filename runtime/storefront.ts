@@ -92,6 +92,20 @@ type RuntimePersonalizationLayer =
       zIndex: number;
       sourceUrl: string;
       fit: "contain" | "cover";
+    }
+  | {
+      id: string;
+      type: "customer_image";
+      label: string;
+      xMm: number;
+      yMm: number;
+      widthMm: number;
+      heightMm: number;
+      rotationDeg: number;
+      opacity: number;
+      zIndex: number;
+      fit: "contain" | "cover";
+      maxFileSizeBytes: number;
     };
 type RuntimePersonalizationZone = {
   id: string;
@@ -229,7 +243,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.4.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.5.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -356,7 +370,7 @@ function mount(host: HTMLElement) {
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.4" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.5" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -499,7 +513,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.4",
+    version: "1.5.5",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -874,6 +888,111 @@ function mount(host: HTMLElement) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
+  async function appProxyArtworkRequest(payload: Record<string, unknown>) {
+    const response = await fetch("/apps/configure3d/artwork", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      credentials: "same-origin",
+    });
+    const body = (await response.json()) as {
+      ok?: boolean;
+      error?: string;
+      uploadToken?: string;
+      target?: {
+        url: string;
+        parameters: Array<{ name: string; value: string }>;
+      };
+      layerId?: string;
+      fileId?: string;
+      url?: string;
+      width?: number | null;
+      height?: number | null;
+    };
+    if (!response.ok || !body.ok) {
+      throw new Error(body.error || "Artwork upload failed.");
+    }
+    return body;
+  }
+
+  async function uploadCustomerArtwork(input: {
+    file: File;
+    layer: Extract<RuntimePersonalizationLayer, { type: "customer_image" }>;
+    preview: HTMLImageElement;
+    placeholder: HTMLElement;
+    statusEl: HTMLElement;
+    fileInput: HTMLInputElement;
+  }) {
+    const { file, layer, preview, placeholder, statusEl, fileInput } = input;
+    const supported = ["image/png", "image/jpeg", "image/webp"];
+    if (!supported.includes(file.type)) {
+      throw new Error("Choose a PNG, JPG, or WebP image.");
+    }
+    if (file.size <= 0 || file.size > layer.maxFileSizeBytes) {
+      throw new Error(
+        `Artwork must be ${Math.round(layer.maxFileSizeBytes / 1024 / 1024)} MB or smaller.`,
+      );
+    }
+    if (!shopDomain || !shopifyProductId) {
+      throw new Error(
+        "Customer artwork upload is available on the Shopify storefront.",
+      );
+    }
+    fileInput.disabled = true;
+    statusEl.classList.remove("is-error", "is-success");
+    statusEl.textContent = "Preparing secure upload…";
+    try {
+      const prepared = await appProxyArtworkRequest({
+        intent: "prepare",
+        productId: shopifyProductId,
+        layerId: layer.id,
+        mimeType: file.type,
+        size: file.size,
+      });
+      if (!prepared.uploadToken || !prepared.target?.url) {
+        throw new Error("Shopify returned no artwork upload target.");
+      }
+      const uploadBody = new FormData();
+      for (const parameter of prepared.target.parameters ?? []) {
+        uploadBody.append(parameter.name, parameter.value);
+      }
+      uploadBody.append("file", file, file.name);
+      statusEl.textContent = "Uploading directly to Shopify…";
+      const upload = await fetch(prepared.target.url, {
+        method: "POST",
+        body: uploadBody,
+      });
+      if (!upload.ok) {
+        throw new Error(`Artwork upload failed (${upload.status}).`);
+      }
+      statusEl.textContent = "Processing artwork…";
+      const finalized = await appProxyArtworkRequest({
+        intent: "finalize",
+        uploadToken: prepared.uploadToken,
+      });
+      if (!finalized.url) throw new Error("Shopify returned no artwork URL.");
+      runtimeState.personalization[layer.id] = finalized.url;
+      preview.src = finalized.url;
+      preview.hidden = false;
+      placeholder.hidden = true;
+      persist();
+      telemetry("first_interaction");
+      telemetry("customer_choice_changed", {
+        attribute: layer.label,
+        type: "personalization_artwork",
+      });
+      statusEl.classList.add("is-success");
+      statusEl.textContent = "Artwork uploaded to Shopify ✓";
+    } catch (error) {
+      statusEl.classList.add("is-error");
+      statusEl.textContent =
+        error instanceof Error ? error.message : "Artwork upload failed.";
+      throw error;
+    } finally {
+      fileInput.disabled = false;
+    }
+  }
+
   function buildPersonalizationUi() {
     const zones = (config.personalization?.zones ?? []).filter(
       (zone) => zone.layers?.length,
@@ -954,6 +1073,50 @@ function mount(host: HTMLElement) {
             image.loading = "lazy";
             image.style.objectFit = layer.fit;
             layerEl.append(image);
+          } else if (layer.type === "customer_image") {
+            const savedUrl = runtimeState.personalization[layer.id] || "";
+            const image = document.createElement("img");
+            image.alt = layer.label;
+            image.loading = "lazy";
+            image.style.objectFit = layer.fit;
+            image.hidden = !savedUrl;
+            if (savedUrl) image.src = savedUrl;
+            const placeholder = document.createElement("span");
+            placeholder.className =
+              "c3d-personalization-runtime-upload-placeholder";
+            placeholder.textContent = "Your artwork";
+            placeholder.hidden = Boolean(savedUrl);
+            layerEl.append(image, placeholder);
+
+            const label = document.createElement("label");
+            label.className = "c3d-personalization-runtime-upload";
+            const labelText = document.createElement("span");
+            labelText.textContent = layer.label;
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "image/png,image/jpeg,image/webp";
+            const helper = document.createElement("small");
+            helper.textContent = `PNG, JPG or WebP · max ${Math.round(layer.maxFileSizeBytes / 1024 / 1024)} MB`;
+            const uploadStatus = document.createElement("small");
+            uploadStatus.className =
+              "c3d-personalization-runtime-upload-status";
+            uploadStatus.textContent = savedUrl
+              ? "Artwork restored from this configuration."
+              : "File uploads directly to Shopify.";
+            input.addEventListener("change", () => {
+              const file = input.files?.[0];
+              if (!file) return;
+              void uploadCustomerArtwork({
+                file,
+                layer,
+                preview: image,
+                placeholder,
+                statusEl: uploadStatus,
+                fileInput: input,
+              }).catch(() => {});
+            });
+            label.append(labelText, input, helper, uploadStatus);
+            controls.append(label);
           } else {
             const key = layer.id;
             if (!(key in runtimeState.personalization)) {

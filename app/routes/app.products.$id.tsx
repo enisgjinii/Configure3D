@@ -580,6 +580,28 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
         color: String(form.get("color") ?? "#111111") || "#111111",
         align: "center",
       });
+    } else if (intent === "add-personalization-customer-image") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const safe = personalizationSafeRect(zone);
+      const label =
+        String(form.get("label") ?? "Upload your artwork").trim() ||
+        "Upload your artwork";
+      const widthMm = Math.max(10, safe.width * 0.65);
+      const heightMm = Math.max(10, safe.height * 0.65);
+      zone.layers.push({
+        id: `customer-image-${slugId(label, "artwork")}-${Date.now().toString(36)}`,
+        type: "customer_image",
+        label,
+        xMm: safe.x + Math.max(0, (safe.width - widthMm) / 2),
+        yMm: safe.y + Math.max(0, (safe.height - heightMm) / 2),
+        widthMm: Math.min(widthMm, safe.width),
+        heightMm: Math.min(heightMm, safe.height),
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: zone.layers.length + 1,
+        fit: "contain",
+        maxFileSizeBytes: 8 * 1024 * 1024,
+      });
     } else if (intent === "add-personalization-image") {
       const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
       const file = form.get("artwork");
@@ -2925,6 +2947,10 @@ export default function ProductWorkspace() {
                                         draggable={false}
                                         style={{ objectFit: layer.fit }}
                                       />
+                                    ) : layer.type === "customer_image" ? (
+                                      <span className="c3d-personalization-upload-placeholder">
+                                        Customer artwork
+                                      </span>
                                     ) : (
                                       <span
                                         style={{
@@ -3054,6 +3080,44 @@ export default function ProductWorkspace() {
                                 </small>
                                 <s-button type="submit" variant="primary">
                                   Upload & center logo
+                                </s-button>
+                              </Form>
+                            </section>
+
+                            <section>
+                              <div className="c3d-admin-eyebrow">
+                                Shopper upload
+                              </div>
+                              <h4>Let the customer upload artwork</h4>
+                              <Form
+                                method="post"
+                                className="c3d-personalization-mini-form"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="add-personalization-customer-image"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="zoneId"
+                                  value={zone.id}
+                                />
+                                <label>
+                                  <span>Customer-facing label</span>
+                                  <input
+                                    name="label"
+                                    defaultValue="Upload your artwork"
+                                    required
+                                  />
+                                </label>
+                                <small>
+                                  Shopper files upload directly to Shopify
+                                  through a signed app-proxy flow. PNG, JPG and
+                                  WebP are accepted up to 8 MB.
+                                </small>
+                                <s-button type="submit" variant="primary">
+                                  Add customer upload slot
                                 </s-button>
                               </Form>
                             </section>

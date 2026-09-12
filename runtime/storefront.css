@@ -926,3 +926,37 @@
     min-height: 150px;
   }
 }
+.c3d-personalization-runtime-upload-placeholder {
+  display: grid !important;
+  place-items: center;
+  width: 100% !important;
+  height: 100%;
+  padding: 4px !important;
+  border: 1px dashed rgba(55, 93, 119, 0.38);
+  background: rgba(244, 248, 250, 0.9);
+  color: #536a78;
+  font-size: 7px !important;
+  font-weight: 750;
+  text-align: center;
+  white-space: normal !important;
+}
+.c3d-personalization-runtime-upload small {
+  font-size: 7px;
+  line-height: 1.35;
+  opacity: 0.58;
+}
+.c3d-personalization-runtime-upload-status {
+  min-height: 10px;
+}
+.c3d-personalization-runtime-upload-status.is-success {
+  color: #247143;
+  opacity: 1;
+}
+.c3d-personalization-runtime-upload-status.is-error {
+  color: #a72727;
+  opacity: 1;
+}
+.c3d-personalization-runtime-upload input[type="file"] {
+  padding: 5px;
+  font-size: 8px;
+}

@@ -76,12 +76,18 @@ export function buildPersonalizationProductionSummary(graph: ProductGraph) {
               color: layer.color,
               align: layer.align,
             }
-          : {
-              sourceUrl: layer.sourceUrl,
-              shopifyFileId: layer.shopifyFileId ?? null,
-              originalFilename: layer.originalFilename ?? null,
-              fit: layer.fit,
-            }),
+          : layer.type === "image"
+            ? {
+                sourceUrl: layer.sourceUrl,
+                shopifyFileId: layer.shopifyFileId ?? null,
+                originalFilename: layer.originalFilename ?? null,
+                fit: layer.fit,
+              }
+            : {
+                customerUpload: true,
+                maxFileSizeBytes: layer.maxFileSizeBytes,
+                fit: layer.fit,
+              }),
       })),
   }));
 }
@@ -123,7 +129,10 @@ export function renderPersonalizationSvg(
         const textY = y + Math.min(layer.heightMm, layer.fontSizeMm);
         return `<text x="${textX}" y="${textY}" font-family="${xml(layer.fontFamily)}" font-size="${layer.fontSizeMm}mm" fill="${xml(layer.color)}" text-anchor="${anchor}" opacity="${layer.opacity}" transform="${transform}">${xml(text)}</text>`;
       }
-      const href = embeddedAssets[layer.id] ?? layer.sourceUrl;
+      const href =
+        embeddedAssets[layer.id] ??
+        (layer.type === "image" ? layer.sourceUrl : (values[layer.id] ?? ""));
+      if (!href) return "";
       const preserve =
         layer.fit === "cover" ? "xMidYMid slice" : "xMidYMid meet";
       return `<image x="${x}" y="${y}" width="${layer.widthMm}" height="${layer.heightMm}" href="${xml(href)}" preserveAspectRatio="${preserve}" opacity="${layer.opacity}" transform="${transform}" />`;

@@ -281,3 +281,93 @@ export async function uploadImageToShopify(input: {
     height: Number(current.image.height ?? 0) || null,
   };
 }
+
+export async function finalizeStagedImageToShopify(input: {
+  admin: ShopifyAdmin;
+  resourceUrl: string;
+  filename: string;
+  alt?: string;
+}) {
+  const create = await input.admin.graphql(
+    `#graphql
+      mutation Configure3DFinalizeStagedImage($files: [FileCreateInput!]!) {
+        fileCreate(files: $files) {
+          files {
+            id
+            fileStatus
+            alt
+            ... on MediaImage {
+              image { url width height }
+              fileErrors { code message }
+            }
+          }
+          userErrors { field message code }
+        }
+      }
+    `,
+    {
+      variables: {
+        files: [
+          {
+            contentType: "IMAGE",
+            originalSource: input.resourceUrl,
+            filename: input.filename,
+            alt: input.alt ?? `Configure3D customer artwork: ${input.filename}`,
+          },
+        ],
+      },
+    },
+  );
+  const created = await create.json();
+  const result = created.data?.fileCreate;
+  if (result?.userErrors?.length) {
+    throw new Error(
+      result.userErrors
+        .map((error: { message: string }) => error.message)
+        .join("; "),
+    );
+  }
+  const file = result?.files?.[0];
+  if (!file?.id)
+    throw new Error("Shopify returned no customer artwork record.");
+
+  let current = file;
+  for (let attempt = 0; attempt < 8 && !current?.image?.url; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const status = await input.admin.graphql(
+      `#graphql
+        query Configure3DCustomerArtworkStatus($id: ID!) {
+          node(id: $id) {
+            ... on MediaImage {
+              id
+              fileStatus
+              image { url width height }
+              fileErrors { code message }
+            }
+          }
+        }
+      `,
+      { variables: { id: file.id } },
+    );
+    const payload = await status.json();
+    current = payload.data?.node ?? current;
+    const errors = current?.fileErrors ?? [];
+    if (errors.length) {
+      throw new Error(
+        errors.map((error: { message: string }) => error.message).join("; "),
+      );
+    }
+  }
+  if (!current?.image?.url) {
+    throw new Error(
+      "Shopify is still processing the artwork. Try again shortly.",
+    );
+  }
+  return {
+    id: String(current.id ?? file.id),
+    status: String(current.fileStatus ?? "READY"),
+    url: String(current.image.url),
+    width: Number(current.image.width ?? 0) || null,
+    height: Number(current.image.height ?? 0) || null,
+  };
+}

@@ -97,7 +97,7 @@ const COLUMNS: Array<{
       {
         title: "2D personalization canvas",
         description:
-          "Beta merchant-defined print areas with millimeter dimensions, bleed and safe margins, text layers, Shopify-hosted PNG/JPG/WebP artwork, shopper text preview, safe-area QA, BOM metadata, and SVG production export.",
+          "Beta merchant-defined print areas with millimeter dimensions, bleed and safe margins, text layers, merchant and shopper artwork stored in Shopify Files, live preview, signed direct uploads, safe-area QA, BOM metadata, and SVG production export.",
         impact: "High",
         effort: "High",
         tag: "Personalization",
@@ -290,7 +290,7 @@ export default function RoadmapPage() {
         <NextStepCard
           eyebrow="Current priority"
           title="Validate personalization on real products, then add spatial AR"
-          description="Personalization now joins Decision Lens, Setup Copilot, Optimizer, and Quote v2 in Beta. Next, validate print files with merchant products and expand the same simple-first experience into device-safe AR preview and customer artwork intake."
+          description="Personalization now includes merchant artwork, shopper text, and signed direct-to-Shopify customer uploads. Next, validate print files with real merchant products and expand the same simple-first experience into device-safe AR preview."
           href="/demo"
           action="Preview storefront"
           secondaryHref="/app/products"

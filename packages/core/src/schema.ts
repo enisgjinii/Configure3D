@@ -182,6 +182,18 @@ const personalizationLayer = z.discriminatedUnion("type", [
     originalFilename: z.string().nullable().optional(),
     fit: z.enum(["contain", "cover"]),
   }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("customer_image"),
+    label: z.string().min(1),
+    ...personalizationPlacement,
+    fit: z.enum(["contain", "cover"]),
+    maxFileSizeBytes: z
+      .number()
+      .int()
+      .min(1024)
+      .max(10 * 1024 * 1024),
+  }),
 ]);
 
 const personalizationZone = z.object({
