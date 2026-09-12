@@ -363,7 +363,10 @@ export default function LibraryPage() {
                     </p>
                   </div>
                 </div>
-                <Form method="post" className="c3d-developer-form">
+                <Form
+                  method="post"
+                  className="c3d-resource-card-body c3d-developer-form"
+                >
                   <input
                     type="hidden"
                     name="intent"
@@ -389,7 +392,10 @@ export default function LibraryPage() {
                     </p>
                   </div>
                 </div>
-                <Form method="post" className="c3d-developer-form">
+                <Form
+                  method="post"
+                  className="c3d-resource-card-body c3d-developer-form"
+                >
                   <input
                     type="hidden"
                     name="intent"
@@ -425,7 +431,7 @@ export default function LibraryPage() {
 
   return (
     <s-page heading="Organization library" inlineSize="large">
-      <div className="c3d-resource-page">
+      <div className="c3d-resource-page c3d-layout-wide">
         <header className="c3d-resource-head">
           <div>
             <div className="c3d-resource-eyebrow">

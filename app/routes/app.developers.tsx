@@ -373,7 +373,10 @@ export default function DevelopersPage() {
                 </p>
               </div>
             </div>
-            <Form method="post" className="c3d-developer-form">
+            <Form
+              method="post"
+              className="c3d-resource-card-body c3d-developer-form"
+            >
               <input type="hidden" name="intent" value="create-api-key" />
               <label className="is-wide">
                 <span>Key name</span>
@@ -441,7 +444,10 @@ export default function DevelopersPage() {
                 </p>
               </div>
             </div>
-            <Form method="post" className="c3d-developer-form">
+            <Form
+              method="post"
+              className="c3d-resource-card-body c3d-developer-form"
+            >
               <input type="hidden" name="intent" value="create-webhook" />
               <label>
                 <span>Name</span>

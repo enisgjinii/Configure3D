@@ -43,6 +43,42 @@ for (const token of requiredContractTokens) {
   }
 }
 
+if (/--c3d-admin-/.test(contractSource)) {
+  failures.push(
+    "app/admin-resource.css: legacy --c3d-admin-* tokens are forbidden; use the single --c3d-ui-* contract",
+  );
+}
+for (const primitive of [
+  ".c3d-resource-card-body",
+  ".c3d-resource-card-footer",
+  ".c3d-resource-subcard",
+]) {
+  if (!contractSource.includes(primitive)) {
+    failures.push(
+      `app/admin-resource.css: missing shared card primitive ${primitive}`,
+    );
+  }
+}
+for (const selector of [
+  ".c3d-template-grid",
+  ".c3d-template-card",
+  ".c3d-template-apply",
+  ".c3d-developer-grid",
+  ".c3d-developer-form",
+  ".c3d-developer-list",
+  ".c3d-developer-row",
+]) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const count = (
+    contractSource.match(new RegExp(`^${escaped}\\s*\\{`, "gm")) ?? []
+  ).length;
+  if (count !== 1) {
+    failures.push(
+      `app/admin-resource.css: ${selector} must have exactly one canonical top-level definition (found ${count})`,
+    );
+  }
+}
+
 const routeDir = "app/routes";
 const shellByRoute = new Map([
   ["app._index.tsx", "c3d-studio-dashboard"],
@@ -69,12 +105,6 @@ for (const entry of fs.readdirSync(routeDir)) {
   if (!source.includes("<s-page") || ignoredPageRoutes.has(entry)) continue;
   auditedRoutes += 1;
   const requiredShell = shellByRoute.get(entry) ?? "c3d-resource-page";
-  if (!source.includes(`className="${requiredShell}`)) {
-    failures.push(
-      `${file}: page must use the shared ${requiredShell} shell so Shopify-admin spacing and typography remain consistent`,
-    );
-  }
-
   const requiredTier = shellByRoute.has(entry)
     ? "c3d-layout-workbench"
     : [
@@ -92,10 +122,23 @@ for (const entry of fs.readdirSync(routeDir)) {
         ].includes(entry)
       ? "c3d-layout-wide"
       : "c3d-layout-standard";
-  if (!source.includes(requiredTier)) {
+  const rootPattern =
+    /className="(c3d-(?:resource-page|studio-dashboard|settings-shell|admin-shell)[^"]*)"/g;
+  const roots = [...source.matchAll(rootPattern)].map((match) => match[1]);
+  if (!roots.length) {
     failures.push(
-      `${file}: page must declare ${requiredTier} so composition geometry remains intentional across the app`,
+      `${file}: page must use the shared ${requiredShell} shell so Shopify-admin spacing and typography remain consistent`,
     );
+  }
+  for (const root of roots) {
+    if (!root.split(/\s+/).includes(requiredShell)) {
+      failures.push(`${file}: root "${root}" must use ${requiredShell}`);
+    }
+    if (!root.split(/\s+/).includes(requiredTier)) {
+      failures.push(
+        `${file}: every render root must declare ${requiredTier}; found "${root}"`,
+      );
+    }
   }
 }
 
@@ -113,5 +156,5 @@ if (failures.length) {
 }
 
 console.log(
-  `Admin UI audit passed: ${cssFiles.length} CSS surfaces, ${auditedRoutes} embedded routes, unified type/control/page contract, sentence-case labels, consistent shells and s-page width.`,
+  `Admin UI audit passed: ${cssFiles.length} CSS surfaces, ${auditedRoutes} embedded routes, one token namespace, canonical card anatomy, every render root tiered, readable type, sentence-case labels, and consistent Shopify-admin geometry.`,
 );

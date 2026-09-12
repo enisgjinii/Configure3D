@@ -1048,12 +1048,9 @@
     box-shadow 0.14s ease,
     transform 0.14s ease;
 }
-.c3d-resource-card:hover,
 .c3d-plan-card:hover,
-.c3d-health-card:hover,
 .c3d-material-card:hover {
   border-color: #d4d7da;
-  box-shadow: 0 4px 14px rgba(31, 33, 36, 0.055);
 }
 .c3d-resource-row {
   transition:
@@ -1775,234 +1772,6 @@
   align-items: center;
   flex-wrap: wrap;
 }
-.c3d-template-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.c3d-template-card {
-  display: grid;
-  gap: 11px;
-  padding: 16px;
-  border: 1px solid #e1e3e5;
-  border-radius: 12px;
-  background: #fff;
-}
-.c3d-template-card > header {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: flex-start;
-}
-.c3d-template-card h3 {
-  margin: 3px 0 0;
-  font-size: 15px;
-}
-.c3d-template-card > p {
-  margin: 0;
-  color: #6d7175;
-  font-size: 12px;
-  line-height: 1.55;
-}
-.c3d-template-best-for {
-  color: #50565a;
-  font-size: 12px;
-  font-weight: 700;
-}
-.c3d-template-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.c3d-template-options > span {
-  display: grid;
-  gap: 2px;
-  padding: 8px;
-  border: 1px solid #eceeef;
-  border-radius: 8px;
-  background: #fafbfb;
-}
-.c3d-template-options strong {
-  font-size: 12px;
-}
-.c3d-template-options small {
-  font-size: 12px;
-  color: #7b8084;
-  text-transform: capitalize;
-}
-.c3d-template-apply {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: end;
-  padding-top: 8px;
-  border-top: 1px solid #edf0f1;
-}
-.c3d-template-apply label {
-  display: grid;
-  gap: 4px;
-}
-.c3d-template-apply label > span {
-  font-size: 12px;
-  font-weight: 750;
-  color: #62676b;
-}
-.c3d-template-apply select {
-  min-height: 34px;
-  padding: 6px 8px;
-  border: 1px solid #c9cccf;
-  border-radius: 8px;
-  background: #fff;
-  color: #202223;
-  font: inherit;
-  font-size: 12px;
-}
-@media (max-width: 900px) {
-  .c3d-template-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 520px) {
-  .c3d-template-options,
-  .c3d-template-apply {
-    grid-template-columns: 1fr;
-  }
-}
-.c3d-developer-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.c3d-developer-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 8px;
-  align-items: end;
-  margin-top: 10px;
-}
-.c3d-developer-form label {
-  display: grid;
-  gap: 4px;
-}
-.c3d-developer-form label > span,
-.c3d-developer-form legend {
-  font-size: 12px;
-  font-weight: 750;
-  color: #62676b;
-}
-.c3d-developer-form input[type="text"],
-.c3d-developer-form input[type="url"] {
-  min-height: 34px;
-  padding: 6px 8px;
-  border: 1px solid #c9cccf;
-  border-radius: 8px;
-  background: #fff;
-  color: #202223;
-  font: inherit;
-  font-size: 12px;
-}
-.c3d-developer-form fieldset {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 8px;
-  border: 1px solid #e1e3e5;
-  border-radius: 8px;
-}
-.c3d-developer-form .is-wide {
-  grid-column: 1 / -1;
-}
-.c3d-developer-check {
-  display: flex !important;
-  grid-template-columns: auto 1fr !important;
-  align-items: center;
-  gap: 5px !important;
-  font-size: 12px;
-}
-.c3d-developer-list {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-}
-.c3d-developer-row {
-  display: grid;
-  grid-template-columns: minmax(180px, 1.2fr) minmax(140px, 1fr) auto auto;
-  gap: 9px;
-  align-items: center;
-  padding: 9px;
-  border: 1px solid #eceeef;
-  border-radius: 9px;
-  background: #fafbfb;
-}
-.c3d-developer-row > span:first-child {
-  display: grid;
-  gap: 2px;
-}
-.c3d-developer-row strong {
-  font-size: 12px;
-}
-.c3d-developer-row small,
-.c3d-developer-row > span:nth-child(2) {
-  font-size: 12px;
-  color: #6d7175;
-  overflow-wrap: anywhere;
-}
-.c3d-developer-actions {
-  display: flex;
-  gap: 4px;
-}
-.c3d-secret-once {
-  display: grid;
-  gap: 5px;
-  margin-top: 8px;
-  padding: 9px;
-  border: 1px solid #b8dbc5;
-  border-radius: 8px;
-  background: #f2faf5;
-}
-.c3d-secret-once strong {
-  font-size: 12px;
-}
-.c3d-secret-once code {
-  overflow-wrap: anywhere;
-  font-size: 12px;
-}
-.c3d-api-docs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.c3d-api-docs code {
-  padding: 9px;
-  border: 1px solid #e3e6e8;
-  border-radius: 8px;
-  background: #f8f9fa;
-  font-size: 12px;
-}
-.c3d-developer-note {
-  font-size: 12px;
-  line-height: 1.6;
-  color: #666d72;
-}
-.c3d-developer-note code {
-  font-size: 12px;
-}
-@media (max-width: 1050px) {
-  .c3d-developer-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 700px) {
-  .c3d-developer-form,
-  .c3d-developer-row,
-  .c3d-api-docs {
-    grid-template-columns: 1fr;
-  }
-  .c3d-developer-form .is-wide {
-    grid-column: auto;
-  }
-}
 .c3d-team-list {
   display: grid;
   gap: 6px;
@@ -2392,17 +2161,27 @@
 
 /* Configure3D admin design system — aligned to Shopify Admin / Polaris density. */
 .c3d-app-route {
-  --c3d-admin-text: #303030;
-  --c3d-admin-subdued: #616161;
-  --c3d-admin-border: #dedede;
-  --c3d-admin-surface: #ffffff;
-  --c3d-admin-surface-subdued: #f7f7f7;
-  --c3d-admin-radius: 12px;
-  --c3d-admin-control-height: 36px;
-  --c3d-admin-body-size: 13px;
-  --c3d-admin-caption-size: 12px;
-  color: var(--c3d-admin-text);
-  font-size: var(--c3d-admin-body-size);
+  --c3d-ui-space-1: 4px;
+  --c3d-ui-space-2: 8px;
+  --c3d-ui-space-3: 12px;
+  --c3d-ui-space-4: 16px;
+  --c3d-ui-space-5: 20px;
+  --c3d-ui-space-6: 24px;
+  --c3d-ui-radius-control: 8px;
+  --c3d-ui-radius-surface: 12px;
+  --c3d-ui-border: #dedede;
+  --c3d-ui-border-subdued: #ececec;
+  --c3d-ui-text: #303030;
+  --c3d-ui-text-subdued: #616161;
+  --c3d-ui-surface: #ffffff;
+  --c3d-ui-surface-subdued: #f7f7f7;
+  --c3d-ui-control-height: 36px;
+  --c3d-ui-caption: 12px;
+  --c3d-ui-body: 13px;
+  --c3d-ui-section-title: 14px;
+  --c3d-ui-page-title: 20px;
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
   line-height: 1.45;
 }
 .c3d-app-route .c3d-resource-page {
@@ -2417,8 +2196,8 @@
 .c3d-app-route .c3d-studio-stage-panel,
 .c3d-app-route .c3d-admin-sidebar,
 .c3d-app-route .c3d-kpi-card {
-  border-color: var(--c3d-admin-border);
-  border-radius: var(--c3d-admin-radius);
+  border-color: var(--c3d-ui-border);
+  border-radius: var(--c3d-ui-radius-surface);
 }
 .c3d-app-route .c3d-resource-head,
 .c3d-app-route .c3d-settings-head,
@@ -2433,8 +2212,8 @@
 .c3d-app-route .c3d-settings-nav-head span,
 .c3d-app-route .c3d-studio-eyebrow,
 .c3d-app-route .c3d-next-step-copy > span {
-  color: var(--c3d-admin-subdued);
-  font-size: var(--c3d-admin-caption-size);
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
   font-weight: 600;
   letter-spacing: normal;
   line-height: 1.35;
@@ -2469,8 +2248,8 @@
 .c3d-app-route .c3d-developer-note,
 .c3d-app-route .c3d-team-role-grid p,
 .c3d-app-route .c3d-library-item-grid article > p {
-  color: var(--c3d-admin-subdued);
-  font-size: var(--c3d-admin-body-size);
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
   line-height: 1.5;
 }
 .c3d-app-route small,
@@ -2478,7 +2257,7 @@
 .c3d-app-route .c3d-admin-pill,
 .c3d-app-route .c3d-settings-pill,
 .c3d-app-route .c3d-studio-status {
-  font-size: var(--c3d-admin-caption-size);
+  font-size: var(--c3d-ui-caption);
   line-height: 1.35;
 }
 .c3d-app-route
@@ -2487,14 +2266,14 @@
   ),
 .c3d-app-route select,
 .c3d-app-route textarea {
-  min-height: var(--c3d-admin-control-height);
+  min-height: var(--c3d-ui-control-height);
   box-sizing: border-box;
   border-color: #8a8a8a;
   border-radius: 8px;
-  color: var(--c3d-admin-text);
-  background: var(--c3d-admin-surface);
+  color: var(--c3d-ui-text);
+  background: var(--c3d-ui-surface);
   font: inherit;
-  font-size: var(--c3d-admin-body-size);
+  font-size: var(--c3d-ui-body);
   line-height: 20px;
 }
 .c3d-app-route textarea {
@@ -2526,7 +2305,7 @@
 .c3d-app-route .c3d-approval-product strong,
 .c3d-app-route .c3d-library-item-grid article > strong,
 .c3d-app-route .c3d-library-import-list strong {
-  font-size: var(--c3d-admin-body-size);
+  font-size: var(--c3d-ui-body);
   line-height: 1.4;
 }
 .c3d-app-route .c3d-resource-head-actions {
@@ -2588,8 +2367,25 @@
   }
 }
 
+/* Shared card anatomy: header -> body -> footer. */
+.c3d-resource-card-body {
+  padding: 16px;
+}
+.c3d-resource-card-footer {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--c3d-ui-border-subdued);
+  background: #fafafa;
+}
+.c3d-resource-subcard {
+  border: 1px solid var(--c3d-ui-border);
+  border-radius: 10px;
+  background: var(--c3d-ui-surface);
+}
+
 /* Merchant-facing form surfaces: keep custom controls consistent with Shopify Admin. */
 .c3d-developer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 16px;
 }
@@ -2597,11 +2393,15 @@
   min-width: 0;
 }
 .c3d-developer-form {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   align-items: start;
   margin: 0;
-  padding: 16px;
+}
+.c3d-developer-form label {
+  display: grid;
+  gap: 4px;
 }
 .c3d-developer-form > label,
 .c3d-developer-form > fieldset,
@@ -2610,7 +2410,7 @@
 }
 .c3d-developer-form label > span,
 .c3d-developer-form legend {
-  color: var(--c3d-admin-text);
+  color: var(--c3d-ui-text);
   font-size: 13px;
   font-weight: 550;
   line-height: 1.35;
@@ -2632,7 +2432,7 @@
   padding: 12px;
   border: 0;
   border-radius: 10px;
-  background: var(--c3d-admin-surface-subdued);
+  background: var(--c3d-ui-surface-subdued);
 }
 .c3d-developer-form fieldset legend {
   width: 100%;
@@ -2652,10 +2452,10 @@
   align-items: center;
   gap: 8px !important;
   padding: 8px 10px;
-  border: 1px solid var(--c3d-admin-border);
+  border: 1px solid var(--c3d-ui-border);
   border-radius: 8px;
-  background: var(--c3d-admin-surface);
-  color: var(--c3d-admin-text);
+  background: var(--c3d-ui-surface);
+  color: var(--c3d-ui-text);
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
@@ -2672,6 +2472,7 @@
   accent-color: #303030;
 }
 .c3d-developer-list {
+  display: grid;
   gap: 8px;
   margin: 0;
   padding: 0 16px 16px;
@@ -2683,50 +2484,72 @@
   justify-items: start;
   min-height: 0;
   padding: 12px;
-  border: 1px dashed var(--c3d-admin-border);
+  border: 1px dashed var(--c3d-ui-border);
   border-radius: 8px;
-  background: var(--c3d-admin-surface-subdued);
-  color: var(--c3d-admin-subdued);
+  background: var(--c3d-ui-surface-subdued);
+  color: var(--c3d-ui-text-subdued);
   text-align: left;
 }
 .c3d-developer-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(140px, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
   padding: 12px;
-  border-color: var(--c3d-admin-border);
+  border: 1px solid var(--c3d-ui-border);
   border-radius: 10px;
-  background: var(--c3d-admin-surface);
+  background: var(--c3d-ui-surface);
+}
+.c3d-developer-row > span:first-child {
+  display: grid;
+  gap: 2px;
 }
 .c3d-developer-row > span:nth-child(2) {
-  color: var(--c3d-admin-subdued);
+  color: var(--c3d-ui-text-subdued);
   line-height: 1.4;
 }
 .c3d-developer-actions {
+  display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
 .c3d-api-docs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 16px;
 }
 .c3d-api-docs code {
   padding: 10px 12px;
-  border-color: var(--c3d-admin-border);
+  border-color: var(--c3d-ui-border);
   border-radius: 8px;
-  background: var(--c3d-admin-surface-subdued);
-  color: var(--c3d-admin-text);
+  background: var(--c3d-ui-surface-subdued);
+  color: var(--c3d-ui-text);
   font-size: 13px;
   line-height: 1.4;
 }
 .c3d-developer-note {
   margin: 0;
   padding: 0 16px 16px;
-  color: var(--c3d-admin-subdued);
+  color: var(--c3d-ui-text-subdued);
   font-size: 13px;
+  line-height: 1.6;
+}
+.c3d-developer-note code,
+.c3d-secret-once code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
 }
 .c3d-secret-once {
+  display: grid;
+  gap: 5px;
   margin-top: 12px;
   padding: 12px;
+  border: 1px solid #b8dbc5;
+  border-radius: 8px;
+  background: #f2faf5;
 }
 
 /* Team, approvals, and organization library use the same card-body rhythm. */
@@ -2748,8 +2571,8 @@
 .c3d-approval-row,
 .c3d-team-role-grid article,
 .c3d-library-item-grid article {
-  border-color: var(--c3d-admin-border);
-  background: var(--c3d-admin-surface);
+  border-color: var(--c3d-ui-border);
+  background: var(--c3d-ui-surface);
 }
 .c3d-team-row,
 .c3d-approval-row {
@@ -2777,7 +2600,7 @@
 .c3d-library-item-grid article > p,
 .c3d-library-item-grid article > small,
 .c3d-library-import-list small {
-  color: var(--c3d-admin-subdued);
+  color: var(--c3d-ui-text-subdued);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -2791,8 +2614,8 @@
 .c3d-library-production-list > div,
 .c3d-library-import-list > div {
   padding: 12px;
-  border-color: var(--c3d-admin-border);
-  background: var(--c3d-admin-surface);
+  border-color: var(--c3d-ui-border);
+  background: var(--c3d-ui-surface);
 }
 
 @media (max-width: 760px) {
@@ -2859,54 +2682,90 @@
   justify-items: start;
   min-height: 0;
   padding: 20px 16px;
-  color: var(--c3d-admin-subdued);
+  color: var(--c3d-ui-text-subdued);
   text-align: left;
 }
 
-/* Templates are browse cards: constrain the card measure and separate actions from content. */
+/* Templates use the same card anatomy as every other resource surface. */
 .c3d-template-grid {
-  grid-template-columns: repeat(auto-fit, minmax(420px, 600px));
-  justify-content: start;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 16px;
 }
 .c3d-template-card {
-  align-self: start;
-  gap: 12px;
-  padding: 16px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-self: stretch;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
 }
-.c3d-template-card > p {
-  font-size: 13px;
+.c3d-template-card > .c3d-resource-card-head {
+  align-items: flex-start;
+}
+.c3d-template-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.c3d-template-body > p {
+  margin: 0;
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
+  line-height: 1.5;
+}
+.c3d-template-best-for {
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-caption);
+  font-weight: 600;
+  line-height: 1.45;
 }
 .c3d-template-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .c3d-template-options > span {
+  display: grid;
   min-height: 48px;
+  align-content: center;
+  gap: 2px;
   padding: 10px 12px;
-  border-color: var(--c3d-admin-border);
-  background: var(--c3d-admin-surface-subdued);
+  border: 1px solid var(--c3d-ui-border);
+  border-radius: var(--c3d-ui-radius-control);
+  background: var(--c3d-ui-surface-subdued);
 }
 .c3d-template-options strong {
-  font-size: 13px;
-}
-.c3d-template-apply {
-  gap: 12px;
-  margin: 0 -16px -16px;
-  padding: 12px 16px 16px;
-  border-top: 1px solid var(--c3d-admin-border);
-  background: #fafafa;
-}
-.c3d-template-apply label > span {
-  color: var(--c3d-admin-subdued);
-  font-size: 12px;
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
   font-weight: 600;
 }
-.c3d-template-apply select {
-  min-height: 36px;
-  border-color: #8a8a8a;
-  font-size: 13px;
+.c3d-template-options small {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+  text-transform: capitalize;
 }
-
+.c3d-template-apply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 0;
+}
+.c3d-template-apply label {
+  display: grid;
+  gap: 4px;
+}
+.c3d-template-apply label > span {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+  font-weight: 600;
+}
+.c3d-template-empty-footer {
+  justify-items: start;
+  text-align: left;
+}
 @media (max-width: 900px) {
   .c3d-library-setup-grid,
   .c3d-approval-product-grid,
@@ -3315,27 +3174,6 @@
 /* Configure3D unified Shopify Admin contract                                  */
 /* One visual language across resource pages, Studio, Settings, and Workspace. */
 /* ========================================================================== */
-.c3d-app-route {
-  --c3d-ui-space-1: 4px;
-  --c3d-ui-space-2: 8px;
-  --c3d-ui-space-3: 12px;
-  --c3d-ui-space-4: 16px;
-  --c3d-ui-space-5: 20px;
-  --c3d-ui-space-6: 24px;
-  --c3d-ui-radius-control: 8px;
-  --c3d-ui-radius-surface: 12px;
-  --c3d-ui-border: #dedede;
-  --c3d-ui-border-subdued: #ececec;
-  --c3d-ui-text: #303030;
-  --c3d-ui-text-subdued: #616161;
-  --c3d-ui-surface: #ffffff;
-  --c3d-ui-surface-subdued: #f7f7f7;
-  --c3d-ui-control-height: 36px;
-  --c3d-ui-caption: 12px;
-  --c3d-ui-body: 13px;
-  --c3d-ui-section-title: 14px;
-  --c3d-ui-page-title: 20px;
-}
 
 /* Shared page measure and vertical rhythm. */
 .c3d-app-route
@@ -4030,5 +3868,168 @@
       .c3d-admin-pagehead
     ) {
     min-height: 0;
+  }
+}
+
+/* ========================================================================== */
+/* Unified micro-patterns: subcards, markers, callouts, and internal hierarchy. */
+/* ========================================================================== */
+.c3d-app-route
+  :is(
+    .c3d-material-card,
+    .c3d-health-card,
+    .c3d-plan-card,
+    .c3d-roadmap-column,
+    .c3d-team-role-grid article,
+    .c3d-approval-product,
+    .c3d-library-item-grid article,
+    .c3d-friendly-option-card,
+    .c3d-personalization-layer-editor,
+    .c3d-part-inspector
+  ) {
+  border: 1px solid var(--c3d-ui-border);
+  border-radius: 10px;
+  background: var(--c3d-ui-surface);
+  box-shadow: none;
+}
+.c3d-app-route .c3d-plan-card.is-current {
+  border-color: #6ba987;
+  box-shadow: 0 0 0 1px #b7dcc8;
+}
+.c3d-app-route
+  :is(
+    .c3d-material-card-copy strong,
+    .c3d-health-card-head strong,
+    .c3d-roadmap-column-head strong,
+    .c3d-team-role-grid header strong,
+    .c3d-approval-product > header strong,
+    .c3d-library-item-grid article > strong
+  ) {
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.c3d-app-route
+  :is(
+    .c3d-material-card-copy small,
+    .c3d-health-card-head small,
+    .c3d-roadmap-column-head small,
+    .c3d-team-role-grid header span,
+    .c3d-approval-product > header small,
+    .c3d-library-item-grid article > small
+  ) {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+  line-height: 1.4;
+}
+
+/* Small numbered/position markers use one shape and density. */
+.c3d-app-route
+  :is(
+    .c3d-onboarding-number,
+    .c3d-panel-count,
+    .c3d-part-index,
+    .c3d-setup-number
+  ) {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  flex: 0 0 28px;
+  border-radius: 8px;
+  font-size: var(--c3d-ui-caption);
+  font-weight: 650;
+  line-height: 1;
+}
+
+/* Recommended-next-step remains distinct, but uses the same surface geometry. */
+.c3d-app-route .c3d-next-step {
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #d9e3f2;
+  border-left: 3px solid #6b8fd6;
+  border-radius: var(--c3d-ui-radius-surface);
+  background: var(--c3d-ui-surface);
+  box-shadow: none;
+}
+.c3d-app-route .c3d-next-step-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.c3d-app-route .c3d-next-step-copy > strong {
+  color: var(--c3d-ui-text);
+  font-size: var(--c3d-ui-body);
+  font-weight: 600;
+}
+.c3d-app-route .c3d-next-step-copy > p {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+}
+
+/* Structural surfaces stay still; hover is reserved for interactive rows/actions. */
+.c3d-app-route
+  :is(
+    .c3d-resource-card,
+    .c3d-plan-card,
+    .c3d-health-card,
+    .c3d-material-card,
+    .c3d-roadmap-column
+  ):hover {
+  border-color: var(--c3d-ui-border);
+  box-shadow: none;
+  transform: none;
+}
+.c3d-app-route .c3d-plan-card.is-current:hover {
+  border-color: #6ba987;
+  box-shadow: 0 0 0 1px #b7dcc8;
+}
+
+/* Context notes share the same compact neutral treatment everywhere. */
+.c3d-app-route .c3d-context-note {
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--c3d-ui-border-subdued);
+  border-radius: var(--c3d-ui-radius-control);
+  background: var(--c3d-ui-surface-subdued);
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-caption);
+}
+
+/* Final density normalization for full and compact subcards. */
+.c3d-app-route
+  :is(
+    .c3d-plan-card,
+    .c3d-approval-product,
+    .c3d-team-role-grid article,
+    .c3d-library-item-grid article
+  ) {
+  padding: 16px;
+}
+.c3d-app-route :is(.c3d-material-card, .c3d-health-card) {
+  padding: 12px;
+}
+.c3d-app-route .c3d-plan-card {
+  gap: 12px;
+}
+.c3d-app-route :is(.c3d-plan-card > p, .c3d-plan-card li) {
+  color: var(--c3d-ui-text-subdued);
+  font-size: var(--c3d-ui-body);
+  line-height: 1.45;
+}
+.c3d-app-route .c3d-roadmap-column-head {
+  padding: 12px 16px;
+}
+.c3d-app-route .c3d-roadmap-item {
+  padding: 12px 16px;
+}
+@media (max-width: 620px) {
+  .c3d-app-route :is(.c3d-template-options, .c3d-template-apply) {
+    grid-template-columns: 1fr;
+  }
+  .c3d-app-route .c3d-template-apply s-button {
+    justify-self: start;
   }
 }

@@ -151,8 +151,11 @@ export default function TemplatesPage() {
 
         <div className="c3d-template-grid">
           {data.templates.map((template) => (
-            <article className="c3d-template-card" key={template.id}>
-              <header>
+            <article
+              className="c3d-resource-card c3d-template-card"
+              key={template.id}
+            >
+              <div className="c3d-resource-card-head">
                 <div>
                   <div className="c3d-resource-eyebrow">
                     {template.category}
@@ -162,21 +165,26 @@ export default function TemplatesPage() {
                 <span className="c3d-resource-pill">
                   {template.options.length} choices
                 </span>
-              </header>
-              <p>{template.description}</p>
-              <small className="c3d-template-best-for">
-                Best for: {template.bestFor}
-              </small>
-              <div className="c3d-template-options">
-                {template.options.map((option) => (
-                  <span key={option.key}>
-                    <strong>{option.label}</strong>
-                    <small>{option.type.replaceAll("_", " ")}</small>
-                  </span>
-                ))}
+              </div>
+              <div className="c3d-resource-card-body c3d-template-body">
+                <p>{template.description}</p>
+                <small className="c3d-template-best-for">
+                  Best for: {template.bestFor}
+                </small>
+                <div className="c3d-template-options">
+                  {template.options.map((option) => (
+                    <span key={option.key}>
+                      <strong>{option.label}</strong>
+                      <small>{option.type.replaceAll("_", " ")}</small>
+                    </span>
+                  ))}
+                </div>
               </div>
               {data.products.length ? (
-                <Form method="post" className="c3d-template-apply">
+                <Form
+                  method="post"
+                  className="c3d-resource-card-footer c3d-template-apply"
+                >
                   <input type="hidden" name="templateId" value={template.id} />
                   <label>
                     <span>Apply to product</span>
@@ -197,7 +205,7 @@ export default function TemplatesPage() {
                   </s-button>
                 </Form>
               ) : (
-                <div className="c3d-resource-empty">
+                <div className="c3d-resource-card-footer c3d-resource-empty c3d-template-empty-footer">
                   <strong>Create a configurator product first</strong>
                   <span>
                     Templates apply to an existing versioned Product Graph.
