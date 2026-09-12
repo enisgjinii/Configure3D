@@ -1,4 +1,5 @@
 import "@shopify/shopify-app-react-router/adapters/node";
+import { setAbstractFetchFunc } from "@shopify/shopify-api/runtime";
 import {
   ApiVersion,
   AppDistribution,
@@ -7,8 +8,11 @@ import {
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
 import prisma from "./db.server";
+import { createTimedShopifyFetch } from "./lib/shopify-http.server";
 import { FastPrismaSessionStorage } from "./lib/fast-prisma-session-storage.server";
 import { PLAN_GROWTH, PLAN_SCALE, PLAN_STARTER } from "./saas/plans";
+
+setAbstractFetchFunc(createTimedShopifyFetch());
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,

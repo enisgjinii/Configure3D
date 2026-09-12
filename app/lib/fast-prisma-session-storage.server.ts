@@ -170,7 +170,18 @@ export class FastPrismaSessionStorage implements SessionStorage {
       record("load", startedAt, "hit");
       return cached.session;
     }
-    const row = await this.prisma.session.findUnique({ where: { id } });
+    const slowTimer = setTimeout(() => {
+      console.warn("[session-storage] slow session lookup", {
+        kind: id.startsWith("offline_") ? "offline" : "online",
+        elapsedMs: Math.round(performance.now() - startedAt),
+      });
+    }, 1_500);
+    let row;
+    try {
+      row = await this.prisma.session.findUnique({ where: { id } });
+    } finally {
+      clearTimeout(slowTimer);
+    }
     if (!row) {
       record("load", startedAt, "miss");
       return undefined;
