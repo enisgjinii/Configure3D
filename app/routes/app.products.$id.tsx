@@ -8,15 +8,24 @@ import {
 } from "@configure3d/core/decision-intelligence";
 import { analyzeRuleSet } from "@configure3d/core/rule-diagnostics";
 import {
+  layerInsideSafeArea,
+  personalizationSafeRect,
+} from "@configure3d/core/personalization";
+import {
   buildSetupSuggestions,
   getMaterialSlotCandidates,
   getModelPartCandidates,
 } from "@configure3d/core/setup-assistance";
-import type { RuleOperator } from "@configure3d/core/types";
+import type {
+  PersonalizationLayer,
+  PersonalizationZone,
+  RuleOperator,
+} from "@configure3d/core/types";
 import { invalidateClientRouteCache } from "../lib/client-route-cache";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { getBillingState } from "../saas/merchant.server";
+import { uploadImageToShopify } from "../saas/shopify-file.server";
 import {
   invalidateAdminRouteData,
   loadAdminRouteData,
@@ -41,6 +50,7 @@ const SECTIONS = [
   ["materials", "Finishes"],
   ["components", "Parts"],
   ["options", "Customer choices"],
+  ["personalization", "Personalization"],
   ["intelligence", "Decision Lens"],
   ["rules", "Rules"],
   ["pricing", "Pricing"],
@@ -62,6 +72,7 @@ const SECTION_GROUPS = [
       "components",
       "materials",
       "options",
+      "personalization",
     ],
   },
   {
@@ -109,7 +120,12 @@ const SECTION_DETAILS: Record<Section, { title: string; description: string }> =
     options: {
       title: "Customer choices",
       description:
-        "Decide what shoppers can choose — colors, sizes, materials, text, uploads, add-ons, and more.",
+        "Decide what shoppers can choose — colors, sizes, materials, text, add-ons, and more.",
+    },
+    personalization: {
+      title: "Personalization",
+      description:
+        "Set up print areas, safe zones, text, logos, production dimensions, and print-ready artwork.",
     },
     intelligence: {
       title: "Decision Lens",
@@ -156,6 +172,53 @@ type Section = (typeof SECTIONS)[number][0];
 
 function actor(session: any) {
   return session.shop;
+}
+
+function personalizationRoot(graph: ProductGraph) {
+  graph.personalization ??= { zones: [] };
+  return graph.personalization;
+}
+
+function personalizationZone(graph: ProductGraph, zoneId: string) {
+  const zone = personalizationRoot(graph).zones.find(
+    (item) => item.id === zoneId,
+  );
+  if (!zone) throw new Error("Print area not found.");
+  return zone;
+}
+
+function personalizationLayer(
+  zone: PersonalizationZone,
+  layerId: string,
+): PersonalizationLayer {
+  const layer = zone.layers.find((item) => item.id === layerId);
+  if (!layer) throw new Error("Personalization layer not found.");
+  return layer;
+}
+
+function formNumber(
+  form: FormData,
+  name: string,
+  fallback: number,
+  options?: { min?: number; max?: number },
+) {
+  const raw = String(form.get(name) ?? "").trim();
+  const value = raw === "" ? fallback : Number(raw);
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a number.`);
+  if (options?.min !== undefined && value < options.min)
+    throw new Error(`${name} must be at least ${options.min}.`);
+  if (options?.max !== undefined && value > options.max)
+    throw new Error(`${name} must be at most ${options.max}.`);
+  return value;
+}
+
+function slugId(value: string, fallback = "item") {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || fallback
+  );
 }
 
 async function loadWorkspace(id: string, shop: string) {
@@ -397,6 +460,267 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       if (!Number.isFinite(amount) || amount < 0)
         throw new Error("Base price must be zero or greater.");
       graph.pricing.base = { type: "literal", value: amount };
+    } else if (intent === "add-personalization-zone") {
+      const name =
+        String(form.get("name") ?? "Print area").trim() || "Print area";
+      const widthMm = formNumber(form, "widthMm", 200, { min: 10, max: 2000 });
+      const heightMm = formNumber(form, "heightMm", 100, {
+        min: 10,
+        max: 2000,
+      });
+      const bleedMm = formNumber(form, "bleedMm", 3, { min: 0, max: 50 });
+      const safeMarginMm = formNumber(form, "safeMarginMm", 5, {
+        min: 0,
+        max: Math.min(widthMm, heightMm) / 2 - 0.01,
+      });
+      const dpi = Math.round(
+        formNumber(form, "dpi", 300, { min: 72, max: 1200 }),
+      );
+      const targetMeshRef = String(form.get("targetMeshRef") ?? "").trim();
+      personalizationRoot(graph).zones.push({
+        id: `print-area-${slugId(name)}-${Date.now().toString(36)}`,
+        name,
+        widthMm,
+        heightMm,
+        bleedMm,
+        dpi,
+        safeArea: {
+          topMm: safeMarginMm,
+          rightMm: safeMarginMm,
+          bottomMm: safeMarginMm,
+          leftMm: safeMarginMm,
+        },
+        targetMeshRefs: targetMeshRef ? [targetMeshRef] : [],
+        backgroundColor: null,
+        layers: [],
+      });
+    } else if (intent === "update-personalization-zone") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const widthMm = formNumber(form, "widthMm", zone.widthMm, {
+        min: 10,
+        max: 2000,
+      });
+      const heightMm = formNumber(form, "heightMm", zone.heightMm, {
+        min: 10,
+        max: 2000,
+      });
+      const safeArea = {
+        topMm: formNumber(form, "safeTopMm", zone.safeArea.topMm, { min: 0 }),
+        rightMm: formNumber(form, "safeRightMm", zone.safeArea.rightMm, {
+          min: 0,
+        }),
+        bottomMm: formNumber(form, "safeBottomMm", zone.safeArea.bottomMm, {
+          min: 0,
+        }),
+        leftMm: formNumber(form, "safeLeftMm", zone.safeArea.leftMm, {
+          min: 0,
+        }),
+      };
+      if (safeArea.leftMm + safeArea.rightMm >= widthMm) {
+        throw new Error(
+          "Left and right safe margins must leave printable width.",
+        );
+      }
+      if (safeArea.topMm + safeArea.bottomMm >= heightMm) {
+        throw new Error(
+          "Top and bottom safe margins must leave printable height.",
+        );
+      }
+      zone.name = String(form.get("name") ?? zone.name).trim() || zone.name;
+      zone.widthMm = widthMm;
+      zone.heightMm = heightMm;
+      zone.bleedMm = formNumber(form, "bleedMm", zone.bleedMm, {
+        min: 0,
+        max: 50,
+      });
+      zone.dpi = Math.round(
+        formNumber(form, "dpi", zone.dpi, { min: 72, max: 1200 }),
+      );
+      zone.safeArea = safeArea;
+      const targetMeshRef = String(form.get("targetMeshRef") ?? "").trim();
+      zone.targetMeshRefs = targetMeshRef ? [targetMeshRef] : [];
+      const background = String(form.get("backgroundColor") ?? "").trim();
+      zone.backgroundColor = background || null;
+    } else if (intent === "delete-personalization-zone") {
+      const zoneId = String(form.get("zoneId") ?? "");
+      personalizationRoot(graph).zones = personalizationRoot(
+        graph,
+      ).zones.filter((zone) => zone.id !== zoneId);
+    } else if (intent === "add-personalization-text") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const safe = personalizationSafeRect(zone);
+      const label =
+        String(form.get("label") ?? "Custom text").trim() || "Custom text";
+      const fontSizeMm = formNumber(form, "fontSizeMm", 8, {
+        min: 1,
+        max: 150,
+      });
+      const widthMm = Math.max(10, safe.width * 0.8);
+      const heightMm = Math.max(
+        fontSizeMm * 1.5,
+        Math.min(20, safe.height * 0.3),
+      );
+      zone.layers.push({
+        id: `text-${slugId(label, "text")}-${Date.now().toString(36)}`,
+        type: "text",
+        label,
+        xMm: safe.x + Math.max(0, (safe.width - widthMm) / 2),
+        yMm: safe.y + Math.max(0, (safe.height - heightMm) / 2),
+        widthMm: Math.min(widthMm, safe.width),
+        heightMm: Math.min(heightMm, safe.height),
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: zone.layers.length + 1,
+        defaultText: String(form.get("defaultText") ?? "Your text").slice(
+          0,
+          500,
+        ),
+        fontFamily: "Arial",
+        fontSizeMm,
+        color: String(form.get("color") ?? "#111111") || "#111111",
+        align: "center",
+      });
+    } else if (intent === "add-personalization-image") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const file = form.get("artwork");
+      if (!(file instanceof File) || file.size <= 0) {
+        throw new Error("Choose a PNG, JPG, or WebP logo/artwork file.");
+      }
+      if (file.size > 4 * 1024 * 1024) {
+        throw new Error("Artwork must be 4 MB or smaller.");
+      }
+      const supported = ["image/png", "image/jpeg", "image/webp"] as const;
+      if (!supported.includes(file.type as (typeof supported)[number])) {
+        throw new Error("Artwork must be PNG, JPG, or WebP.");
+      }
+      const uploaded = await uploadImageToShopify({
+        admin,
+        filename: file.name.replace(/[^a-zA-Z0-9._-]+/g, "-") || "artwork.png",
+        mimeType: file.type as (typeof supported)[number],
+        bytes: new Uint8Array(await file.arrayBuffer()),
+        alt: `Configure3D artwork for ${workspace.product.title}`,
+      });
+      const safe = personalizationSafeRect(zone);
+      const aspect =
+        uploaded.width && uploaded.height
+          ? uploaded.width / uploaded.height
+          : 1;
+      let widthMm = Math.max(10, safe.width * 0.55);
+      let heightMm = widthMm / Math.max(aspect, 0.05);
+      const maxHeight = Math.max(10, safe.height * 0.55);
+      if (heightMm > maxHeight) {
+        heightMm = maxHeight;
+        widthMm = heightMm * aspect;
+      }
+      widthMm = Math.min(widthMm, safe.width);
+      heightMm = Math.min(heightMm, safe.height);
+      const label = String(form.get("label") ?? "Logo").trim() || "Logo";
+      zone.layers.push({
+        id: `image-${slugId(label, "logo")}-${Date.now().toString(36)}`,
+        type: "image",
+        label,
+        xMm: safe.x + Math.max(0, (safe.width - widthMm) / 2),
+        yMm: safe.y + Math.max(0, (safe.height - heightMm) / 2),
+        widthMm,
+        heightMm,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: zone.layers.length + 1,
+        sourceUrl: uploaded.url,
+        shopifyFileId: uploaded.id,
+        originalFilename: file.name,
+        fit: "contain",
+      });
+    } else if (intent === "update-personalization-layer") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const layer = personalizationLayer(
+        zone,
+        String(form.get("layerId") ?? ""),
+      );
+      layer.label =
+        String(form.get("label") ?? layer.label).trim() || layer.label;
+      layer.xMm = formNumber(form, "xMm", layer.xMm, {
+        min: -zone.bleedMm,
+        max: zone.widthMm + zone.bleedMm,
+      });
+      layer.yMm = formNumber(form, "yMm", layer.yMm, {
+        min: -zone.bleedMm,
+        max: zone.heightMm + zone.bleedMm,
+      });
+      layer.widthMm = formNumber(form, "widthMm", layer.widthMm, {
+        min: 1,
+        max: zone.widthMm + zone.bleedMm * 2,
+      });
+      layer.heightMm = formNumber(form, "heightMm", layer.heightMm, {
+        min: 1,
+        max: zone.heightMm + zone.bleedMm * 2,
+      });
+      layer.rotationDeg = formNumber(form, "rotationDeg", layer.rotationDeg, {
+        min: -360,
+        max: 360,
+      });
+      layer.opacity = formNumber(form, "opacity", layer.opacity, {
+        min: 0,
+        max: 1,
+      });
+      layer.zIndex = Math.round(
+        formNumber(form, "zIndex", layer.zIndex, {
+          min: -100,
+          max: 100,
+        }),
+      );
+      if (layer.type === "text") {
+        layer.defaultText = String(
+          form.get("defaultText") ?? layer.defaultText,
+        ).slice(0, 500);
+        const fontFamily = String(form.get("fontFamily") ?? layer.fontFamily);
+        const allowedFonts = [
+          "Arial",
+          "Helvetica",
+          "Georgia",
+          "Times New Roman",
+          "Courier New",
+        ];
+        layer.fontFamily = allowedFonts.includes(fontFamily)
+          ? fontFamily
+          : "Arial";
+        layer.fontSizeMm = formNumber(form, "fontSizeMm", layer.fontSizeMm, {
+          min: 1,
+          max: 150,
+        });
+        layer.color = String(form.get("color") ?? layer.color) || layer.color;
+        const align = String(form.get("align") ?? layer.align);
+        layer.align = ["left", "center", "right"].includes(align)
+          ? (align as "left" | "center" | "right")
+          : "center";
+      } else {
+        layer.fit = form.get("fit") === "cover" ? "cover" : "contain";
+      }
+    } else if (intent === "align-personalization-layer") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const layer = personalizationLayer(
+        zone,
+        String(form.get("layerId") ?? ""),
+      );
+      const align = String(form.get("alignment") ?? "safe-center");
+      const safe = personalizationSafeRect(zone);
+      if (align === "trim-center") {
+        layer.xMm = (zone.widthMm - layer.widthMm) / 2;
+        layer.yMm = (zone.heightMm - layer.heightMm) / 2;
+      } else if (align === "safe-top-left") {
+        layer.xMm = safe.x;
+        layer.yMm = safe.y;
+      } else if (align === "safe-bottom-center") {
+        layer.xMm = safe.x + (safe.width - layer.widthMm) / 2;
+        layer.yMm = safe.y + safe.height - layer.heightMm;
+      } else {
+        layer.xMm = safe.x + (safe.width - layer.widthMm) / 2;
+        layer.yMm = safe.y + (safe.height - layer.heightMm) / 2;
+      }
+    } else if (intent === "delete-personalization-layer") {
+      const zone = personalizationZone(graph, String(form.get("zoneId") ?? ""));
+      const layerId = String(form.get("layerId") ?? "");
+      zone.layers = zone.layers.filter((layer) => layer.id !== layerId);
     } else if (intent === "apply-setup-suggestion") {
       const suggestionKind = String(form.get("suggestionKind") ?? "");
       if (suggestionKind === "create_parts_from_model") {
@@ -1135,6 +1459,13 @@ export default function ProductWorkspace() {
     [graph],
   );
   const components = flattenComponents(graph.components);
+  const personalizationZones = graph.personalization?.zones ?? [];
+  const personalizationMeshRefs = Array.from(
+    new Set([
+      ...(graph.model.report?.meshDetails ?? []).map((mesh) => mesh.name),
+      ...components.flatMap((component) => component.meshRefs),
+    ]),
+  ).sort((a, b) => a.localeCompare(b));
   const friendlyRuleAttributes = graph.attributes.filter(
     (attribute) =>
       attribute.type === "checkbox" ||
@@ -1608,11 +1939,11 @@ export default function ProductWorkspace() {
                       action: "Set price logic",
                     },
                     {
-                      title: "Collect custom text from the customer",
+                      title: "Add custom text or an approved logo",
                       detail:
-                        "Useful for names, labels, signage and simple personalization. File/logo upload stays in the 2D personalization milestone until its production-file pipeline is ready.",
-                      href: `/app/products/${data.product.id}?section=options`,
-                      action: "Add custom text",
+                        "Create a real print area, safe margins, shopper text, Shopify-hosted artwork, and print-ready SVG output.",
+                      href: `/app/products/${data.product.id}?section=personalization`,
+                      action: "Set up personalization",
                     },
                     {
                       title: "Send a customer a quote",
@@ -2234,8 +2565,8 @@ export default function ProductWorkspace() {
                       placeholder="Black, White, Anthracite"
                     />
                     <small>
-                      Separate choices with commas. Leave this empty for text,
-                      yes/no, or file upload.
+                      Separate choices with commas. Leave this empty for text or
+                      yes/no.
                     </small>
                   </label>
                   <label className="c3d-friendly-check">
@@ -2378,7 +2709,9 @@ export default function ProductWorkspace() {
                         <s-option value="dimensions">Dimensions</s-option>
                         <s-option value="checkbox">Checkbox</s-option>
                         <s-option value="multi_select">Multi-select</s-option>
-                        <s-option value="file_upload">File upload</s-option>
+                        <s-option value="file_upload">
+                          File upload · schema only
+                        </s-option>
                       </s-select>
                       <s-button type="submit" variant="tertiary">
                         Add advanced option
@@ -2387,6 +2720,819 @@ export default function ProductWorkspace() {
                   </Form>
                 </div>
               </details>
+            </div>
+          )}
+
+          {data.section === "personalization" && (
+            <div className="c3d-personalization-stack">
+              <section className="c3d-personalization-hero">
+                <div>
+                  <div className="c3d-admin-eyebrow">2D personalization</div>
+                  <h3>Add text and logos without thinking in coordinates</h3>
+                  <p>
+                    Start with the real print size. Configure3D creates the safe
+                    area, centers new artwork automatically, stores uploaded
+                    artwork in Shopify Files, and keeps millimeter dimensions
+                    for production.
+                  </p>
+                </div>
+                <div className="c3d-personalization-flow">
+                  <span>1 · Print area</span>
+                  <span>2 · Text / logo</span>
+                  <span>3 · Safe-area check</span>
+                  <span>4 · SVG production file</span>
+                </div>
+              </section>
+
+              <section className="c3d-personalization-create">
+                <div className="c3d-friendly-builder-copy">
+                  <div>
+                    <strong>Create a print area</strong>
+                    <small>
+                      Example: Front chest 100 × 80 mm or sign face 600 × 300
+                      mm.
+                    </small>
+                  </div>
+                </div>
+                <Form method="post" className="c3d-personalization-zone-form">
+                  <input
+                    type="hidden"
+                    name="intent"
+                    value="add-personalization-zone"
+                  />
+                  <label>
+                    <span>Where will it print?</span>
+                    <input name="name" placeholder="Front chest" required />
+                  </label>
+                  <label>
+                    <span>Width (mm)</span>
+                    <input
+                      name="widthMm"
+                      type="number"
+                      min="10"
+                      max="2000"
+                      step="0.1"
+                      defaultValue="100"
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Height (mm)</span>
+                    <input
+                      name="heightMm"
+                      type="number"
+                      min="10"
+                      max="2000"
+                      step="0.1"
+                      defaultValue="80"
+                      required
+                    />
+                  </label>
+                  <label>
+                    <span>Safe margin (mm)</span>
+                    <input
+                      name="safeMarginMm"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      defaultValue="5"
+                    />
+                  </label>
+                  <label>
+                    <span>Bleed (mm)</span>
+                    <input
+                      name="bleedMm"
+                      type="number"
+                      min="0"
+                      max="50"
+                      step="0.1"
+                      defaultValue="3"
+                    />
+                  </label>
+                  <label>
+                    <span>Print resolution</span>
+                    <select name="dpi" defaultValue="300">
+                      <option value="300">300 DPI · recommended</option>
+                      <option value="150">150 DPI · large format</option>
+                      <option value="600">600 DPI · fine print</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>3D surface (optional)</span>
+                    <select name="targetMeshRef" defaultValue="">
+                      <option value="">Not mapped yet</option>
+                      {personalizationMeshRefs.map((meshRef) => (
+                        <option key={meshRef} value={meshRef}>
+                          {meshRef}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <s-button type="submit" variant="primary">
+                    Create print area
+                  </s-button>
+                </Form>
+              </section>
+
+              {personalizationZones.length ? (
+                <div className="c3d-personalization-zones">
+                  {personalizationZones.map((zone) => {
+                    const safe = personalizationSafeRect(zone);
+                    const sortedLayers = [...zone.layers].sort(
+                      (a, b) => a.zIndex - b.zIndex,
+                    );
+                    return (
+                      <article
+                        className="c3d-personalization-zone"
+                        key={zone.id}
+                      >
+                        <header className="c3d-personalization-zone-head">
+                          <div>
+                            <div className="c3d-admin-eyebrow">Print area</div>
+                            <h3>{zone.name}</h3>
+                            <p>
+                              {zone.widthMm} × {zone.heightMm} mm · {zone.dpi}{" "}
+                              DPI · {zone.bleedMm} mm bleed
+                              {zone.targetMeshRefs[0]
+                                ? ` · ${zone.targetMeshRefs[0]}`
+                                : " · no 3D surface mapping"}
+                            </p>
+                          </div>
+                          <div className="c3d-personalization-zone-actions">
+                            <span className="c3d-admin-pill">
+                              {zone.layers.length} layer
+                              {zone.layers.length === 1 ? "" : "s"}
+                            </span>
+                            <a
+                              className="c3d-copilot-review-link"
+                              href={`/app/products/${data.product.id}/personalization-export?zone=${encodeURIComponent(zone.id)}`}
+                            >
+                              Export print SVG ↓
+                            </a>
+                            <a
+                              className="c3d-copilot-review-link"
+                              href={`/app/products/${data.product.id}/personalization-export?zone=${encodeURIComponent(zone.id)}&guides=1`}
+                            >
+                              SVG + guides ↓
+                            </a>
+                          </div>
+                        </header>
+
+                        <div className="c3d-personalization-workspace">
+                          <div className="c3d-personalization-preview-wrap">
+                            <div className="c3d-personalization-preview-label">
+                              <span>Live print preview</span>
+                              <small>Green dashed line = safe print area</small>
+                            </div>
+                            <div
+                              className="c3d-personalization-stage"
+                              style={{
+                                aspectRatio: `${zone.widthMm} / ${zone.heightMm}`,
+                                background: zone.backgroundColor || "#f7f7f5",
+                              }}
+                            >
+                              <div
+                                className="c3d-personalization-safe"
+                                style={{
+                                  left: `${(safe.x / zone.widthMm) * 100}%`,
+                                  top: `${(safe.y / zone.heightMm) * 100}%`,
+                                  width: `${(safe.width / zone.widthMm) * 100}%`,
+                                  height: `${(safe.height / zone.heightMm) * 100}%`,
+                                }}
+                              />
+                              {sortedLayers.map((layer) => {
+                                const inside = layerInsideSafeArea(zone, layer);
+                                const style = {
+                                  left: `${(layer.xMm / zone.widthMm) * 100}%`,
+                                  top: `${(layer.yMm / zone.heightMm) * 100}%`,
+                                  width: `${(layer.widthMm / zone.widthMm) * 100}%`,
+                                  height: `${(layer.heightMm / zone.heightMm) * 100}%`,
+                                  opacity: layer.opacity,
+                                  zIndex: layer.zIndex + 10,
+                                  transform: `rotate(${layer.rotationDeg}deg)`,
+                                };
+                                return (
+                                  <div
+                                    className={`c3d-personalization-layer is-${layer.type}${inside ? "" : " is-unsafe"}`}
+                                    style={style}
+                                    key={layer.id}
+                                    title={`${layer.label}${inside ? "" : " · outside safe area"}`}
+                                  >
+                                    {layer.type === "image" ? (
+                                      <img
+                                        src={layer.sourceUrl}
+                                        alt={layer.label}
+                                        draggable={false}
+                                        style={{ objectFit: layer.fit }}
+                                      />
+                                    ) : (
+                                      <span
+                                        style={{
+                                          color: layer.color,
+                                          fontFamily: layer.fontFamily,
+                                          fontSize: `${Math.max(9, Math.min(40, (layer.fontSizeMm / zone.heightMm) * 360))}px`,
+                                          textAlign: layer.align,
+                                        }}
+                                      >
+                                        {layer.defaultText || layer.label}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div className="c3d-personalization-preview-meta">
+                              <span>
+                                Safe area: {safe.width.toFixed(1)} ×{" "}
+                                {safe.height.toFixed(1)} mm
+                              </span>
+                              <span>
+                                Output incl. bleed:{" "}
+                                {zone.widthMm + zone.bleedMm * 2} ×{" "}
+                                {zone.heightMm + zone.bleedMm * 2} mm
+                              </span>
+                            </div>
+                          </div>
+
+                          <aside className="c3d-personalization-tools">
+                            <section>
+                              <div className="c3d-admin-eyebrow">Quick add</div>
+                              <h4>Add customer text</h4>
+                              <Form
+                                method="post"
+                                className="c3d-personalization-mini-form"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="add-personalization-text"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="zoneId"
+                                  value={zone.id}
+                                />
+                                <label>
+                                  <span>Label</span>
+                                  <input
+                                    name="label"
+                                    defaultValue="Custom text"
+                                    required
+                                  />
+                                </label>
+                                <label>
+                                  <span>Example text</span>
+                                  <input
+                                    name="defaultText"
+                                    defaultValue="Your text"
+                                  />
+                                </label>
+                                <div className="c3d-personalization-mini-row">
+                                  <label>
+                                    <span>Size (mm)</span>
+                                    <input
+                                      name="fontSizeMm"
+                                      type="number"
+                                      min="1"
+                                      step="0.5"
+                                      defaultValue="8"
+                                    />
+                                  </label>
+                                  <label>
+                                    <span>Color</span>
+                                    <input
+                                      name="color"
+                                      type="color"
+                                      defaultValue="#111111"
+                                    />
+                                  </label>
+                                </div>
+                                <s-button type="submit" variant="primary">
+                                  Add text
+                                </s-button>
+                              </Form>
+                            </section>
+
+                            <section>
+                              <div className="c3d-admin-eyebrow">Artwork</div>
+                              <h4>Add logo / image</h4>
+                              <Form
+                                method="post"
+                                encType="multipart/form-data"
+                                className="c3d-personalization-mini-form"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="intent"
+                                  value="add-personalization-image"
+                                />
+                                <input
+                                  type="hidden"
+                                  name="zoneId"
+                                  value={zone.id}
+                                />
+                                <label>
+                                  <span>Layer name</span>
+                                  <input
+                                    name="label"
+                                    defaultValue="Logo"
+                                    required
+                                  />
+                                </label>
+                                <label>
+                                  <span>PNG, JPG or WebP · max 4 MB</span>
+                                  <input
+                                    name="artwork"
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    required
+                                  />
+                                </label>
+                                <small>
+                                  Stored in Shopify Files/CDN, not in
+                                  Configure3D database blobs.
+                                </small>
+                                <s-button type="submit" variant="primary">
+                                  Upload & center logo
+                                </s-button>
+                              </Form>
+                            </section>
+                          </aside>
+                        </div>
+
+                        <section className="c3d-personalization-layer-list">
+                          <header>
+                            <div>
+                              <div className="c3d-admin-eyebrow">Layers</div>
+                              <h4>Artwork stack</h4>
+                            </div>
+                            <span className="c3d-admin-pill">
+                              Advanced placement stays optional
+                            </span>
+                          </header>
+                          {zone.layers.length ? (
+                            sortedLayers.map((layer) => {
+                              const safeLayer = layerInsideSafeArea(
+                                zone,
+                                layer,
+                              );
+                              return (
+                                <details
+                                  className={`c3d-personalization-layer-editor${safeLayer ? "" : " is-warning"}`}
+                                  key={layer.id}
+                                >
+                                  <summary>
+                                    <span className="c3d-personalization-layer-summary">
+                                      <strong>{layer.label}</strong>
+                                      <small>
+                                        {layer.type === "text"
+                                          ? "Text"
+                                          : "Logo / image"}{" "}
+                                        · {layer.widthMm.toFixed(1)} ×{" "}
+                                        {layer.heightMm.toFixed(1)} mm
+                                      </small>
+                                    </span>
+                                    <span
+                                      className={`c3d-admin-pill ${safeLayer ? "is-success" : "is-warning"}`}
+                                    >
+                                      {safeLayer
+                                        ? "Inside safe area"
+                                        : "Check placement"}
+                                    </span>
+                                  </summary>
+                                  <div className="c3d-personalization-layer-editor-body">
+                                    <Form
+                                      method="post"
+                                      className="c3d-personalization-layer-form"
+                                    >
+                                      <input
+                                        type="hidden"
+                                        name="intent"
+                                        value="update-personalization-layer"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="zoneId"
+                                        value={zone.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="layerId"
+                                        value={layer.id}
+                                      />
+                                      <label className="is-wide">
+                                        <span>Layer name</span>
+                                        <input
+                                          name="label"
+                                          defaultValue={layer.label}
+                                          required
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>X (mm)</span>
+                                        <input
+                                          name="xMm"
+                                          type="number"
+                                          step="0.1"
+                                          defaultValue={layer.xMm}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Y (mm)</span>
+                                        <input
+                                          name="yMm"
+                                          type="number"
+                                          step="0.1"
+                                          defaultValue={layer.yMm}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Width (mm)</span>
+                                        <input
+                                          name="widthMm"
+                                          type="number"
+                                          min="1"
+                                          step="0.1"
+                                          defaultValue={layer.widthMm}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Height (mm)</span>
+                                        <input
+                                          name="heightMm"
+                                          type="number"
+                                          min="1"
+                                          step="0.1"
+                                          defaultValue={layer.heightMm}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Rotation °</span>
+                                        <input
+                                          name="rotationDeg"
+                                          type="number"
+                                          min="-360"
+                                          max="360"
+                                          step="1"
+                                          defaultValue={layer.rotationDeg}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Opacity</span>
+                                        <input
+                                          name="opacity"
+                                          type="number"
+                                          min="0"
+                                          max="1"
+                                          step="0.05"
+                                          defaultValue={layer.opacity}
+                                        />
+                                      </label>
+                                      <label>
+                                        <span>Layer order</span>
+                                        <input
+                                          name="zIndex"
+                                          type="number"
+                                          min="-100"
+                                          max="100"
+                                          step="1"
+                                          defaultValue={layer.zIndex}
+                                        />
+                                      </label>
+                                      {layer.type === "text" ? (
+                                        <>
+                                          <label className="is-wide">
+                                            <span>Default / example text</span>
+                                            <input
+                                              name="defaultText"
+                                              defaultValue={layer.defaultText}
+                                            />
+                                          </label>
+                                          <label>
+                                            <span>Font</span>
+                                            <select
+                                              name="fontFamily"
+                                              defaultValue={layer.fontFamily}
+                                            >
+                                              <option>Arial</option>
+                                              <option>Helvetica</option>
+                                              <option>Georgia</option>
+                                              <option>Times New Roman</option>
+                                              <option>Courier New</option>
+                                            </select>
+                                          </label>
+                                          <label>
+                                            <span>Font size (mm)</span>
+                                            <input
+                                              name="fontSizeMm"
+                                              type="number"
+                                              min="1"
+                                              step="0.5"
+                                              defaultValue={layer.fontSizeMm}
+                                            />
+                                          </label>
+                                          <label>
+                                            <span>Text color</span>
+                                            <input
+                                              name="color"
+                                              type="color"
+                                              defaultValue={layer.color}
+                                            />
+                                          </label>
+                                          <label>
+                                            <span>Text alignment</span>
+                                            <select
+                                              name="align"
+                                              defaultValue={layer.align}
+                                            >
+                                              <option value="left">Left</option>
+                                              <option value="center">
+                                                Center
+                                              </option>
+                                              <option value="right">
+                                                Right
+                                              </option>
+                                            </select>
+                                          </label>
+                                        </>
+                                      ) : (
+                                        <label>
+                                          <span>Image fit</span>
+                                          <select
+                                            name="fit"
+                                            defaultValue={layer.fit}
+                                          >
+                                            <option value="contain">
+                                              Fit inside
+                                            </option>
+                                            <option value="cover">
+                                              Fill area
+                                            </option>
+                                          </select>
+                                        </label>
+                                      )}
+                                      <div className="c3d-personalization-save-row is-wide">
+                                        <s-button
+                                          type="submit"
+                                          variant="primary"
+                                        >
+                                          Save layer
+                                        </s-button>
+                                      </div>
+                                    </Form>
+                                    <div className="c3d-personalization-alignments">
+                                      <span>Quick alignment</span>
+                                      {[
+                                        ["safe-center", "Center in safe area"],
+                                        ["safe-top-left", "Safe top-left"],
+                                        ["safe-bottom-center", "Safe bottom"],
+                                        [
+                                          "trim-center",
+                                          "Center on full print area",
+                                        ],
+                                      ].map(([alignment, label]) => (
+                                        <Form method="post" key={alignment}>
+                                          <input
+                                            type="hidden"
+                                            name="intent"
+                                            value="align-personalization-layer"
+                                          />
+                                          <input
+                                            type="hidden"
+                                            name="zoneId"
+                                            value={zone.id}
+                                          />
+                                          <input
+                                            type="hidden"
+                                            name="layerId"
+                                            value={layer.id}
+                                          />
+                                          <input
+                                            type="hidden"
+                                            name="alignment"
+                                            value={alignment}
+                                          />
+                                          <button type="submit">{label}</button>
+                                        </Form>
+                                      ))}
+                                    </div>
+                                    <Form
+                                      method="post"
+                                      className="c3d-personalization-delete-layer"
+                                    >
+                                      <input
+                                        type="hidden"
+                                        name="intent"
+                                        value="delete-personalization-layer"
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="zoneId"
+                                        value={zone.id}
+                                      />
+                                      <input
+                                        type="hidden"
+                                        name="layerId"
+                                        value={layer.id}
+                                      />
+                                      <s-button
+                                        type="submit"
+                                        variant="tertiary"
+                                        tone="critical"
+                                      >
+                                        Remove layer
+                                      </s-button>
+                                    </Form>
+                                  </div>
+                                </details>
+                              );
+                            })
+                          ) : (
+                            <div className="c3d-resource-empty">
+                              <strong>No artwork layers yet</strong>
+                              <span>
+                                Add customer text or upload a logo. New layers
+                                are centered inside the safe print area
+                                automatically.
+                              </span>
+                            </div>
+                          )}
+                        </section>
+
+                        <details className="c3d-friendly-advanced c3d-personalization-zone-settings">
+                          <summary>Advanced print-area settings</summary>
+                          <div className="c3d-friendly-advanced-body">
+                            <Form
+                              method="post"
+                              className="c3d-personalization-layer-form"
+                            >
+                              <input
+                                type="hidden"
+                                name="intent"
+                                value="update-personalization-zone"
+                              />
+                              <input
+                                type="hidden"
+                                name="zoneId"
+                                value={zone.id}
+                              />
+                              <label className="is-wide">
+                                <span>Print area name</span>
+                                <input
+                                  name="name"
+                                  defaultValue={zone.name}
+                                  required
+                                />
+                              </label>
+                              <label>
+                                <span>Width mm</span>
+                                <input
+                                  name="widthMm"
+                                  type="number"
+                                  min="10"
+                                  max="2000"
+                                  step="0.1"
+                                  defaultValue={zone.widthMm}
+                                />
+                              </label>
+                              <label>
+                                <span>Height mm</span>
+                                <input
+                                  name="heightMm"
+                                  type="number"
+                                  min="10"
+                                  max="2000"
+                                  step="0.1"
+                                  defaultValue={zone.heightMm}
+                                />
+                              </label>
+                              <label>
+                                <span>Bleed mm</span>
+                                <input
+                                  name="bleedMm"
+                                  type="number"
+                                  min="0"
+                                  max="50"
+                                  step="0.1"
+                                  defaultValue={zone.bleedMm}
+                                />
+                              </label>
+                              <label>
+                                <span>DPI</span>
+                                <input
+                                  name="dpi"
+                                  type="number"
+                                  min="72"
+                                  max="1200"
+                                  step="1"
+                                  defaultValue={zone.dpi}
+                                />
+                              </label>
+                              <label>
+                                <span>Safe top</span>
+                                <input
+                                  name="safeTopMm"
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  defaultValue={zone.safeArea.topMm}
+                                />
+                              </label>
+                              <label>
+                                <span>Safe right</span>
+                                <input
+                                  name="safeRightMm"
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  defaultValue={zone.safeArea.rightMm}
+                                />
+                              </label>
+                              <label>
+                                <span>Safe bottom</span>
+                                <input
+                                  name="safeBottomMm"
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  defaultValue={zone.safeArea.bottomMm}
+                                />
+                              </label>
+                              <label>
+                                <span>Safe left</span>
+                                <input
+                                  name="safeLeftMm"
+                                  type="number"
+                                  min="0"
+                                  step="0.1"
+                                  defaultValue={zone.safeArea.leftMm}
+                                />
+                              </label>
+                              <label>
+                                <span>3D surface</span>
+                                <select
+                                  name="targetMeshRef"
+                                  defaultValue={zone.targetMeshRefs[0] ?? ""}
+                                >
+                                  <option value="">Not mapped</option>
+                                  {personalizationMeshRefs.map((meshRef) => (
+                                    <option key={meshRef} value={meshRef}>
+                                      {meshRef}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label>
+                                <span>Preview background</span>
+                                <input
+                                  name="backgroundColor"
+                                  type="color"
+                                  defaultValue={
+                                    zone.backgroundColor || "#f7f7f5"
+                                  }
+                                />
+                              </label>
+                              <div className="c3d-personalization-save-row is-wide">
+                                <s-button type="submit" variant="primary">
+                                  Save print area
+                                </s-button>
+                              </div>
+                            </Form>
+                            <Form method="post">
+                              <input
+                                type="hidden"
+                                name="intent"
+                                value="delete-personalization-zone"
+                              />
+                              <input
+                                type="hidden"
+                                name="zoneId"
+                                value={zone.id}
+                              />
+                              <s-button
+                                type="submit"
+                                variant="tertiary"
+                                tone="critical"
+                              >
+                                Delete print area
+                              </s-button>
+                            </Form>
+                          </div>
+                        </details>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <section className="c3d-personalization-empty">
+                  <strong>No print areas yet</strong>
+                  <span>
+                    Create the real-world area that can receive text or artwork.
+                    Configure3D will keep customer-facing controls simple while
+                    production keeps exact millimeter placement.
+                  </span>
+                </section>
+              )}
             </div>
           )}
 
@@ -3414,10 +4560,54 @@ export default function ProductWorkspace() {
             <s-section heading="Production">
               <s-stack gap="base">
                 <s-paragraph>
-                  BOM rules and manufacturing metadata live in the same product
-                  graph, so production output can be generated from the exact
-                  purchased configuration.
+                  BOM rules, personalization print areas, and manufacturing
+                  metadata live in the same Product Graph, so production output
+                  comes from the exact version shoppers configured.
                 </s-paragraph>
+                <s-grid
+                  gridTemplateColumns="repeat(3,minmax(0,1fr))"
+                  gap="base"
+                >
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">BOM rules</s-text>
+                    <s-heading>{graph.production.bomRules.length}</s-heading>
+                  </s-box>
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">Print areas</s-text>
+                    <s-heading>{personalizationZones.length}</s-heading>
+                  </s-box>
+                  <s-box
+                    padding="base"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">Artwork layers</s-text>
+                    <s-heading>
+                      {personalizationZones.reduce(
+                        (sum, zone) => sum + zone.layers.length,
+                        0,
+                      )}
+                    </s-heading>
+                  </s-box>
+                </s-grid>
+                {personalizationZones.length > 0 && (
+                  <s-banner tone="success">
+                    <s-paragraph>
+                      Personalization production data is included in BOM
+                      exports, including millimeter placement, safe-area status,
+                      DPI, and layer definitions. Print SVG files are available
+                      from the Personalization section.
+                    </s-paragraph>
+                  </s-banner>
+                )}
                 {graph.production.bomRules.length ? (
                   <s-grid gap="small-200">
                     {graph.production.bomRules.map((rule) => (

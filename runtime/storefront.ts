@@ -61,6 +61,54 @@ type CustomerChoiceConfig = {
     thumbnailUrl?: string | null;
   }>;
 };
+type RuntimePersonalizationLayer =
+  | {
+      id: string;
+      type: "text";
+      label: string;
+      xMm: number;
+      yMm: number;
+      widthMm: number;
+      heightMm: number;
+      rotationDeg: number;
+      opacity: number;
+      zIndex: number;
+      defaultText: string;
+      fontFamily: string;
+      fontSizeMm: number;
+      color: string;
+      align: "left" | "center" | "right";
+    }
+  | {
+      id: string;
+      type: "image";
+      label: string;
+      xMm: number;
+      yMm: number;
+      widthMm: number;
+      heightMm: number;
+      rotationDeg: number;
+      opacity: number;
+      zIndex: number;
+      sourceUrl: string;
+      fit: "contain" | "cover";
+    };
+type RuntimePersonalizationZone = {
+  id: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  bleedMm: number;
+  dpi: number;
+  safeArea: {
+    topMm: number;
+    rightMm: number;
+    bottomMm: number;
+    leftMm: number;
+  };
+  backgroundColor?: string | null;
+  layers: RuntimePersonalizationLayer[];
+};
 type RuntimeConfigurationState = {
   attributes: Record<string, RuntimeScalar>;
   components: Record<string, string | null>;
@@ -68,6 +116,7 @@ type RuntimeConfigurationState = {
   dimensions: Record<string, number>;
   visibility: Record<string, boolean>;
   quantities: Record<string, number>;
+  personalization: Record<string, string>;
 };
 type RuntimePricingSnapshot = {
   currency: string;
@@ -87,6 +136,7 @@ type ProductConfig = {
   customerChoices?: CustomerChoiceConfig[];
   componentTargets?: Record<string, string[]>;
   componentLabels?: Record<string, string>;
+  personalization?: { zones: RuntimePersonalizationZone[] };
   features?: {
     explode?: boolean;
     dimensions?: boolean;
@@ -179,7 +229,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.3.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.4.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -306,7 +356,7 @@ function mount(host: HTMLElement) {
     defaultCamera: config.features?.defaultCamera ?? "iso",
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.3" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.4" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
@@ -322,6 +372,7 @@ function mount(host: HTMLElement) {
       <div class="c3d-panel-head"><div><h3>${title}</h3><div class="c3d-muted">Interactive 3D configuration</div></div><span class="c3d-badge">LIVE 3D</span></div>
       <div class="c3d-native-variants" data-variants></div>
       <div class="c3d-customer-choices" data-customer-choices hidden></div>
+      <div class="c3d-personalization-runtime" data-personalization hidden></div>
       <div class="c3d-live-effects" data-live-effects hidden></div>
       <div class="c3d-options" data-options></div>
       <div class="c3d-decision-lens" data-decision hidden>
@@ -341,6 +392,9 @@ function mount(host: HTMLElement) {
   const view = host.querySelector<HTMLElement>("[data-view]")!;
   const customerChoicesEl = host.querySelector<HTMLElement>(
     "[data-customer-choices]",
+  )!;
+  const personalizationEl = host.querySelector<HTMLElement>(
+    "[data-personalization]",
   )!;
   const liveEffectsEl = host.querySelector<HTMLElement>("[data-live-effects]")!;
   const options = host.querySelector<HTMLElement>("[data-options]")!;
@@ -445,7 +499,7 @@ function mount(host: HTMLElement) {
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.3",
+    version: "1.5.4",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -483,6 +537,11 @@ function mount(host: HTMLElement) {
     dimensions: {},
     visibility: {},
     quantities: {},
+    personalization:
+      restoredRuntimeState?.personalization &&
+      typeof restoredRuntimeState.personalization === "object"
+        ? { ...restoredRuntimeState.personalization }
+        : {},
   };
   let canonicalPricing: RuntimePricingSnapshot | null = null;
   let pricingRequestSerial = 0;
@@ -815,6 +874,131 @@ function mount(host: HTMLElement) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
+  function buildPersonalizationUi() {
+    const zones = (config.personalization?.zones ?? []).filter(
+      (zone) => zone.layers?.length,
+    );
+    personalizationEl.replaceChildren();
+    if (!zones.length) {
+      personalizationEl.hidden = true;
+      return;
+    }
+    personalizationEl.hidden = false;
+    const head = document.createElement("div");
+    head.className = "c3d-personalization-runtime-head";
+    const headCopy = document.createElement("span");
+    const title = document.createElement("strong");
+    title.textContent = "Personalize it";
+    const sub = document.createElement("small");
+    sub.textContent =
+      "Preview custom text and approved artwork before adding to cart.";
+    headCopy.append(title, sub);
+    const badge = document.createElement("span");
+    badge.className = "c3d-personalization-runtime-badge";
+    badge.textContent = "PRINT READY";
+    head.append(headCopy, badge);
+    personalizationEl.append(head);
+
+    zones.forEach((zone) => {
+      const section = document.createElement("section");
+      section.className = "c3d-personalization-runtime-zone";
+      const zoneHead = document.createElement("div");
+      zoneHead.className = "c3d-personalization-runtime-zone-head";
+      const zoneName = document.createElement("strong");
+      zoneName.textContent = zone.name;
+      const dimensions = document.createElement("small");
+      dimensions.textContent = `${zone.widthMm} × ${zone.heightMm} mm · ${zone.dpi} DPI`;
+      zoneHead.append(zoneName, dimensions);
+      section.append(zoneHead);
+
+      const workspace = document.createElement("div");
+      workspace.className = "c3d-personalization-runtime-workspace";
+      const stage = document.createElement("div");
+      stage.className = "c3d-personalization-runtime-stage";
+      stage.style.aspectRatio = `${zone.widthMm} / ${zone.heightMm}`;
+      stage.style.background = zone.backgroundColor || "#f7f7f5";
+      const safe = document.createElement("div");
+      safe.className = "c3d-personalization-runtime-safe";
+      const safeWidth = Math.max(
+        0,
+        zone.widthMm - zone.safeArea.leftMm - zone.safeArea.rightMm,
+      );
+      const safeHeight = Math.max(
+        0,
+        zone.heightMm - zone.safeArea.topMm - zone.safeArea.bottomMm,
+      );
+      safe.style.left = `${(zone.safeArea.leftMm / zone.widthMm) * 100}%`;
+      safe.style.top = `${(zone.safeArea.topMm / zone.heightMm) * 100}%`;
+      safe.style.width = `${(safeWidth / zone.widthMm) * 100}%`;
+      safe.style.height = `${(safeHeight / zone.heightMm) * 100}%`;
+      stage.append(safe);
+
+      const controls = document.createElement("div");
+      controls.className = "c3d-personalization-runtime-controls";
+      [...zone.layers]
+        .sort((a, b) => a.zIndex - b.zIndex)
+        .forEach((layer) => {
+          const layerEl = document.createElement("div");
+          layerEl.className = `c3d-personalization-runtime-layer is-${layer.type}`;
+          layerEl.style.left = `${(layer.xMm / zone.widthMm) * 100}%`;
+          layerEl.style.top = `${(layer.yMm / zone.heightMm) * 100}%`;
+          layerEl.style.width = `${(layer.widthMm / zone.widthMm) * 100}%`;
+          layerEl.style.height = `${(layer.heightMm / zone.heightMm) * 100}%`;
+          layerEl.style.opacity = String(layer.opacity);
+          layerEl.style.zIndex = String(layer.zIndex + 10);
+          layerEl.style.transform = `rotate(${layer.rotationDeg}deg)`;
+          if (layer.type === "image") {
+            const image = document.createElement("img");
+            image.src = layer.sourceUrl;
+            image.alt = layer.label;
+            image.loading = "lazy";
+            image.style.objectFit = layer.fit;
+            layerEl.append(image);
+          } else {
+            const key = layer.id;
+            if (!(key in runtimeState.personalization)) {
+              runtimeState.personalization[key] = layer.defaultText;
+            }
+            const previewText = document.createElement("span");
+            previewText.textContent =
+              runtimeState.personalization[key] || layer.defaultText;
+            previewText.style.color = layer.color;
+            previewText.style.fontFamily = layer.fontFamily;
+            previewText.style.textAlign = layer.align;
+            previewText.style.fontSize = `${Math.max(9, Math.min(34, (layer.fontSizeMm / zone.heightMm) * 300))}px`;
+            layerEl.append(previewText);
+
+            const label = document.createElement("label");
+            const labelText = document.createElement("span");
+            labelText.textContent = layer.label;
+            const input = document.createElement("input");
+            input.type = "text";
+            input.maxLength = 500;
+            input.value =
+              runtimeState.personalization[key] || layer.defaultText;
+            input.placeholder = layer.defaultText || layer.label;
+            input.addEventListener("input", () => {
+              runtimeState.personalization[key] = input.value;
+              previewText.textContent = input.value || layer.defaultText;
+              persist();
+              telemetry("first_interaction");
+              telemetry("customer_choice_changed", {
+                attribute: layer.label,
+                type: "personalization_text",
+              });
+            });
+            label.append(labelText, input);
+            controls.append(label);
+          }
+          stage.append(layerEl);
+        });
+      workspace.append(stage, controls);
+      section.append(workspace);
+      personalizationEl.append(section);
+    });
+    persist();
+  }
+
   function customerChoiceStateKey(choice: CustomerChoiceConfig) {
     return choice.path.replace(/^attributes\./, "");
   }
@@ -1345,6 +1529,7 @@ function mount(host: HTMLElement) {
   }
 
   buildCustomerChoicesUi();
+  buildPersonalizationUi();
   buildDecisionLensUi();
 
   if (modelUrl) {

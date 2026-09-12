@@ -97,10 +97,11 @@ const COLUMNS: Array<{
       {
         title: "2D personalization canvas",
         description:
-          "Text, image/logo uploads, safe print zones, layers, alignment, production dimensions, and print-ready export.",
+          "Beta merchant-defined print areas with millimeter dimensions, bleed and safe margins, text layers, Shopify-hosted PNG/JPG/WebP artwork, shopper text preview, safe-area QA, BOM metadata, and SVG production export.",
         impact: "High",
         effort: "High",
         tag: "Personalization",
+        status: "Beta",
       },
       {
         title: "AR preview",
@@ -224,9 +225,9 @@ export default function RoadmapPage() {
               3 capabilities live
             </span>
             <span className="c3d-resource-pill is-info">
-              4 capabilities in beta
+              5 capabilities in beta
             </span>
-            <span className="c3d-resource-pill">9 planned next</span>
+            <span className="c3d-resource-pill">8 planned next</span>
           </div>
         </header>
 
@@ -288,12 +289,12 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Harden merchant-first Beta flows, then expand personalization"
-          description="Storefront Decision Lens and Setup Copilot now sit beside Optimizer and Quote v2 in Beta. The next expansion should keep the same non-technical-first rule: 2D personalization with safe zones, uploads, layers, and production-ready output — advanced controls only when needed."
+          title="Validate personalization on real products, then add spatial AR"
+          description="Personalization now joins Decision Lens, Setup Copilot, Optimizer, and Quote v2 in Beta. Next, validate print files with merchant products and expand the same simple-first experience into device-safe AR preview and customer artwork intake."
           href="/demo"
-          action="Preview Decision Lens"
-          secondaryHref="/app/roadmap"
-          secondaryAction="Review next milestones"
+          action="Preview storefront"
+          secondaryHref="/app/products"
+          secondaryAction="Test a product"
         />
       </div>
     </s-page>

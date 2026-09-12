@@ -1,4 +1,5 @@
 import type { ProductGraph } from "../domain/product-graph";
+import { buildPersonalizationProductionSummary } from "@configure3d/core/personalization";
 
 export type BomItem = {
   componentId: string;
@@ -47,5 +48,6 @@ export function buildBom(graph: ProductGraph) {
         productionKey: attribute.productionKey,
         defaultValue: attribute.defaultValue ?? null,
       })),
+    personalizationZones: buildPersonalizationProductionSummary(graph),
   };
 }

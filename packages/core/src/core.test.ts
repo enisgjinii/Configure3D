@@ -424,3 +424,44 @@ describe("deterministic setup assistance", () => {
     expect(JSON.stringify(candidateGraph)).toBe(before);
   });
 });
+
+describe("2D personalization", () => {
+  test("renders millimeter SVG safely and reports safe-area placement", async () => {
+    const { renderPersonalizationSvg, layerInsideSafeArea } =
+      await import("./personalization");
+    const zone = {
+      id: "front-print",
+      name: "Front print",
+      widthMm: 100,
+      heightMm: 80,
+      bleedMm: 3,
+      dpi: 300,
+      safeArea: { topMm: 5, rightMm: 5, bottomMm: 5, leftMm: 5 },
+      targetMeshRefs: ["Front"],
+      layers: [
+        {
+          id: "name",
+          type: "text" as const,
+          label: "Player name",
+          xMm: 10,
+          yMm: 10,
+          widthMm: 80,
+          heightMm: 12,
+          rotationDeg: 0,
+          opacity: 1,
+          zIndex: 1,
+          defaultText: "A&B <10>",
+          fontFamily: "Arial",
+          fontSizeMm: 8,
+          color: "#111111",
+          align: "center" as const,
+        },
+      ],
+    };
+    expect(layerInsideSafeArea(zone, zone.layers[0])).toBe(true);
+    const svg = renderPersonalizationSvg(zone, { includeGuides: true });
+    expect(svg).toContain('width="106mm"');
+    expect(svg).toContain("A&amp;B &lt;10&gt;");
+    expect(svg).toContain("stroke-dasharray");
+  });
+});

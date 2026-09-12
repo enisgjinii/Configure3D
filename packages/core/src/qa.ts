@@ -1,4 +1,8 @@
 import type { ProductGraph, QaIssue, QaReport, RuleGroup } from "./types";
+import {
+  layerInsideSafeArea,
+  personalizationSafeRect,
+} from "./personalization";
 
 function collectConditionFields(group: RuleGroup): string[] {
   return group.conditions.flatMap((entry) =>
@@ -36,6 +40,10 @@ export function runQa(graph: ProductGraph): QaReport {
   graph.materialSlots.forEach((item) => register(item.id, "materials"));
   graph.rules.forEach((item) => register(item.id, "rules"));
   graph.pricing.rules.forEach((item) => register(item.id, "pricing"));
+  (graph.personalization?.zones ?? []).forEach((zone) => {
+    register(zone.id, "personalization");
+    zone.layers.forEach((layer) => register(layer.id, "personalization"));
+  });
 
   if (!graph.model.sourceUrl)
     issues.push({
@@ -103,6 +111,48 @@ export function runQa(graph: ProductGraph): QaReport {
         fix: "Assign one or more mesh references.",
       });
   });
+  (graph.personalization?.zones ?? []).forEach((zone) => {
+    const safe = personalizationSafeRect(zone);
+    if (safe.width <= 0 || safe.height <= 0) {
+      issues.push({
+        id: `personalization:safe-area:${zone.id}`,
+        severity: "error",
+        area: "personalization",
+        message: `${zone.name} has no usable safe print area.`,
+        fix: "Reduce the safe-area margins or increase the print-area dimensions.",
+      });
+    }
+    if (zone.dpi < 150) {
+      issues.push({
+        id: `personalization:dpi:${zone.id}`,
+        severity: "warning",
+        area: "personalization",
+        message: `${zone.name} is configured at ${zone.dpi} DPI.`,
+        fix: "Use 300 DPI for most print production unless your supplier specifies otherwise.",
+      });
+    }
+    zone.layers.forEach((layer) => {
+      if (!layerInsideSafeArea(zone, layer)) {
+        issues.push({
+          id: `personalization:unsafe:${zone.id}:${layer.id}`,
+          severity: "warning",
+          area: "personalization",
+          message: `${layer.label} extends outside the safe print area in ${zone.name}.`,
+          fix: "Reposition or resize the layer, or deliberately approve the placement with your print supplier.",
+        });
+      }
+      if (layer.type === "image" && !layer.sourceUrl) {
+        issues.push({
+          id: `personalization:image:${zone.id}:${layer.id}`,
+          severity: "error",
+          area: "personalization",
+          message: `${layer.label} has no source image.`,
+          fix: "Upload the logo or artwork again.",
+        });
+      }
+    });
+  });
+
   graph.commerce.variantMappings.forEach((mapping) => {
     if (!mapping.shopifyVariantId.startsWith("gid://shopify/ProductVariant/"))
       issues.push({

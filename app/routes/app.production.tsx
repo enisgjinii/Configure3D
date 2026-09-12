@@ -63,6 +63,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           items: 0,
           materials: 0,
           attributes: 0,
+          personalization: 0,
         };
       const graph = productGraphSchema.parse(source.graph) as ProductGraph;
       const bom = buildBom(graph);
@@ -74,6 +75,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         items: bom.items.length,
         materials: bom.materialSlots.length,
         attributes: bom.productionAttributes.length,
+        personalization: bom.personalizationZones.length,
       };
     }),
   };
@@ -144,6 +146,12 @@ export default function ProductionPage() {
                     Production fields
                   </HelpLabel>
                   <span>{product.attributes}</span>
+                </span>
+                <span className="c3d-resource-cell">
+                  <HelpLabel help="2D personalization print areas with millimeter dimensions, safe margins, and layer definitions included in the BOM export.">
+                    Print areas
+                  </HelpLabel>
+                  <span>{product.personalization}</span>
                 </span>
                 <s-button
                   href={`/app/production?download=${product.id}`}

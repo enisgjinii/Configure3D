@@ -127,7 +127,7 @@ export function buildSetupSuggestions(graph: ProductGraph): SetupSuggestion[] {
       kind: "add_customer_choices",
       title: "Add the first customer choice",
       detail:
-        "Customers cannot customize anything yet. Start with a simple choice such as color, size, finish, text, yes/no, or file upload.",
+        "Customers cannot customize anything yet. Start with a simple choice such as color, size, finish, text, or yes/no. Use Personalization for merchant-approved artwork and print areas.",
       confidence: "high",
       actionable: false,
       hrefSection: "options",

@@ -47,7 +47,13 @@ export default function Privacy() {
           connection class, data-saver state, model-load time, and first-render
           time so merchants can improve storefront performance.
           Choice-interaction telemetry records the choice category and control
-          type, not the shopper-entered choice value or custom text.
+          type, not the shopper-entered choice value or custom text. When a
+          merchant enables personalization, shopper-entered personalization text
+          can be kept in the shopper’s browser autosave/share state and attached
+          to the cart configuration so the merchant can fulfill the customized
+          order. Merchant-uploaded logo and artwork files are stored in Shopify
+          Files/CDN; Configure3D stores only their Shopify reference, URL, and
+          production placement metadata in the versioned Product Graph.
         </p>
 
         <h2>Quote contact data</h2>

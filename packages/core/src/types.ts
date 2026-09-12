@@ -68,6 +68,58 @@ export type ModelReport = {
   suggestions?: ModelAnalysisSuggestion[];
 };
 
+export type PersonalizationPlacement = {
+  xMm: number;
+  yMm: number;
+  widthMm: number;
+  heightMm: number;
+  rotationDeg: number;
+  opacity: number;
+  zIndex: number;
+};
+
+export type PersonalizationTextLayer = PersonalizationPlacement & {
+  id: string;
+  type: "text";
+  label: string;
+  defaultText: string;
+  fontFamily: string;
+  fontSizeMm: number;
+  color: string;
+  align: "left" | "center" | "right";
+};
+
+export type PersonalizationImageLayer = PersonalizationPlacement & {
+  id: string;
+  type: "image";
+  label: string;
+  sourceUrl: string;
+  shopifyFileId?: string | null;
+  originalFilename?: string | null;
+  fit: "contain" | "cover";
+};
+
+export type PersonalizationLayer =
+  PersonalizationTextLayer | PersonalizationImageLayer;
+
+export type PersonalizationZone = {
+  id: string;
+  name: string;
+  widthMm: number;
+  heightMm: number;
+  bleedMm: number;
+  dpi: number;
+  safeArea: {
+    topMm: number;
+    rightMm: number;
+    bottomMm: number;
+    leftMm: number;
+  };
+  targetMeshRefs: string[];
+  backgroundColor?: string | null;
+  layers: PersonalizationLayer[];
+};
+
 export type ComponentNode = {
   id: string;
   name: string;
@@ -228,6 +280,9 @@ export type ProductGraph = {
     marketAware: boolean;
     b2bAware: boolean;
   };
+  personalization?: {
+    zones: PersonalizationZone[];
+  };
   production: {
     bomRules: Array<{
       id: string;
@@ -283,7 +338,8 @@ export type QaIssue = {
     | "rules"
     | "pricing"
     | "commerce"
-    | "production";
+    | "production"
+    | "personalization";
   message: string;
   fix?: string;
 };

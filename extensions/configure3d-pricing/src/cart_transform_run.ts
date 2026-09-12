@@ -14,12 +14,15 @@ type FunctionConfiguration = {
 
 type MarkerPayload = {
   version?: number;
-  state?: Partial<ConfigurationState>;
+  state?: Partial<ConfigurationState> & {
+    personalization?: Record<string, string>;
+  };
   attributes?: Record<string, unknown>;
   components?: Record<string, string | null>;
   materials?: Record<string, string | null>;
   dimensions?: Record<string, number>;
   quantities?: Record<string, number>;
+  personalization?: Record<string, string>;
   selection?: Record<
     string,
     { visible?: boolean; color?: string | null; finish?: string | null }

@@ -10,3 +10,4 @@ export * from "./decision-intelligence";
 export * from "./rule-diagnostics";
 
 export * from "./setup-assistance";
+export * from "./personalization";

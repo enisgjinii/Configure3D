@@ -130,6 +130,7 @@ export function legacyConfigToGraph(input: {
         })),
     },
     commerce: { variantMappings: [], marketAware: true, b2bAware: false },
+    personalization: { zones: [] },
     production: { bomRules: [], metadata: {} },
     experience: {
       defaultCamera: config.features?.defaultCamera ?? "iso",
@@ -282,6 +283,52 @@ export function graphToLegacyConfig(graph: ProductGraph) {
   const componentLabels = Object.fromEntries(
     allComponents.map((component) => [component.id, component.name]),
   );
+  const personalization = {
+    zones: (graph.personalization?.zones ?? []).map((zone) => ({
+      id: zone.id,
+      name: zone.name,
+      widthMm: zone.widthMm,
+      heightMm: zone.heightMm,
+      bleedMm: zone.bleedMm,
+      dpi: zone.dpi,
+      safeArea: zone.safeArea,
+      backgroundColor: zone.backgroundColor ?? null,
+      layers: zone.layers.map((layer) =>
+        layer.type === "text"
+          ? {
+              id: layer.id,
+              type: layer.type,
+              label: layer.label,
+              xMm: layer.xMm,
+              yMm: layer.yMm,
+              widthMm: layer.widthMm,
+              heightMm: layer.heightMm,
+              rotationDeg: layer.rotationDeg,
+              opacity: layer.opacity,
+              zIndex: layer.zIndex,
+              defaultText: layer.defaultText,
+              fontFamily: layer.fontFamily,
+              fontSizeMm: layer.fontSizeMm,
+              color: layer.color,
+              align: layer.align,
+            }
+          : {
+              id: layer.id,
+              type: layer.type,
+              label: layer.label,
+              xMm: layer.xMm,
+              yMm: layer.yMm,
+              widthMm: layer.widthMm,
+              heightMm: layer.heightMm,
+              rotationDeg: layer.rotationDeg,
+              opacity: layer.opacity,
+              zIndex: layer.zIndex,
+              sourceUrl: layer.sourceUrl,
+              fit: layer.fit,
+            },
+      ),
+    })),
+  };
   return {
     schemaVersion: 4,
     productName: graph.product.name,
@@ -292,6 +339,7 @@ export function graphToLegacyConfig(graph: ProductGraph) {
     customerChoices,
     componentTargets,
     componentLabels,
+    personalization,
     meshes,
     features: {
       explode: graph.experience.explode,

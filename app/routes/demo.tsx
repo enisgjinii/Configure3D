@@ -45,7 +45,7 @@ export default function Demo() {
   useEffect(() => {
     if (document.querySelector("script[data-configure3d-demo-runtime]")) return;
     const script = document.createElement("script");
-    script.src = "/runtime/configure3d-runtime.v1.5.3.js";
+    script.src = "/runtime/configure3d-runtime.v1.5.4.js";
     script.async = true;
     script.dataset.configure3dDemoRuntime = "1";
     document.head.appendChild(script);
@@ -56,6 +56,39 @@ export default function Demo() {
     basePrice: 2499,
     currency: "USD",
     modelFilename: demo.file.split("/").pop(),
+    personalization: {
+      zones: [
+        {
+          id: "demo-front-print",
+          name: "Front personalization",
+          widthMm: 100,
+          heightMm: 70,
+          bleedMm: 3,
+          dpi: 300,
+          safeArea: { topMm: 5, rightMm: 5, bottomMm: 5, leftMm: 5 },
+          backgroundColor: "#f7f7f5",
+          layers: [
+            {
+              id: "demo-name",
+              type: "text",
+              label: "Custom name",
+              xMm: 15,
+              yMm: 26,
+              widthMm: 70,
+              heightMm: 14,
+              rotationDeg: 0,
+              opacity: 1,
+              zIndex: 1,
+              defaultText: "YOUR NAME",
+              fontFamily: "Arial",
+              fontSizeMm: 9,
+              color: "#111111",
+              align: "center",
+            },
+          ],
+        },
+      ],
+    },
     decisionLens: {
       baselinePrice: 2499,
       currency: "USD",

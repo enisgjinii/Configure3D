@@ -150,6 +150,58 @@ export const modelReportSchema = z.object({
   suggestions: z.array(modelSuggestion).optional(),
 });
 
+const personalizationPlacement = {
+  xMm: z.number().finite(),
+  yMm: z.number().finite(),
+  widthMm: z.number().positive().finite(),
+  heightMm: z.number().positive().finite(),
+  rotationDeg: z.number().finite(),
+  opacity: z.number().min(0).max(1),
+  zIndex: z.number().int(),
+};
+
+const personalizationLayer = z.discriminatedUnion("type", [
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("text"),
+    label: z.string().min(1),
+    ...personalizationPlacement,
+    defaultText: z.string(),
+    fontFamily: z.string().min(1),
+    fontSizeMm: z.number().positive().finite(),
+    color: z.string().min(1),
+    align: z.enum(["left", "center", "right"]),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("image"),
+    label: z.string().min(1),
+    ...personalizationPlacement,
+    sourceUrl: z.string().min(1),
+    shopifyFileId: z.string().nullable().optional(),
+    originalFilename: z.string().nullable().optional(),
+    fit: z.enum(["contain", "cover"]),
+  }),
+]);
+
+const personalizationZone = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  widthMm: z.number().positive().finite(),
+  heightMm: z.number().positive().finite(),
+  bleedMm: z.number().min(0).finite(),
+  dpi: z.number().int().min(72).max(1200),
+  safeArea: z.object({
+    topMm: z.number().min(0).finite(),
+    rightMm: z.number().min(0).finite(),
+    bottomMm: z.number().min(0).finite(),
+    leftMm: z.number().min(0).finite(),
+  }),
+  targetMeshRefs: z.array(z.string()),
+  backgroundColor: z.string().nullable().optional(),
+  layers: z.array(personalizationLayer),
+});
+
 export const productGraphSchema = z.object({
   schemaVersion: z.literal(1),
   product: z.object({
@@ -215,6 +267,11 @@ export const productGraphSchema = z.object({
       productionKey: z.string().nullable().optional(),
     }),
   ),
+  personalization: z
+    .object({
+      zones: z.array(personalizationZone),
+    })
+    .optional(),
   rules: z.array(
     z.object({
       id: z.string().min(1),
