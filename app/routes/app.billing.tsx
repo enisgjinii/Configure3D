@@ -415,9 +415,9 @@ export default function BillingPage() {
         {data.developmentAccess && (
           <s-banner tone="info">
             <s-paragraph>
-              Development access is active for this store. No Shopify charge was
-              created. Switch the app to Public distribution before onboarding
-              paying merchants.
+              Development access is active for this store, so no Shopify charge
+              was created. Public distribution is active; paying merchants use
+              Shopify Billing and the standard 7-day trial.
             </s-paragraph>
           </s-banner>
         )}

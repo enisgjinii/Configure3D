@@ -41,7 +41,8 @@
 
 ## Shopify Partner Dashboard — manual account/distribution work
 
-- [ ] Confirm **Public App Store distribution** in the Partner/Dev Dashboard
+- [x] Confirm **Public App Store distribution** in the Partner/Dev Dashboard — completed 2026-09-12
+- [ ] Complete the App Store registration declaration and one-time $19 registration fee (owner action)
 - [ ] Confirm API/app contact email
 - [ ] Add emergency developer email and phone
 - [ ] Confirm protected customer data settings/scopes match the app
