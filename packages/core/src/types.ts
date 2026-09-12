@@ -308,6 +308,12 @@ export type ProductGraph = {
     explode: boolean;
     dimensions: boolean;
     hotspots: boolean;
+    ar?: {
+      enabled: boolean;
+      placement: "floor";
+      scale: number;
+      iosUsdzUrl?: string | null;
+    };
   };
 };
 

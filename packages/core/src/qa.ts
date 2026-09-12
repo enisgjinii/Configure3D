@@ -70,6 +70,18 @@ export function runQa(graph: ProductGraph): QaReport {
       message: `Scene contains ${report.triangles.toLocaleString()} triangles.`,
       fix: "Generate a mobile-friendly optimized copy or LODs.",
     });
+  if (
+    graph.experience.ar?.enabled &&
+    report?.fileSizeBytes &&
+    report.fileSizeBytes > 10 * 1024 * 1024
+  )
+    issues.push({
+      id: "ar:model-size",
+      severity: "warning",
+      area: "model",
+      message: "AR is enabled with a model larger than 10 MB.",
+      fix: "Use the optimized/mobile GLB before AR launch to reduce camera-session load time.",
+    });
   if (report?.maxTextureSize && report.maxTextureSize > 4096)
     issues.push({
       id: "model:texture-size",

@@ -71,6 +71,15 @@ export default function Privacy() {
           does not expose the customer email or internal sales notes.
         </p>
 
+        <h2>Augmented reality</h2>
+        <p>
+          When AR is enabled by a merchant, compatible browsers may request
+          camera access through WebXR so the shopper can detect a floor surface
+          and place the configured product in their space. Configure3D does not
+          receive or store camera frames. On Apple devices, merchants may
+          provide a USDZ file that opens in Apple Quick Look instead of WebXR.
+        </p>
+
         <h2>Storage and subprocessors</h2>
         <p>
           Application hosting is provided through Vercel. App session data is

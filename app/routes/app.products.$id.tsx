@@ -455,6 +455,30 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       graph.experience.explode = form.get("explode") === "on";
       graph.experience.dimensions = form.get("dimensions") === "on";
       graph.experience.hotspots = form.get("hotspots") === "on";
+      const arScale = Number(
+        form.get("arScale") ?? graph.experience.ar?.scale ?? 1,
+      );
+      if (!Number.isFinite(arScale) || arScale < 0.01 || arScale > 100) {
+        throw new Error("AR scale must be between 0.01 and 100.");
+      }
+      const iosUsdzRaw = String(form.get("iosUsdzUrl") ?? "").trim();
+      let iosUsdzUrl: string | null = null;
+      if (iosUsdzRaw) {
+        const parsed = new URL(iosUsdzRaw);
+        if (parsed.protocol !== "https:") {
+          throw new Error("iPhone Quick Look USDZ must use HTTPS.");
+        }
+        if (!parsed.pathname.toLowerCase().endsWith(".usdz")) {
+          throw new Error("iPhone Quick Look URL must point to a .usdz file.");
+        }
+        iosUsdzUrl = parsed.toString();
+      }
+      graph.experience.ar = {
+        enabled: form.get("arEnabled") === "on",
+        placement: "floor",
+        scale: arScale,
+        iosUsdzUrl,
+      };
     } else if (intent === "update-base-price") {
       const amount = Number(form.get("basePrice"));
       if (!Number.isFinite(amount) || amount < 0)
@@ -4770,7 +4794,7 @@ export default function ProductWorkspace() {
                     value="update-experience"
                   />
                   <s-grid
-                    gridTemplateColumns="240px repeat(3,auto) auto"
+                    gridTemplateColumns="240px repeat(4,auto)"
                     gap="base"
                     alignItems="end"
                   >
@@ -4799,10 +4823,43 @@ export default function ProductWorkspace() {
                       label="Hotspots"
                       checked={graph.experience.hotspots}
                     />
+                    <s-checkbox
+                      name="arEnabled"
+                      label="AR preview"
+                      checked={graph.experience.ar?.enabled === true}
+                    />
+                  </s-grid>
+                  <s-grid
+                    gridTemplateColumns="180px minmax(280px,1fr) auto"
+                    gap="base"
+                    alignItems="end"
+                  >
+                    <s-text-field
+                      name="arScale"
+                      label="AR scale"
+                      value={String(graph.experience.ar?.scale ?? 1)}
+                      details="1 = GLB real-world scale"
+                    />
+                    <s-text-field
+                      name="iosUsdzUrl"
+                      label="iPhone USDZ URL (optional)"
+                      value={graph.experience.ar?.iosUsdzUrl ?? ""}
+                      placeholder="https://cdn.shopify.com/.../product.usdz"
+                      details="Quick Look fallback for iPhone/iPad. HTTPS .usdz only."
+                    />
                     <s-button type="submit" variant="primary">
-                      Save
+                      Save experience
                     </s-button>
                   </s-grid>
+                  <s-banner tone="info">
+                    <s-paragraph>
+                      AR is progressive: compatible WebXR devices use the
+                      current configured 3D scene with floor hit-testing.
+                      iPhone/iPad use Quick Look only when a USDZ URL is
+                      provided. Unsupported devices receive a clear unavailable
+                      state instead of a fake AR launch.
+                    </s-paragraph>
+                  </s-banner>
                 </Form>
               </s-section>
               <s-section heading="Version history">

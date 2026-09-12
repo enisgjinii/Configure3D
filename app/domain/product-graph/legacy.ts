@@ -19,6 +19,12 @@ type LegacyConfig = {
     dimensions?: boolean;
     hotspots?: boolean;
     defaultCamera?: "iso" | "front" | "side" | "top";
+    ar?: {
+      enabled?: boolean;
+      placement?: "floor";
+      scale?: number;
+      iosUsdzUrl?: string | null;
+    };
   };
 };
 
@@ -137,6 +143,16 @@ export function legacyConfigToGraph(input: {
       explode: config.features?.explode !== false,
       dimensions: config.features?.dimensions !== false,
       hotspots: config.features?.hotspots !== false,
+      ar: {
+        enabled: config.features?.ar?.enabled === true,
+        placement: "floor",
+        scale:
+          typeof config.features?.ar?.scale === "number" &&
+          Number.isFinite(config.features.ar.scale)
+            ? config.features.ar.scale
+            : 1,
+        iosUsdzUrl: config.features?.ar?.iosUsdzUrl ?? null,
+      },
     },
   };
 }
@@ -363,6 +379,12 @@ export function graphToLegacyConfig(graph: ProductGraph) {
       defaultCamera: graph.experience.defaultCamera,
       dimensionUnit: graph.product.unitSystem === "imperial" ? "in" : "m",
       dimensionScale: 1,
+      ar: {
+        enabled: graph.experience.ar?.enabled === true,
+        placement: "floor",
+        scale: graph.experience.ar?.scale ?? 1,
+        iosUsdzUrl: graph.experience.ar?.iosUsdzUrl ?? null,
+      },
     },
   };
 }

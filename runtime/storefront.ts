@@ -158,8 +158,38 @@ type ProductConfig = {
     dimensionUnit?: "mm" | "cm" | "m" | "in";
     dimensionScale?: number;
     defaultCamera?: "iso" | "front" | "side" | "top";
+    ar?: {
+      enabled?: boolean;
+      placement?: "floor";
+      scale?: number;
+      iosUsdzUrl?: string | null;
+    };
   };
 };
+type RuntimeXRHitTestSource = { cancel?: () => void };
+type RuntimeXRHitResult = {
+  getPose: (
+    space: unknown,
+  ) => { transform: { matrix: ArrayLike<number> } } | null;
+};
+type RuntimeXRFrame = {
+  getHitTestResults: (source: RuntimeXRHitTestSource) => RuntimeXRHitResult[];
+};
+type RuntimeXRSession = EventTarget & {
+  requestReferenceSpace: (type: "viewer" | "local") => Promise<unknown>;
+  requestHitTestSource: (input: {
+    space: unknown;
+  }) => Promise<RuntimeXRHitTestSource | null>;
+  end: () => Promise<void>;
+};
+type RuntimeXRSystem = {
+  isSessionSupported: (mode: "immersive-ar") => Promise<boolean>;
+  requestSession: (
+    mode: "immersive-ar",
+    options: Record<string, unknown>,
+  ) => Promise<RuntimeXRSession>;
+};
+
 type SelectionState = {
   visible: boolean;
   color: string | null;
@@ -243,7 +273,7 @@ const runtimeStyleReady = (() => {
   const currentScript = document.currentScript as HTMLScriptElement | null;
   const cssHref = currentScript?.src
     ? currentScript.src.replace(/\.js(?:\?.*)?$/, ".css")
-    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.5.css";
+    : "https://configure3d.vercel.app/runtime/configure3d-runtime.v1.5.6.css";
   const existing = document.querySelector<HTMLLinkElement>(
     "link[data-configure3d-runtime-css]",
   );
@@ -368,18 +398,27 @@ function mount(host: HTMLElement) {
     dimensionUnit: config.features?.dimensionUnit ?? "m",
     dimensionScale: Number(config.features?.dimensionScale ?? 1) || 1,
     defaultCamera: config.features?.defaultCamera ?? "iso",
+    ar: {
+      enabled: config.features?.ar?.enabled === true,
+      placement: "floor" as const,
+      scale: Math.min(
+        100,
+        Math.max(0.01, Number(config.features?.ar?.scale ?? 1) || 1),
+      ),
+      iosUsdzUrl: config.features?.ar?.iosUsdzUrl ?? null,
+    },
   };
 
-  telemetry("runtime_loaded", { runtimeVersion: "1.5.5" });
+  telemetry("runtime_loaded", { runtimeVersion: "1.5.6" });
 
   host.innerHTML = `<div class="c3d">
     <div class="c3d-view-shell" data-shell>
       <div class="c3d-toolbar">
         <div class="c3d-toolbar-group"><button class="c3d-tool" data-auto type="button">↻ Auto</button><button class="c3d-tool" data-reset type="button">Reset</button>${features.explode ? '<button class="c3d-tool" data-explode type="button">Explode</button>' : ""}</div>
         <div class="c3d-toolbar-group camera-group"><button class="c3d-tool" data-camera="front" type="button">Front</button><button class="c3d-tool" data-camera="side" type="button">Side</button><button class="c3d-tool" data-camera="top" type="button">Top</button><button class="c3d-tool" data-camera="iso" type="button">Iso</button></div>
-        <div class="c3d-toolbar-group"><button class="c3d-tool" data-snapshot type="button">⌁ PNG</button><button class="c3d-tool" data-fullscreen type="button">⛶</button></div>
+        <div class="c3d-toolbar-group">${features.ar.enabled ? '<button class="c3d-tool c3d-ar-tool" data-ar type="button" hidden>View in your space</button>' : ""}<button class="c3d-tool" data-snapshot type="button">⌁ PNG</button><button class="c3d-tool" data-fullscreen type="button">⛶</button></div>
       </div>
-      <div class="c3d-view" data-view><div class="c3d-view-overlay" data-loading><span class="c3d-spinner"></span>Loading 3D…</div><div class="c3d-view-stats" data-stats></div>${features.dimensions ? '<div class="c3d-dimensions" data-dimensions></div>' : ""}${features.hotspots ? '<div class="c3d-hotspot" data-hotspot></div>' : ""}</div>
+      <div class="c3d-view" data-view><div class="c3d-view-overlay" data-loading><span class="c3d-spinner"></span>Loading 3D…</div><div class="c3d-view-stats" data-stats></div>${features.dimensions ? '<div class="c3d-dimensions" data-dimensions></div>' : ""}${features.hotspots ? '<div class="c3d-hotspot" data-hotspot></div>' : ""}<div class="c3d-ar-overlay" data-ar-overlay hidden><span data-ar-instruction>Move your phone to find the floor, then tap to place.</span><button type="button" data-ar-exit>Exit AR</button></div></div>
       <div class="c3d-animation" data-animation><div class="c3d-animation-label"><strong>Animation</strong><span data-animation-name></span></div><div class="c3d-toolbar-group"><button class="c3d-tool" data-animation-prev type="button">←</button><button class="c3d-tool" data-animation-toggle type="button">Pause</button><button class="c3d-tool" data-animation-next type="button">→</button></div></div>
     </div>
     <div class="c3d-panel">
@@ -428,6 +467,12 @@ function mount(host: HTMLElement) {
   const explodeButton = host.querySelector<HTMLButtonElement>("[data-explode]");
   const dimensionsEl = host.querySelector<HTMLElement>("[data-dimensions]");
   const hotspotEl = host.querySelector<HTMLElement>("[data-hotspot]");
+  const arButton = host.querySelector<HTMLButtonElement>("[data-ar]");
+  const arOverlay = host.querySelector<HTMLElement>("[data-ar-overlay]")!;
+  const arInstruction = host.querySelector<HTMLElement>(
+    "[data-ar-instruction]",
+  )!;
+  const arExitButton = host.querySelector<HTMLButtonElement>("[data-ar-exit]")!;
   const animationBar = host.querySelector<HTMLElement>("[data-animation]")!;
   const animationName = host.querySelector<HTMLElement>(
     "[data-animation-name]",
@@ -447,7 +492,7 @@ function mount(host: HTMLElement) {
   const runtimeProfile = runtimeDeviceProfile();
   const renderer = new THREE.WebGLRenderer({
     antialias: runtimeProfile.antialias,
-    alpha: false,
+    alpha: features.ar.enabled,
     powerPreference: "high-performance",
     preserveDrawingBuffer: false,
   });
@@ -490,6 +535,14 @@ function mount(host: HTMLElement) {
   scene.add(rim);
   const root = new THREE.Group();
   scene.add(root);
+  const arReticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.075, 0.1, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x1f8a4c, depthTest: false }),
+  );
+  arReticle.matrixAutoUpdate = false;
+  arReticle.visible = false;
+  arReticle.renderOrder = 1000;
+  scene.add(arReticle);
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let loadedMeshes: THREE.Mesh[] = [];
@@ -510,10 +563,22 @@ function mount(host: HTMLElement) {
   let animationPlaying = true;
   let exploded = false;
   let hotspotMesh: THREE.Mesh | null = null;
+  let modelReady = false;
+  let arActive = false;
+  let arSession: RuntimeXRSession | null = null;
+  let arCapability: "webxr" | "quicklook" | "unavailable" = "unavailable";
+  let arHitTestSource: { cancel?: () => void } | null = null;
+  let arReferenceSpace: unknown = null;
+  let arPlaced = false;
+  const arOriginalTransform = {
+    position: new THREE.Vector3(),
+    quaternion: new THREE.Quaternion(),
+    scale: new THREE.Vector3(1, 1, 1),
+  };
   const clock = new THREE.Clock();
   const mountedAt = performance.now();
   const perfSnapshot: RuntimePerformanceSnapshot = {
-    version: "1.5.5",
+    version: "1.5.6",
     mountedAt,
     modelUrl,
     profile: runtimeProfile.profile,
@@ -611,6 +676,250 @@ function mount(host: HTMLElement) {
     applyExplode();
     cameraPreset(features.defaultCamera);
   }
+  function runtimeXrSystem() {
+    return (
+      navigator as Navigator & {
+        xr?: RuntimeXRSystem;
+      }
+    ).xr;
+  }
+
+  function isIosArDevice() {
+    return (
+      /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+    );
+  }
+
+  function refreshArButton() {
+    if (!arButton || !features.ar.enabled) return;
+    arButton.hidden = false;
+    if (!modelUrl) {
+      arButton.disabled = true;
+      arButton.textContent = "AR needs a 3D model";
+      arButton.title = "Publish a GLB model before enabling AR.";
+      return;
+    }
+    if (arCapability === "webxr") {
+      arButton.disabled = !modelReady || arActive;
+      arButton.textContent = arActive ? "AR active" : "View in your space";
+      arButton.title =
+        "Place the current configured product on a detected floor.";
+      return;
+    }
+    if (arCapability === "quicklook") {
+      arButton.disabled = false;
+      arButton.textContent = "View in AR";
+      arButton.title =
+        "Open the merchant-provided USDZ model in Apple Quick Look.";
+      return;
+    }
+    arButton.disabled = true;
+    arButton.textContent = "AR unavailable";
+    arButton.title =
+      "This device/browser does not support WebXR AR and no compatible Apple Quick Look fallback is available.";
+  }
+
+  async function detectArCapability() {
+    if (!arButton || !features.ar.enabled) return;
+    arButton.hidden = false;
+    arButton.disabled = true;
+    arButton.textContent = "Checking AR…";
+    const xr = runtimeXrSystem();
+    if (xr) {
+      try {
+        if (await xr.isSessionSupported("immersive-ar")) {
+          arCapability = "webxr";
+          refreshArButton();
+          return;
+        }
+      } catch {
+        // Continue to native platform fallback detection.
+      }
+    }
+    if (isIosArDevice() && features.ar.iosUsdzUrl) {
+      arCapability = "quicklook";
+    } else {
+      arCapability = "unavailable";
+    }
+    refreshArButton();
+  }
+
+  function launchQuickLook() {
+    const usdzUrl = features.ar.iosUsdzUrl;
+    if (!usdzUrl) return;
+    const anchor = document.createElement("a");
+    anchor.rel = "ar";
+    anchor.href = usdzUrl;
+    anchor.style.position = "fixed";
+    anchor.style.left = "-9999px";
+    anchor.style.width = "1px";
+    anchor.style.height = "1px";
+    const image = document.createElement("img");
+    image.alt = "Open AR preview";
+    anchor.append(image);
+    document.body.append(anchor);
+    anchor.click();
+    setTimeout(() => anchor.remove(), 1000);
+    telemetry("ar_started", { mode: "quicklook" });
+  }
+
+  async function startWebXrAr() {
+    if (arActive || !modelReady) return;
+    const xr = runtimeXrSystem();
+    if (!xr) throw new Error("WebXR AR is unavailable on this device.");
+    arButton?.setAttribute("disabled", "");
+    status.classList.remove("c3d-error");
+    status.textContent = "Starting AR…";
+
+    arOriginalTransform.position.copy(root.position);
+    arOriginalTransform.quaternion.copy(root.quaternion);
+    arOriginalTransform.scale.copy(root.scale);
+    const previousExploded = exploded;
+    if (exploded) {
+      exploded = false;
+      applyExplode();
+      explodeButton?.classList.remove("active");
+    }
+    const placementBox = new THREE.Box3().setFromObject(root);
+    const placementCenter = placementBox.getCenter(new THREE.Vector3());
+    const placementBottom = placementBox.min.y;
+    const previousBackground = scene.background;
+    const previousAutoRotate = controls.autoRotate;
+
+    try {
+      const session = await xr.requestSession("immersive-ar", {
+        requiredFeatures: ["hit-test"],
+        optionalFeatures: ["dom-overlay", "local-floor"],
+        domOverlay: { root: document.body },
+      });
+      arSession = session;
+      arActive = true;
+      arPlaced = false;
+      arOverlay.hidden = false;
+      arInstruction.textContent =
+        "Move your phone to find the floor, then tap to place.";
+      controls.autoRotate = false;
+      controls.enabled = false;
+      running = false;
+      cancelAnimationFrame(frame);
+      scene.background = null;
+      renderer.xr.enabled = true;
+      await renderer.xr.setSession(
+        session as Parameters<typeof renderer.xr.setSession>[0],
+      );
+      const viewerSpace = await session.requestReferenceSpace("viewer");
+      arReferenceSpace = await session.requestReferenceSpace("local");
+      arHitTestSource = await session.requestHitTestSource({
+        space: viewerSpace,
+      });
+      root.visible = false;
+      arReticle.visible = false;
+      telemetry("ar_started", { mode: "webxr" });
+
+      const onSelect = () => {
+        if (!arReticle.visible) return;
+        const placement = new THREE.Vector3().setFromMatrixPosition(
+          arReticle.matrix,
+        );
+        root.scale
+          .copy(arOriginalTransform.scale)
+          .multiplyScalar(features.ar.scale);
+        root.quaternion.copy(arOriginalTransform.quaternion);
+        root.position.set(
+          placement.x - placementCenter.x * features.ar.scale,
+          placement.y - placementBottom * features.ar.scale,
+          placement.z - placementCenter.z * features.ar.scale,
+        );
+        root.visible = true;
+        arPlaced = true;
+        arInstruction.textContent =
+          "Placed · tap another surface to reposition.";
+        telemetry("ar_placed", { mode: "webxr" });
+      };
+
+      const onEnd = () => {
+        session.removeEventListener("select", onSelect);
+        session.removeEventListener("end", onEnd);
+        arHitTestSource?.cancel?.();
+        arHitTestSource = null;
+        arReferenceSpace = null;
+        arReticle.visible = false;
+        renderer.setAnimationLoop(null);
+        renderer.xr.enabled = false;
+        root.position.copy(arOriginalTransform.position);
+        root.quaternion.copy(arOriginalTransform.quaternion);
+        root.scale.copy(arOriginalTransform.scale);
+        root.visible = true;
+        exploded = previousExploded;
+        applyExplode();
+        explodeButton?.classList.toggle("active", exploded);
+        scene.background = previousBackground;
+        controls.enabled = true;
+        controls.autoRotate = previousAutoRotate;
+        arOverlay.hidden = true;
+        arSession = null;
+        arActive = false;
+        arPlaced = false;
+        refreshArButton();
+        telemetry("ar_ended", { mode: "webxr" });
+        syncLoop();
+      };
+
+      session.addEventListener("select", onSelect);
+      session.addEventListener("end", onEnd);
+      renderer.setAnimationLoop((_time, frameValue) => {
+        const frameLike = frameValue as unknown as RuntimeXRFrame | null;
+        if (frameLike && arHitTestSource && arReferenceSpace) {
+          const results = frameLike.getHitTestResults(arHitTestSource);
+          const pose = results[0]?.getPose(arReferenceSpace);
+          if (pose) {
+            arReticle.matrix.fromArray(pose.transform.matrix);
+            arReticle.visible = true;
+            if (!arPlaced) {
+              arInstruction.textContent = "Surface found · tap to place.";
+            }
+          } else {
+            arReticle.visible = false;
+            if (!arPlaced) {
+              arInstruction.textContent =
+                "Move your phone slowly to find a floor surface.";
+            }
+          }
+        }
+        const delta = Math.min(clock.getDelta(), 0.05);
+        animationRuntime.mixer?.update(delta);
+        renderer.render(scene, camera);
+      });
+      status.textContent = "AR session active.";
+      refreshArButton();
+    } catch (error) {
+      arActive = false;
+      arSession = null;
+      arReticle.visible = false;
+      root.position.copy(arOriginalTransform.position);
+      root.quaternion.copy(arOriginalTransform.quaternion);
+      root.scale.copy(arOriginalTransform.scale);
+      root.visible = true;
+      exploded = previousExploded;
+      applyExplode();
+      explodeButton?.classList.toggle("active", exploded);
+      scene.background = previousBackground;
+      controls.enabled = true;
+      controls.autoRotate = previousAutoRotate;
+      renderer.setAnimationLoop(null);
+      renderer.xr.enabled = false;
+      arOverlay.hidden = true;
+      refreshArButton();
+      const message =
+        error instanceof Error ? error.message : "Could not start AR.";
+      status.classList.add("c3d-error");
+      status.textContent = message;
+      telemetry("runtime_error", { stage: "ar_start" });
+      syncLoop();
+    }
+  }
+
   function focusMesh(mesh: THREE.Mesh) {
     const box = new THREE.Box3().setFromObject(mesh);
     if (box.isEmpty()) return;
@@ -1694,6 +2003,7 @@ function mount(host: HTMLElement) {
   buildCustomerChoicesUi();
   buildPersonalizationUi();
   buildDecisionLensUi();
+  void detectArCapability();
 
   if (modelUrl) {
     const modelLoadStartedAt = performance.now();
@@ -1779,6 +2089,8 @@ function mount(host: HTMLElement) {
         }
         setupAnimations(gltf.scene, gltf.animations);
         fit();
+        modelReady = true;
+        refreshArButton();
         buildOptions();
         updateStats();
         loading.style.display = "none";
@@ -1812,6 +2124,8 @@ function mount(host: HTMLElement) {
         }
       },
       () => {
+        modelReady = false;
+        refreshArButton();
         loading.innerHTML = "Could not load the 3D model.";
         loading.classList.add("c3d-error");
         telemetry("runtime_error", { stage: "model_load" });
@@ -1832,6 +2146,8 @@ function mount(host: HTMLElement) {
     loadedMeshes = [box];
     meshMap.set(box.name, box);
     fit();
+    modelReady = false;
+    refreshArButton();
     buildOptions();
     updateStats();
     loading.style.display = "none";
@@ -1859,6 +2175,20 @@ function mount(host: HTMLElement) {
       (button) =>
         (button.onclick = () => cameraPreset(button.dataset.camera || "iso")),
     );
+  if (arButton) {
+    arButton.onclick = () => {
+      if (arCapability === "quicklook") {
+        launchQuickLook();
+        return;
+      }
+      if (arCapability === "webxr") {
+        void startWebXrAr();
+      }
+    };
+  }
+  arExitButton.onclick = () => {
+    void arSession?.end().catch(() => {});
+  };
   host.querySelector<HTMLButtonElement>("[data-fullscreen]")!.onclick =
     async () => {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -1888,6 +2218,7 @@ function mount(host: HTMLElement) {
   };
 
   renderer.domElement.addEventListener("pointerup", (event) => {
+    if (arActive) return;
     telemetry("first_interaction");
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1999,7 +2330,7 @@ function mount(host: HTMLElement) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
+    if (!arActive) renderer.render(scene, camera);
   });
   resizeObserver.observe(view);
   let frame = 0;
@@ -2038,7 +2369,7 @@ function mount(host: HTMLElement) {
     frame = requestAnimationFrame(tick);
   };
   const syncLoop = () => {
-    const shouldRun = inViewport && !document.hidden && !disposed;
+    const shouldRun = inViewport && !document.hidden && !disposed && !arActive;
     if (shouldRun && !running) {
       running = true;
       lastFrameAt = 0;
@@ -2068,6 +2399,14 @@ function mount(host: HTMLElement) {
     document.removeEventListener("visibilitychange", onVisibility);
     visibilityObserver.disconnect();
     resizeObserver.disconnect();
+    renderer.setAnimationLoop(null);
+    arHitTestSource?.cancel?.();
+    arHitTestSource = null;
+    if (arSession) void arSession.end().catch(() => {});
+    arSession = null;
+    arReticle.geometry.dispose();
+    if (arReticle.material instanceof THREE.Material)
+      arReticle.material.dispose();
     controls.dispose();
     animationRuntime.mixer?.stopAllAction();
     root.traverse((object) => {

@@ -368,5 +368,13 @@ export const productGraphSchema = z.object({
     explode: z.boolean(),
     dimensions: z.boolean(),
     hotspots: z.boolean(),
+    ar: z
+      .object({
+        enabled: z.boolean(),
+        placement: z.literal("floor"),
+        scale: z.number().positive().min(0.01).max(100),
+        iosUsdzUrl: z.string().url().nullable().optional(),
+      })
+      .optional(),
   }),
 });

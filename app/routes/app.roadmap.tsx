@@ -109,6 +109,7 @@ const COLUMNS: Array<{
           "Merchant-controlled AR eligibility with iOS Quick Look / WebXR fallback and device-safe runtime delivery.",
         impact: "High",
         effort: "Medium",
+        status: "Beta",
         tag: "AR",
       },
       {
@@ -225,9 +226,9 @@ export default function RoadmapPage() {
               3 capabilities live
             </span>
             <span className="c3d-resource-pill is-info">
-              5 capabilities in beta
+              6 capabilities in beta
             </span>
-            <span className="c3d-resource-pill">8 planned next</span>
+            <span className="c3d-resource-pill">7 planned next</span>
           </div>
         </header>
 
@@ -289,8 +290,8 @@ export default function RoadmapPage() {
 
         <NextStepCard
           eyebrow="Current priority"
-          title="Validate personalization on real products, then add spatial AR"
-          description="Personalization now includes merchant artwork, shopper text, and signed direct-to-Shopify customer uploads. Next, validate print files with real merchant products and expand the same simple-first experience into device-safe AR preview."
+          title="Validate personalization and AR on real merchant products"
+          description="Personalization now includes signed direct-to-Shopify customer uploads, while AR adds configured-scene WebXR floor placement plus optional Apple Quick Look USDZ fallback. Next, validate both flows on real products before expanding templates and developer APIs."
           href="/demo"
           action="Preview storefront"
           secondaryHref="/app/products"

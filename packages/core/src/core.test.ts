@@ -5,6 +5,7 @@ import {
   evaluateCommerceSnapshot,
   evaluatePricing,
   evaluateRules,
+  productGraphSchema,
   runQa,
   withDeterministicModelInsights,
   type ConfigurationState,
@@ -520,5 +521,35 @@ describe("customer artwork personalization", () => {
       },
     );
     expect(withArtwork).toContain("https://cdn.shopify.com/customer-logo.png");
+  });
+});
+
+describe("AR experience", () => {
+  test("keeps AR backward-compatible and flags heavy AR models", () => {
+    const candidate = structuredClone(graph);
+    candidate.model.report = {
+      meshes: 8,
+      materials: 4,
+      triangles: 120000,
+      animations: 0,
+      fileSizeBytes: 11 * 1024 * 1024,
+    };
+    candidate.experience.ar = {
+      enabled: true,
+      placement: "floor",
+      scale: 1,
+      iosUsdzUrl: "https://cdn.shopify.com/files/product.usdz",
+    };
+    const parsed = productGraphSchema.parse(candidate);
+    expect(parsed.experience.ar?.enabled).toBe(true);
+    expect(
+      runQa(candidate).issues.some((issue) => issue.id === "ar:model-size"),
+    ).toBe(true);
+
+    const legacyCandidate = structuredClone(graph);
+    delete legacyCandidate.experience.ar;
+    expect(
+      productGraphSchema.parse(legacyCandidate).experience.ar,
+    ).toBeUndefined();
   });
 });
