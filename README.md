@@ -73,3 +73,16 @@ read_products,write_products,read_files,write_files,read_cart_transforms,write_c
 ## Status
 
 V1 production infrastructure is live and has been validated against the `Configure3D Demo Cabinet` development-store product, including a configured cart total of GBP 4,500 from a GBP 4,000 base product plus GBP 500 configured options.
+
+---
+
+## Author & maintainer
+
+**Enis Gjini** — Full-Stack Engineer & founder of [ANEN Builds](https://anenbuilds.com)  
+Kosovo · Available worldwide
+
+I build software for products that don't fit into templates — real-time 3D configurators, custom commerce platforms, business software and AI-powered tools — from the first interface to the infrastructure behind it.
+
+**Configure3D — Shopify 3D Product Configurator** is part of my project portfolio. It is built with React, Three.js, Vite, TypeScript. See [AUTHOR.md](AUTHOR.md) for my full profile.
+
+[GitHub](https://github.com/enisgjinii) · [Portfolio](https://enis-gjini.framer.website/) · [ANEN Builds](https://anenbuilds.com) · [LinkedIn](https://linkedin.com/in/enisgjinii) · [hello@enis.dev](mailto:hello@enis.dev)
