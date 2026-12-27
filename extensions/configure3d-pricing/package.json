@@ -30,7 +30,7 @@
     "@configure3d/core": "*"
   },
   "devDependencies": {
-    "@shopify/shopify-function-test-helpers": "^1.0.0",
+    "@shopify/shopify-function-test-helpers": "^1.1.1",
     "vitest": "^3.2.4"
   }
 }
